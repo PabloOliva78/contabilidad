@@ -13,7 +13,8 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const CW = [50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
+const VERSION = '1.13', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
@@ -264,7 +265,8 @@ function render() {
   <div class="wrap"><div class="nav">${NAV.map(([id, t, g]) => {
     const h = g !== grupo ? `<h4>${g}</h4>` : ''; grupo = g;
     return h + `<a data-v="${id}" class="${S.vista === id ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
-  }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>`;
+  }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>
+  <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA}</div>`;
   ultimaVista = S.vista;
   enlazar();
   postRender();

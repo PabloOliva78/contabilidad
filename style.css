@@ -186,3 +186,6 @@ tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3
 .tb[data-grupo=libros] a:hover { background: rgba(255,255,255,.55); }
 .tb[data-grupo=libros] a.on { color: #fff; font-weight: 600; background: none; }
 .tb[data-grupo=libros] .ln { top: 4px; bottom: 4px; height: auto; border-radius: 50px; background: #4aa3df; box-shadow: 0 2px 8px rgba(74,163,223,.4); z-index: 0; }
+
+.ver { position: fixed; left: 0; bottom: 0; padding: 6px 14px; font-size: 11px; color: #7a9db5; background: #f5fafd; border-top: 1px solid #cfe6f5; border-right: 1px solid #cfe6f5; border-radius: 0 10px 0 0; z-index: 5; }
+@media print { .ver { display: none; } }
