@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', filtro: '', cod: '', cas: '', msg: '' };
+const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '303', filtro: '', cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
 // ---------- periodos ----------
 function opcionesPeriodo(emp) {
@@ -47,7 +47,7 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2300);
 }
 document.addEventListener('pointerdown', (ev) => {
-  const el = ev.target.closest('.btn, .tile, .nav a, .cs.k, .sum span, .tabs a');
+  const el = ev.target.closest('.btn, .tile, .nav a, .cs.k, .sum span, .tb a');
   if (!el) return;
   const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
   const s = document.createElement('span');
@@ -83,14 +83,23 @@ export async function importarBuffer(nombre, buf, empresaForzada) {
 }
 async function importarArchivos(files) {
   const out = [], empForz = $('#empImp')?.value.trim().toUpperCase() || null;
-  S.imp = 'cargando'; render();
+  S.imp = 'cargando'; S.impPct = 0; S.impTxt = `0 de ${files.length} archivos`; S.msg = ''; render();
+  await new Promise((ok) => setTimeout(ok, 60));
   const t0 = Date.now();
+  let lineasTotal = 0, hechos = 0;
   for (const f of files) {
     try {
       const r = await importarBuffer(f.name, await f.arrayBuffer(), empForz);
+      lineasTotal += r.n;
       out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, ${r.periodo}</div>`);
       S.empresa = r.emp; S.sel = r.periodo;
     } catch (e) { out.push(`<div class="warn">${esc(e.message)}</div>`); }
+    hechos++;
+    S.impPct = Math.round((100 * hechos) / files.length);
+    S.impTxt = `${hechos} de ${files.length} archivos · ${lineasTotal.toLocaleString('es-ES')} líneas`;
+    const pb = $('#pb'), pt = $('#pt');
+    if (pb) pb.style.width = S.impPct + '%';
+    if (pt) pt.textContent = S.impTxt;
   }
   S.msg = out.join('');
   await new Promise((ok) => setTimeout(ok, Math.max(0, 800 - (Date.now() - t0))));
@@ -108,6 +117,7 @@ function vImportar() {
   Los datos se guardan solo en este navegador. Volver a importar el mismo mes sustituye el anterior.</div>
   <div class="bar">Empresa (código): <input id="empImp" size="10" placeholder="auto del nombre" value="${esc(S.empresa)}"> <span class="muted">${emps.length ? 'Existentes: ' + esc(emps.join(', ')) : ''}</span></div>
   <div id="drop" class="drop">Arrastra aquí los .xlsx o <button class="btn p ${S.imp ? 'imp-' + S.imp : ''}" id="elegir">${S.imp === 'cargando' ? '<span class="sx"></span> Importando…' : S.imp === 'listo' ? '✓ Listo' : 'Elegir archivos'}</button><input id="file" type="file" accept=".xlsx" multiple hidden></div>
+  ${S.imp ? `<div class="pbar"><i id="pb" style="width:${S.impPct}%"></i></div><div class="muted" id="pt">${esc(S.impTxt)}</div>` : ''}
   ${S.msg}
   <h3>Cargado</h3>
   ${lotes.length ? `<table class="t"><tr><th>Empresa</th><th>Mes</th><th>Libro (archivo)</th><th class="r">Líneas</th><th>Archivo</th></tr>${lotes.map((l) => `<tr><td>${esc(l.empresa)}</td><td>${l.periodo}</td><td>${l.origen === 'S' ? 'Soportado' : 'Repercutido'}</td><td class="r">${l.lineas.length}</td><td>${esc(l.archivo)}</td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}
@@ -127,9 +137,7 @@ function vLibros(d) {
   const vis = ls.filter((l) => (!S.cod || l.cod === S.cod) && (!q || [l.asiento, l.doc, l.nif, l.nombre, l.cod].join(' ').toLowerCase().includes(q)));
   const avisosSet = new Set(d.avisos.map((a) => a.l.reg + a.l.origen));
   const tb = vis.slice(0, 1500);
-  return `<h2>Libro de IVA ${S.libro === 'R' ? 'repercutido (emitidas)' : 'soportado (recibidas)'}</h2>
-  <div class="tabs"><a data-libro="R" class="${S.libro === 'R' ? 'on' : ''}">Repercutidos</a><a data-libro="S" class="${S.libro === 'S' ? 'on' : ''}">Soportados</a></div>
-  <div class="sum">${Object.entries(resumen).sort().map(([c, x]) => `<span data-cod="${esc(c)}" class="${S.cod === c ? 'on' : ''}" title="${esc(DESCRIPCION[c] || '')}"><b>${esc(c)}</b> · ${x.n} · ${fmt(x.base)}</span>`).join('')}</div>
+  return `<div class="sum">${Object.entries(resumen).sort().map(([c, x]) => `<span data-cod="${esc(c)}" class="${S.cod === c ? 'on' : ''}" title="${esc(DESCRIPCION[c] || '')}"><b>${esc(c)}</b> · ${x.n} · ${fmt(x.base)}</span>`).join('')}</div>
   <div class="bar"><input type="search" id="filtro" placeholder="Filtrar por documento, NIF, nombre…" value="${esc(S.filtro)}" size="34"> ${S.cod ? `<button class="btn" id="quitaCod">Quitar filtro ${esc(S.cod)}</button>` : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
   <div class="scroll"><table class="t"><tr><th>Reg.</th><th>Asiento</th><th>Documento</th><th>Fecha</th><th>NIF</th><th>Nombre</th><th class="r">Base</th><th class="r">%</th><th class="r">Cuota</th><th>Código</th><th>Estado</th></tr>
@@ -144,8 +152,7 @@ function vAvisos(d) {
   const cor = d.lineas.filter((l) => l.cambios.length);
   const cc = {};
   for (const l of cor) for (const c of l.cambios) (cc[c.replace(/ \(.*/, '')] ||= []).push(l);
-  return `<h2>Avisos</h2>
-  ${!d.avisos.length ? '<div class="ok">Sin avisos: todos los códigos están en la lista de su libro.</div>' : ''}
+  return `${!d.avisos.length ? '<div class="ok">Sin avisos: todos los códigos están en la lista de su libro.</div>' : ''}
   ${Object.entries(g).map(([t, ls]) => `<div class="warn"><b>${esc(t)}</b> · ${ls.length} líneas · base ${fmt(ls.reduce((a, l) => a + l.base, 0))}
    <div class="scroll" style="max-height:30vh;margin-top:6px"><table class="t"><tr><th>Asiento</th><th>Documento</th><th>NIF</th><th>Nombre</th><th>Código</th><th>Libro</th><th class="r">Base</th><th class="r">Cuota</th></tr>
    ${ls.map((l) => `<tr><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td>${esc(l.cod)}</td><td>${l.libro === 'R' ? 'Repercutidos' : 'Soportados'}</td><td class="r">${fmt(l.base)}</td><td class="r">${fmt(l.cuota)}</td></tr>`).join('')}</table></div></div>`).join('')}
@@ -155,25 +162,71 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 const NAV = [
-  ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'], ['avisos', 'Avisos', 'Libros de IVA'],
+  ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'],
   ['autoliq', 'Autoliquidaciones', 'Impuestos'],
 ];
-const MODELOS = [
-  ['303', 'Modelo 303', 'IVA · autoliquidación'], ['349', 'Modelo 349', 'Operaciones intracomunitarias'], ['111', 'Modelo 111', 'Retenciones IRPF trabajo y profesionales'],
-  ['115', 'Modelo 115', 'Retenciones por alquileres'], ['123', 'Modelo 123', 'Retenciones capital mobiliario'],
-];
-const esModelo = (v) => MODELOS.some((m) => m[0] === v);
+const MODELOS = [['303', 'Modelo 303'], ['349', 'Modelo 349'], ['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123']];
 
-function vAutoliq(d) {
-  const lin = d.lineas;
-  const resumen = {
-    303: ['Resultado (46)', calcular303(lin).c['46']], 349: ['Importe operaciones (02)', calcular349(lin, estado.terceros).importe],
-    111: ['Retención profesionales (09)', calcular111(lin).ret], 115: ['Retenciones (3)', calcular115(lin).ret], 123: ['Retenciones (09)', calcular123(lin).ret],
-  };
-  return `<h2>Autoliquidaciones</h2>
-  <div class="bar"><select id="selModelo"><option value="">Elegir autoliquidación…</option>${MODELOS.map(([id, t, s]) => `<option value="${id}">${t} · ${s}</option>`).join('')}</select>
-   <span class="muted">Período: ${esc(S.sel)} · empresa ${esc(S.empresa)}</span></div>
-  <div class="tiles">${MODELOS.map(([id, t, s]) => `<div class="tile" data-v="${id}"><div class="num">${id}</div><div><b>${t}</b><br><span class="muted">${s}</span><br><span class="muted">${resumen[id][0]}:</span> <b>${fmt(resumen[id][1])}</b></div></div>`).join('')}</div>`;
+// Barra de pestañas con línea azul deslizante
+const pestañas = (grupo, items, activo, attr) => `<div class="tb" data-grupo="${grupo}">${items.map(([id, t, n]) =>
+  `<a ${attr}="${id}" class="${id === activo ? 'on' : ''}">${t}${n ? `<span class="n">${n}</span>` : ''}</a>`).join('')}<span class="ln"></span></div>`;
+
+function vLibrosPag(d) {
+  const nAv = d.avisos.length;
+  const tabs = pestañas('libros', [['R', 'Repercutidos'], ['S', 'Soportados'], ['A', 'Avisos', nAv || '']], S.libro, 'data-lib');
+  return `<h2>Libros de IVA</h2>${tabs}${S.libro === 'A' ? vAvisos(d) : vLibros(d)}`;
+}
+function vAutoliqPag(d) {
+  const tabs = pestañas('autoliq', MODELOS, S.modelo, 'data-mod');
+  const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
+  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(S.sel)} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" onclick="print()">Imprimir / PDF</button></div>${forma}`;
+}
+
+// ---------- animaciones tras pintar ----------
+let claveVista = null, prevCs = {}, prevLn = {};
+const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function contar(el, destino, txt) {
+  const s = performance.now();
+  (function p(x) {
+    const k = Math.min(1, (x - s) / 700), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = k < 1 ? fmt(destino * e) : txt;
+    if (k < 1) requestAnimationFrame(p);
+  })(s);
+}
+function postRender() {
+  const clave = [S.vista, S.modelo, S.libro, S.sel, S.empresa].join('|');
+  const cambio = clave !== claveVista;
+  claveVista = clave;
+  // pestaña: la línea azul se desliza desde la posición anterior
+  document.querySelectorAll('.tb').forEach((tb) => {
+    const a = tb.querySelector('a.on'), ln = tb.querySelector('.ln');
+    if (!a || !ln) return;
+    const to = { left: a.offsetLeft, width: a.offsetWidth }, from = prevLn[tb.dataset.grupo] || to;
+    ln.style.left = from.left + 'px'; ln.style.width = from.width + 'px';
+    void ln.offsetWidth;
+    ln.style.left = to.left + 'px'; ln.style.width = to.width + 'px';
+    prevLn[tb.dataset.grupo] = to;
+  });
+  // casillas del modelo: contar al abrir, destello si cambian al editar
+  const actual = {};
+  document.querySelectorAll('.aeat .cs').forEach((cs, i) => {
+    const b = cs.querySelector('b'), id = cs.querySelector('i');
+    if (!b || !id) return;
+    const k = id.textContent + '#' + i, txt = b.textContent;
+    actual[k] = txt;
+    if (quiet()) return;
+    if (cambio) {
+      if (/,\d\d$/.test(txt)) { const n = parseFloat(txt.replace(/\./g, '').replace(',', '.')); if (!isNaN(n)) contar(b, n, txt); }
+    } else if (prevCs[k] !== undefined && prevCs[k] !== txt) {
+      cs.classList.add('fl');
+    }
+  });
+  prevCs = actual;
+  // filas que entran una tras otra al abrir una página
+  if (cambio && !quiet()) document.querySelectorAll('.main table.t tr').forEach((tr, i) => {
+    if (!tr.querySelector('td') || i > 24) return;
+    tr.classList.add('rin'); tr.style.animationDelay = (i * 30) + 'ms';
+  });
 }
 
 function render() {
@@ -185,13 +238,8 @@ function render() {
   const d = hayDatos ? datos() : null;
   let cuerpo;
   if (S.vista === 'importar' || !hayDatos) cuerpo = vImportar();
-  else if (S.vista === 'libros') cuerpo = vLibros(d);
-  else if (S.vista === 'avisos') cuerpo = vAvisos(d);
-  else if (S.vista === 'autoliq') cuerpo = vAutoliq(d);
-  else cuerpo = `<div class="bar noprint"><button class="btn" data-v="autoliq">← Autoliquidaciones</button>
-    <select id="selModelo">${MODELOS.map(([id, t, s]) => `<option value="${id}" ${id === S.vista ? 'selected' : ''}>${t} · ${s}</option>`).join('')}</select>
-    <button class="btn p" onclick="print()">Imprimir / PDF</button></div>` +
-    ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.vista](d);
+  else if (S.vista === 'libros') cuerpo = vLibrosPag(d);
+  else cuerpo = vAutoliqPag(d);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
    <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
@@ -199,22 +247,23 @@ function render() {
    <span class="sp"></span><span>${d ? d.lineas.length + ' líneas' : ''}</span></div>
   <div class="wrap"><div class="nav">${NAV.map(([id, t, g]) => {
     const h = g !== grupo ? `<h4>${g}</h4>` : ''; grupo = g;
-    return h + `<a data-v="${id}" class="${S.vista === id || (id === 'autoliq' && esModelo(S.vista)) ? 'on' : ''}">${t}${id === 'avisos' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
+    return h + `<a data-v="${id}" class="${S.vista === id ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
   }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>`;
   ultimaVista = S.vista;
   enlazar();
+  postRender();
 }
 
 function enlazar() {
   const A = $('#app');
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
-  A.querySelectorAll('[data-libro]').forEach((e) => (e.onclick = () => { S.libro = e.dataset.libro; S.cod = ''; render(); }));
+  A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { S.libro = e.dataset.lib; S.cod = ''; render(); }));
+  A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
   A.querySelectorAll('[data-cas]').forEach((e) => (e.onclick = () => { S.cas = S.cas === e.dataset.cas ? '' : e.dataset.cas; render(); }));
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
   on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; render(); });
   on('#selPer', 'onchange', (e) => { S.sel = e.target.value; render(); });
-  on('#selModelo', 'onchange', (e) => { if (e.target.value) { S.vista = e.target.value; S.cas = ''; render(); } });
   on('#quitaCod', 'onclick', () => { S.cod = ''; render(); });
   on('#filtro', 'oninput', (e) => { S.filtro = e.target.value; const p = e.target.selectionStart; render(); const n = $('#filtro'); n.focus(); n.setSelectionRange(p, p); });
   on('#elegir', 'onclick', () => $('#file').click());
