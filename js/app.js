@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.16', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.17', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -184,13 +184,28 @@ const NAV = [
   ['empresa', 'Empresa', 'Empresa'],
 ];
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones']];
+const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
+const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
+const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
 function vEmpresaPag() {
   const e = estado.empresas[S.empresa] || {};
   const campo = (k, t, ph, tipo) => `<label class="fld"><span>${t}</span><input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
   const lista = (k, t, ops) => `<label class="fld"><span>${t}</span><select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
   const cab = `<h2>Empresa · ${esc(S.empresa)}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}`;
+  if (S.empTab === 'liq') {
+    const sel = (k, ops, def) => `<select data-st="emp" data-k="liq_${k}">${ops.map((o) => `<option ${(e['liq_' + k] || def) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    const fila = (id, t, ops, def) => `<tr><td><b>Modelo ${id}</b></td><td>${t}</td><td>${sel(id, ops, def)}</td></tr>`;
+    return `${cab}
+    <div class="card"><h3 style="margin-top:0">Periódicas · mensual o trimestral</h3><table class="t"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
+     ${LIQ_PERIODICAS.map(([i, t]) => fila(i, t, ['No presenta', 'Mensual', 'Trimestral'], 'No presenta')).join('')}</table></div>
+    <div class="card"><h3 style="margin-top:0">Anuales</h3><table class="t"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
+     ${LIQ_ANUALES.map(([i, t]) => fila(i, t, ['No presenta', 'Anual'], 'No presenta')).join('')}</table></div>
+    <div class="card"><h3 style="margin-top:0">Modelo 202 · pagos fraccionados</h3><table class="t"><tr><th>Pago</th><th>Periodo</th><th>Se presenta</th></tr>
+     ${LIQ_202.map(([i, t]) => `<tr><td><b>${i}</b></td><td>${t}</td><td>${sel('202_' + i, ['No presenta', 'Presenta'], 'No presenta')}</td></tr>`).join('')}</table></div>
+    ${nota}`;
+  }
   if (S.empTab === 'cen') return `${cab}<div class="card"><div class="fich">
     ${campo('domFiscal', 'Domicilio fiscal', 'Si es distinto de la dirección')}${campo('delegacion', 'Delegación / Administración AEAT')}
     ${campo('fAltaCensal', 'Fecha de alta censal', '', 'date')}${campo('fCierre', 'Cierre del ejercicio', 'p. ej. 31/12')}
@@ -389,6 +404,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
