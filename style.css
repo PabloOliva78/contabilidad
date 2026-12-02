@@ -41,6 +41,11 @@ table.t tr:hover td { background: #f3f9fd; }
 .sum span { background: #fff; border: 1px solid #d2d0ce; padding: 2px 8px; cursor: pointer; }
 .sum span.on { border-color: #0078d4; background: #eff6fc; }
 
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.tile { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #d2d0ce; padding: 12px 14px; cursor: pointer; }
+.tile:hover { border-color: #0078d4; box-shadow: 0 1px 4px #0002; }
+.tile .num { font-size: 26px; font-weight: 700; background: #eff6fc; color: #0078d4; padding: 6px 10px; }
+
 /* Modelos AEAT */
 .form { background: #fff; border: 1px solid #aaa; max-width: 980px; padding: 0 0 12px; margin-bottom: 14px; }
 .form .cab { display: flex; align-items: center; gap: 16px; padding: 10px 14px; color: #fff; }

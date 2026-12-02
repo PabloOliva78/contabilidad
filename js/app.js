@@ -244,9 +244,25 @@ function f123(d) {
 // ---------- armazón ----------
 const NAV = [
   ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'], ['avisos', 'Avisos', 'Libros de IVA'],
-  ['303', 'Modelo 303 · IVA', 'Autoliquidaciones'], ['349', 'Modelo 349 · Intracomunitarias', 'Autoliquidaciones'], ['111', 'Modelo 111 · IRPF', 'Autoliquidaciones'],
-  ['115', 'Modelo 115 · Alquileres', 'Autoliquidaciones'], ['123', 'Modelo 123 · Capital mobiliario', 'Autoliquidaciones'],
+  ['autoliq', 'Autoliquidaciones', 'Impuestos'],
 ];
+const MODELOS = [
+  ['303', 'Modelo 303', 'IVA · autoliquidación'], ['349', 'Modelo 349', 'Operaciones intracomunitarias'], ['111', 'Modelo 111', 'Retenciones IRPF trabajo y profesionales'],
+  ['115', 'Modelo 115', 'Retenciones por alquileres'], ['123', 'Modelo 123', 'Retenciones capital mobiliario'],
+];
+const esModelo = (v) => MODELOS.some((m) => m[0] === v);
+
+function vAutoliq(d) {
+  const lin = d.lineas;
+  const resumen = {
+    303: ['Resultado (46)', calcular303(lin).c['46']], 349: ['Importe operaciones (02)', calcular349(lin, estado.terceros).importe],
+    111: ['Retención profesionales (09)', calcular111(lin).ret], 115: ['Retenciones (3)', calcular115(lin).ret], 123: ['Retenciones (09)', calcular123(lin).ret],
+  };
+  return `<h2>Autoliquidaciones</h2>
+  <div class="bar"><select id="selModelo"><option value="">Elegir autoliquidación…</option>${MODELOS.map(([id, t, s]) => `<option value="${id}">${t} · ${s}</option>`).join('')}</select>
+   <span class="muted">Período: ${esc(S.sel)} · empresa ${esc(S.empresa)}</span></div>
+  <div class="tiles">${MODELOS.map(([id, t, s]) => `<div class="tile" data-v="${id}"><div class="num">${id}</div><div><b>${t}</b><br><span class="muted">${s}</span><br><span class="muted">${resumen[id][0]}:</span> <b>${fmt(resumen[id][1])}</b></div></div>`).join('')}</div>`;
+}
 
 function render() {
   const emps = Object.keys(estado.empresas);
@@ -259,7 +275,10 @@ function render() {
   if (S.vista === 'importar' || !hayDatos) cuerpo = vImportar();
   else if (S.vista === 'libros') cuerpo = vLibros(d);
   else if (S.vista === 'avisos') cuerpo = vAvisos(d);
-  else cuerpo = `<div class="bar noprint"><button class="btn p" onclick="print()">Imprimir / PDF</button></div>` +
+  else if (S.vista === 'autoliq') cuerpo = vAutoliq(d);
+  else cuerpo = `<div class="bar noprint"><button class="btn" data-v="autoliq">← Autoliquidaciones</button>
+    <select id="selModelo">${MODELOS.map(([id, t, s]) => `<option value="${id}" ${id === S.vista ? 'selected' : ''}>${t} · ${s}</option>`).join('')}</select>
+    <button class="btn p" onclick="print()">Imprimir / PDF</button></div>` +
     ({ 303: f303, 349: f349, 111: f111, 115: f115, 123: f123 })[S.vista](d);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
@@ -268,7 +287,7 @@ function render() {
    <span class="sp"></span><span>${d ? d.lineas.length + ' líneas' : ''}</span></div>
   <div class="wrap"><div class="nav">${NAV.map(([id, t, g]) => {
     const h = g !== grupo ? `<h4>${g}</h4>` : ''; grupo = g;
-    return h + `<a data-v="${id}" class="${S.vista === id ? 'on' : ''}">${t}${id === 'avisos' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
+    return h + `<a data-v="${id}" class="${S.vista === id || (id === 'autoliq' && esModelo(S.vista)) ? 'on' : ''}">${t}${id === 'avisos' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
   }).join('')}</div><div class="main">${cuerpo}</div></div>`;
   enlazar();
 }
@@ -282,6 +301,7 @@ function enlazar() {
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
   on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; render(); });
   on('#selPer', 'onchange', (e) => { S.sel = e.target.value; render(); });
+  on('#selModelo', 'onchange', (e) => { if (e.target.value) { S.vista = e.target.value; S.cas = ''; render(); } });
   on('#quitaCod', 'onclick', () => { S.cod = ''; render(); });
   on('#filtro', 'oninput', (e) => { S.filtro = e.target.value; const p = e.target.selectionStart; render(); const n = $('#filtro'); n.focus(); n.setSelectionRange(p, p); });
   on('#elegir', 'onclick', () => $('#file').click());
@@ -306,7 +326,7 @@ function enlazar() {
 (async () => {
   await cargar();
   const emps = Object.keys(estado.empresas);
-  if (emps.length) { S.vista = '303'; }
+  if (emps.length) { S.vista = 'autoliq'; }
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
