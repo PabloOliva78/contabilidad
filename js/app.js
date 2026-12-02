@@ -82,17 +82,21 @@ export async function importarBuffer(nombre, buf, empresaForzada) {
   return { emp: emp.toUpperCase(), origen, periodo, n: lineas.length };
 }
 async function importarArchivos(files) {
-  const out = [];
+  const out = [], empForz = $('#empImp')?.value.trim().toUpperCase() || null;
+  S.imp = 'cargando'; render();
+  const t0 = Date.now();
   for (const f of files) {
     try {
-      const r = await importarBuffer(f.name, await f.arrayBuffer(), $('#empImp')?.value.trim().toUpperCase() || null);
+      const r = await importarBuffer(f.name, await f.arrayBuffer(), empForz);
       out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, ${r.periodo}</div>`);
       S.empresa = r.emp; S.sel = r.periodo;
     } catch (e) { out.push(`<div class="warn">${esc(e.message)}</div>`); }
   }
   S.msg = out.join('');
-  render();
+  await new Promise((ok) => setTimeout(ok, Math.max(0, 800 - (Date.now() - t0))));
+  S.imp = 'listo'; render();
   toast('Importación terminada');
+  setTimeout(() => { S.imp = null; if (S.vista === 'importar' || !S.sel) render(); }, 1800);
 }
 
 // ---------- vistas ----------
@@ -103,7 +107,7 @@ function vImportar() {
   <div class="card">Sube los Excel de D365 (<b>Soportado</b> y <b>Repercutido</b>). Se detecta el libro y el mes por el nombre del archivo, p. ej. <i>D365_HER_Soportado_2022-01.xlsx</i>.
   Los datos se guardan solo en este navegador. Volver a importar el mismo mes sustituye el anterior.</div>
   <div class="bar">Empresa (código): <input id="empImp" size="10" placeholder="auto del nombre" value="${esc(S.empresa)}"> <span class="muted">${emps.length ? 'Existentes: ' + esc(emps.join(', ')) : ''}</span></div>
-  <div id="drop" class="drop">Arrastra aquí los .xlsx o <button class="btn p" id="elegir">Elegir archivos</button><input id="file" type="file" accept=".xlsx" multiple hidden></div>
+  <div id="drop" class="drop">Arrastra aquí los .xlsx o <button class="btn p ${S.imp ? 'imp-' + S.imp : ''}" id="elegir">${S.imp === 'cargando' ? '<span class="sx"></span> Importando…' : S.imp === 'listo' ? '✓ Listo' : 'Elegir archivos'}</button><input id="file" type="file" accept=".xlsx" multiple hidden></div>
   ${S.msg}
   <h3>Cargado</h3>
   ${lotes.length ? `<table class="t"><tr><th>Empresa</th><th>Mes</th><th>Libro (archivo)</th><th class="r">Líneas</th><th>Archivo</th></tr>${lotes.map((l) => `<tr><td>${esc(l.empresa)}</td><td>${l.periodo}</td><td>${l.origen === 'S' ? 'Soportado' : 'Repercutido'}</td><td class="r">${l.lineas.length}</td><td>${esc(l.archivo)}</td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}

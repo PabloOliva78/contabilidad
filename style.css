@@ -122,6 +122,10 @@ input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px #4aa3df44; tran
 @keyframes pulso { 0% { box-shadow: 0 0 0 0 #4aa3dfaa; } 100% { box-shadow: 0 0 0 10px #4aa3df00; } }
 .toast { position: fixed; right: 20px; bottom: 20px; background: #2f84c0; color: #fff; padding: 8px 18px; border-radius: 50px; box-shadow: 0 4px 14px #0003; animation: toast 2.2s ease both; z-index: 50; pointer-events: none; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(14px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8px); } }
+.btn.imp-cargando { pointer-events: none; }
+.btn.imp-listo { background: #3b9d5d; border-color: #3b9d5d; animation: pulso .5s ease; }
+.sx { display: inline-block; width: 12px; height: 12px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: gira .6s linear infinite; vertical-align: -2px; }
+@keyframes gira { to { transform: rotate(360deg); } }
 .chip.w { animation: latido 1.8s ease-in-out infinite; }
 @keyframes latido { 50% { box-shadow: 0 0 0 5px #f2c40044; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
