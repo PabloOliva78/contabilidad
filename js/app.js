@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.14', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.15', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -186,11 +186,20 @@ const NAV = [
 // Página Empresa: de momento solo la ficha; las pestañas se añadirán después
 function vEmpresaPag() {
   const e = estado.empresas[S.empresa] || {};
-  const campo = (k, t, w) => `<label class="fld"><span>${t}</span><input data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" size="${w || 30}"></label>`;
+  const campo = (k, t, ph) => `<label class="fld"><span>${t}</span><input data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
   return `<h2>Empresa</h2>
-  <div class="card"><h3 style="margin-top:0">Ficha · ${esc(S.empresa)}</h3>
-   <div class="fich">${campo('nombre', 'Razón social', 40)}${campo('nif', 'NIF', 14)}${campo('contacto', 'Persona de contacto', 30)}${campo('telefono', 'Teléfono', 14)}</div>
-   <div class="muted">Estos datos se usan en la cabecera de los modelos. Se guardan al salir del campo.</div></div>`;
+  <div class="card"><h3 style="margin-top:0">Datos de la empresa · ${esc(S.empresa)}</h3>
+   <div class="fich">
+    ${campo('nombre', 'Razón social')}${campo('nif', 'CIF / VAT', 'A12345678 · ESA12345678')}
+    ${campo('direccion', 'Dirección', 'Calle, nº, CP, localidad, provincia')}
+    <label class="fld"><span>Tipo de empresa</span><select data-st="emp" data-k="tipo"><option value="">— elegir —</option>${['PYME', 'Gran empresa'].map((t) => `<option ${e.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${campo('iban', 'Cuenta bancaria (IBAN)', 'ES00 0000 0000 0000 0000 0000')}
+    ${campo('siglas', 'Siglas para asientos', 'p. ej. HER')}
+    ${campo('contacto', 'Persona de contacto')}${campo('telefono', 'Teléfono')}
+    <div class="fld"><span>Logo</span><div class="logo">${e.logo ? `<img src="${e.logo}" alt="Logo">` : '<em>Sin logo</em>'}</div>
+     <div><label class="btn" for="logoF">${e.logo ? 'Cambiar' : 'Subir logo'}</label><input id="logoF" type="file" accept="image/*" hidden>${e.logo ? ' <button class="btn" id="logoQ">Quitar</button>' : ''}</div></div>
+   </div>
+   <div class="muted">Razón social, CIF/VAT, contacto y teléfono se usan en la cabecera de los modelos. Se guarda al salir del campo.</div></div>`;
 }
 const MODELOS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['349', 'Modelo 349']];
 
@@ -330,6 +339,17 @@ function enlazar() {
     }
     await guardar(); render(); toast('Guardado');
   }));
+  on('#logoF', 'onchange', async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    const img = new Image(); img.src = URL.createObjectURL(f);
+    await img.decode();
+    const k = Math.min(1, 320 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    estado.empresas[S.empresa].logo = c.toDataURL('image/png');
+    await guardar(); render(); toast('Logo guardado');
+  });
+  on('#logoQ', 'onclick', async () => { delete estado.empresas[S.empresa].logo; await guardar(); render(); });
   A.querySelectorAll('[data-t111]').forEach((e) => (e.onchange = async () => {
     const v = parseFloat(e.value.replace(/\./g, '').replace(',', '.')) || 0;
     (extra().t111 ||= {})[e.dataset.t111] = v; await guardar(); render();
@@ -343,6 +363,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
