@@ -72,16 +72,19 @@ export async function importarBuffer(nombre, buf, empresaForzada) {
   if (!origen) throw new Error(`"${nombre}": el nombre debe contener Soportado o Repercutido`);
   const lineas = filasALineas(filas, origen);
   if (!lineas.length) throw new Error(`"${nombre}": no se han encontrado líneas`);
-  let periodo = (/(\d{4})-(\d{2})/.exec(nombre) || [])[0];
-  if (!periodo) {
-    const c = {};
-    for (const l of lineas) c[l.fecha.slice(0, 7)] = (c[l.fecha.slice(0, 7)] || 0) + 1;
-    periodo = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0];
-  }
+  // Mes y ejercicio: por las fechas de las líneas (el mes que más se repite); el nombre solo si no hay fechas válidas
+  const c = {};
+  for (const l of lineas) if (/^\d{4}-\d{2}/.test(l.fecha || '')) c[l.fecha.slice(0, 7)] = (c[l.fecha.slice(0, 7)] || 0) + 1;
+  const deFechas = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+  const deNombre = (/(\d{4})-(\d{2})/.exec(nombre) || [])[0];
+  const periodo = deFechas ? deFechas[0] : deNombre;
+  if (!periodo) throw new Error(`"${nombre}": no se ha podido identificar el mes (ni por las fechas ni por el nombre)`);
+  const aviso = deNombre && deNombre !== periodo ? `El nombre dice ${deNombre} pero las fechas dicen ${periodo}; usado ${periodo}.` : '';
+  const otros = deFechas ? Object.keys(c).filter((k) => k !== periodo).length : 0;
   const emp = empresaForzada || (/D365_([A-Z0-9]+)_/i.exec(nombre) || [])[1] || 'EMPRESA';
   ponerLote(emp.toUpperCase(), origen, periodo, nombre, lineas);
   await guardar();
-  return { emp: emp.toUpperCase(), origen, periodo, n: lineas.length };
+  return { emp: emp.toUpperCase(), origen, periodo, n: lineas.length, aviso, otros };
 }
 async function importarArchivos(files) {
   const out = [], empForz = $('#empImp')?.value.trim().toUpperCase() || null;
@@ -93,7 +96,7 @@ async function importarArchivos(files) {
     try {
       const r = await importarBuffer(f.name, await f.arrayBuffer(), empForz);
       lineasTotal += r.n;
-      out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, ${r.periodo}</div>`);
+      out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, mes ${r.periodo.slice(5)} · ejercicio ${r.periodo.slice(0, 4)}${r.aviso ? ` <b>(${esc(r.aviso)})</b>` : ''}${r.otros ? ` · hay fechas de otros ${r.otros} mes(es)` : ''}</div>`);
       S.empresa = r.emp; S.sel = r.periodo;
     } catch (e) { out.push(`<div class="warn">${esc(e.message)}</div>`); }
     hechos++;
@@ -115,14 +118,14 @@ function vImportar() {
   const emps = Object.keys(estado.empresas);
   const lotes = Object.values(estado.lotes).sort((a, b) => (a.empresa + a.periodo + a.origen).localeCompare(b.empresa + b.periodo + b.origen));
   return `<h2>Importar libros de IVA</h2>
-  <div class="card">Sube los Excel de D365 (<b>Soportado</b> y <b>Repercutido</b>). Se detecta el libro y el mes por el nombre del archivo, p. ej. <i>D365_HER_Soportado_2022-01.xlsx</i>.
+  <div class="card">Sube los Excel de D365 (<b>Soportado</b> y <b>Repercutido</b>). El libro se detecta por el nombre (Soportado / Repercutido) y el <b>mes y el ejercicio por las fechas de las líneas</b>; la empresa, por el nombre, p. ej. <i>D365_HER_Soportado_2022-01.xlsx</i>.
   Los datos se guardan solo en este navegador. Volver a importar el mismo mes sustituye el anterior.</div>
   <div class="bar">Empresa (código): <input id="empImp" size="10" placeholder="auto del nombre" value="${esc(S.empresa)}"> <span class="muted">${emps.length ? 'Existentes: ' + esc(emps.join(', ')) : ''}</span></div>
   <div id="drop" class="drop">Arrastra aquí los .xlsx o <button class="btn p ${S.imp ? 'imp-' + S.imp : ''}" id="elegir">${S.imp === 'cargando' ? '<span class="sx"></span> Importando…' : S.imp === 'listo' ? '✓ Listo' : 'Elegir archivos'}</button><input id="file" type="file" accept=".xlsx" multiple hidden></div>
   ${S.imp ? `<div class="pbar"><i id="pb" style="width:${S.impPct}%"></i></div><div class="muted" id="pt">${esc(S.impTxt)}</div>` : ''}
   ${S.msg}
   <h3>Cargado</h3>
-  ${lotes.length ? `<table class="t"><tr><th>Empresa</th><th>Mes</th><th>Libro (archivo)</th><th class="r">Líneas</th><th>Archivo</th></tr>${lotes.map((l) => `<tr><td>${esc(l.empresa)}</td><td>${l.periodo}</td><td>${l.origen === 'S' ? 'Soportado' : 'Repercutido'}</td><td class="r">${l.lineas.length}</td><td>${esc(l.archivo)}</td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}
+  ${lotes.length ? `<table class="t"><tr><th>Empresa</th><th>Ejercicio</th><th>Mes</th><th>Libro (archivo)</th><th class="r">Líneas</th><th>Archivo</th></tr>${lotes.map((l) => `<tr><td>${esc(l.empresa)}</td><td>${l.periodo.slice(0, 4)}</td><td>${l.periodo.slice(5)}</td><td>${l.origen === 'S' ? 'Soportado' : 'Repercutido'}</td><td class="r">${l.lineas.length}</td><td>${esc(l.archivo)}</td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}
   ${lotes.length ? '<p><button class="btn" id="borrar">Borrar todos los datos de este navegador</button></p>' : ''}`;
 }
 
