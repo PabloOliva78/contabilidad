@@ -1,7 +1,8 @@
 ﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo } from './store.js';
-import { MAP303, calcular303, calcular349, calcular111, calcular115, calcular123, CLAVE349 } from './modelos.js';
+import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
+import { crearFormas } from './formas.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -34,6 +35,8 @@ function mesesDeSel(emp, sel) {
 }
 const claveExtra = () => `${S.empresa}|${S.sel}`;
 const extra = () => (estado.extras[claveExtra()] ||= {});
+
+const F = crearFormas({ S, estado, extra, fmt, esc });
 
 function datos() {
   const meses = mesesDeSel(S.empresa, S.sel);
@@ -126,121 +129,6 @@ function vAvisos(d) {
   ${!cor.length ? '<div class="muted">Ninguna.</div>' : Object.entries(cc).map(([c, ls]) => `<div class="card"><b>${esc(c)}</b> · ${ls.length} líneas · ${[...new Set(ls.map((l) => l.cod))].join(', ')}</div>`).join('')}`;
 }
 
-// ---------- formularios ----------
-const cb = (num, val, o = {}) => {
-  const vacio = val === undefined || val === null || (val === 0 && !o.cero);
-  return `<div class="cb ${o.k ? 'k' : ''} ${o.tot ? 'tot' : ''} ${S.cas === num ? 'sel' : ''} ${o.pend ? 'pend' : ''}" ${o.k ? `data-cas="${num}"` : ''}><i>${num}</i><b>${vacio ? '' : o.tipo ? fmtN(val) : o.n ? val : fmt(val)}</b></div>`;
-};
-const cabecera = (cls, titulo, sub, modelo, d) => `<div class="form ${cls}"><div class="cab"><div><b>${titulo}</b><small>${sub}</small></div><div>${esc(S.empresa)} · ${esc(S.sel)}</div><div class="m">${modelo}</div></div>`;
-
-function lineasCasilla(id) {
-  const g = [...MAP303.devengado, ...MAP303.deducible, ...MAP303.info].find((x) => x.id === id || (x.c && x.c.includes(id)));
-  return g ? g.cods : [];
-}
-
-function f303(d) {
-  const { c, pendientes } = calcular303(d.lineas);
-  const K = (n, o = {}) => cb(n, c[n], { k: true, ...o });
-  const fila = (lbl, b, t, q, tip) => `<div class="l lbl">${lbl}</div>${b ? K(b) : '<div></div>'}${t ? (c[t] ? cb(t, c[t], { tipo: true }) : cb(t, tip, { tipo: true })) : '<div></div>'}${q ? K(q) : '<div></div>'}`;
-  const sel = S.cas && lineasCasilla(S.cas).length ? d.lineas.filter((l) => lineasCasilla(S.cas).includes(l.cod)) : null;
-  return `${cabecera('m303', 'IVA · Autoliquidación', 'Agencia Tributaria · formato modelo 303', '303')}
-  <div class="sec"><h5>Liquidación (3) · IVA devengado · régimen general</h5><div class="g" style="grid-template-columns:2.4fr 1fr 70px 1fr">
-   <div></div><div class="h">Base imponible</div><div class="h">Tipo %</div><div class="h">Cuota</div>
-   ${fila('Régimen general 4 %', '01', '02', '03', 4)}
-   ${fila('Régimen general 10 %', '04', '05', '06', 10)}
-   ${fila('Régimen general 21 %', '07', '08', '09', 21)}
-   ${fila('Adquisiciones intracomunitarias de bienes y servicios', '10', null, '11')}
-   ${fila('Otras operaciones con inversión del sujeto pasivo', '12', null, '13')}
-   ${fila('Modificación bases y cuotas', '14', null, '15')}
-   ${fila('Recargo de equivalencia 0,5 %', '168', '169', '170', 0.5)}
-   ${fila('Recargo de equivalencia 1,4 %', '19', '20', '21', 1.4)}
-   ${fila('Recargo de equivalencia 5,2 %', '22', '23', '24', 5.2)}
-   <div class="l lbl"><b>Total cuota devengada</b></div><div></div><div></div>${cb('27', c['27'], { tot: true, cero: true })}
-  </div></div>
-  <div class="sec"><h5>IVA deducible</h5><div class="g" style="grid-template-columns:2.4fr 1fr 70px 1fr">
-   <div></div><div class="h">Base</div><div></div><div class="h">Cuota</div>
-   ${fila('Cuotas soportadas en operaciones interiores corrientes', '28', null, '29')}
-   ${fila('Operaciones interiores con bienes de inversión', '30', null, '31')}
-   ${fila('Importaciones de bienes corrientes (DUA)', '32', null, '33')}
-   ${fila('Importaciones de bienes de inversión', '34', null, '35')}
-   ${fila('Adquisiciones intracomunitarias de bienes y servicios corrientes', '36', null, '37')}
-   ${fila('Rectificación de deducciones', '40', null, '41')}
-   <div class="l lbl"><b>Total a deducir</b></div><div></div><div></div>${cb('45', c['45'], { tot: true, cero: true })}
-   <div class="l lbl"><b>Resultado régimen general (27 − 45)</b></div><div></div><div></div>${cb('46', c['46'], { tot: true, cero: true })}
-  </div></div>
-  <div class="sec"><h5>Información adicional</h5><div class="g" style="grid-template-columns:3fr 1fr">
-   <div class="l lbl">Entregas intracomunitarias de bienes y servicios</div>${K('59')}
-   <div class="l lbl">Exportaciones y operaciones asimiladas</div>${K('60')}
-   <div class="l lbl">Operaciones sujetas con inversión del sujeto pasivo</div>${K('122')}
-   <div class="l lbl">IVA a la importación liquidado por la Aduana pendiente de ingreso</div>${cb('77', c['77'])}
-  </div></div>
-  ${pendientes.length ? `<div class="sec"><h5>Sin casilla confirmada (no suman en el 303 hasta asignarles casilla)</h5><div class="g" style="grid-template-columns:1fr 60px 1fr 1fr">
-   ${pendientes.map((p) => `<div class="l lbl"><b>${esc(p.cod)}</b> ${esc(DESCRIPCION[p.cod] || '')}</div><div class="muted">${p.n}</div><div class="cb pend"><i>base</i><b>${fmt(p.base)}</b></div><div class="cb pend"><i>cuota</i><b>${fmt(p.cuota)}</b></div>`).join('')}</div></div>` : ''}
-  </div>
-  ${sel ? `<div class="card"><b>Casilla ${S.cas}</b> · ${sel.length} líneas · base ${fmt(sel.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(sel.reduce((a, l) => a + l.cuota, 0))}
-   <div class="scroll" style="max-height:34vh;margin-top:6px"><table class="t"><tr><th>Asiento</th><th>Documento</th><th>NIF</th><th>Nombre</th><th>Código</th><th class="r">Base</th><th class="r">Cuota</th></tr>
-   ${sel.map((l) => `<tr><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td>${esc(l.cod)}</td><td class="r">${fmt(l.base)}</td><td class="r">${fmt(l.cuota)}</td></tr>`).join('')}</table></div></div>` : '<div class="muted noprint">Pulsa una casilla para ver las facturas que la forman.</div>'}`;
-}
-
-function f349(d) {
-  const r = calcular349(d.lineas, estado.terceros);
-  const filas = r.ops.map((o, i) => `<tr><td>${i + 1}</td><td>${o.pais ? esc(o.pais) : `<input data-nifpais="${esc(o.nif)}" size="3" placeholder="país" style="border-color:#f2c400">`}</td><td>${esc(o.corto)}</td><td>${esc(o.nombre)}</td><td>${o.clave}</td><td class="r">${fmt(o.base)}</td><td class="muted">${o.n} líneas</td></tr>`).join('');
-  return `${cabecera('m349', 'Declaración recapitulativa de operaciones intracomunitarias', 'Hoja resumen · formato modelo 349', '349')}
-  <div class="sec"><h5>Resumen de los datos incluidos en la declaración</h5><div class="g" style="grid-template-columns:3fr 1fr">
-   <div class="l lbl"><b>Número total de operadores intracomunitarios</b></div>${cb('01', r.operadores, { n: true, cero: true })}
-   <div class="l lbl"><b>Importe de las operaciones intracomunitarias</b></div>${cb('02', r.importe, { cero: true })}
-   <div class="l lbl">Número total de operadores con rectificaciones</div>${cb('03', null)}
-   <div class="l lbl">Importe de las rectificaciones</div>${cb('04', null)}</div></div>
-  <div class="sec"><h5>Relación de operaciones intracomunitarias (hojas interiores)</h5>
-   <table class="t"><tr><th>Operador</th><th>País</th><th>NIF comunitario</th><th>Razón social</th><th>Clave</th><th class="r">Base imponible</th><th></th></tr>${filas || '<tr><td colspan="7" class="muted">Sin operaciones intracomunitarias</td></tr>'}</table>
-   <div class="muted" style="padding:4px 10px">Claves: E entregas · A adquisiciones de bienes · S prestaciones de servicios · I adquisiciones de servicios.</div></div></div>
-  ${r.avisos.length ? `<div class="warn">Hay ${r.avisos.length} operadores sin país deducible del NIF (por ejemplo sin prefijo). Escribe el código de país (2 letras) en la tabla y se guardará para ese NIF.</div>` : ''}`;
-}
-
-function tablaPerceptores(r, etiqueta) {
-  return `<div class="card noprint"><b>${etiqueta}</b><div class="scroll" style="max-height:30vh;margin-top:6px"><table class="t"><tr><th>NIF</th><th>Nombre</th><th class="r">Base</th><th class="r">Retención</th></tr>
-  ${r.perceptores.map((p) => `<tr><td>${esc(p.nif)}</td><td>${esc(p.nombre)}</td><td class="r">${fmt(p.base)}</td><td class="r">${fmt(p.ret)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Sin datos</td></tr>'}</table></div></div>`;
-}
-
-function f111(d) {
-  const r = calcular111(d.lineas), t = extra().t111 || {};
-  const t3 = +t.ret || 0, t2 = +t.base || 0, t1 = +t.n || 0;
-  const tot = Math.round((t3 + r.ret) * 100) / 100;
-  const inp = (num, k, v) => `<div class="cb"><i>${num}</i><input data-t111="${k}" value="${v ? fmt(+v) : ''}" inputmode="decimal"></div>`;
-  return `${cabecera('m111', 'Retenciones e ingresos a cuenta del IRPF', 'Rendimientos del trabajo y de actividades económicas · formato modelo 111', '111')}
-  <div class="sec"><h5>Liquidación (3)</h5><div class="g" style="grid-template-columns:2fr 1fr 1.4fr 1.4fr">
-   <div class="l lbl"><b>I. Rendimientos del trabajo</b> (del Excel de costes salariales)</div><div class="h">N.º perceptores</div><div class="h">Importe percepciones</div><div class="h">Retenciones</div>
-   <div class="l lbl">Rendimientos dinerarios</div>${inp('01', 'n', t.n)}${inp('02', 'base', t.base)}${inp('03', 'ret', t.ret)}
-   <div class="l lbl"><b>II. Rendimientos de actividades económicas</b></div><div class="h">N.º perceptores</div><div class="h">Importe percepciones</div><div class="h">Retenciones</div>
-   <div class="l lbl">Rendimientos dinerarios (<i>I.PR.GN, I.PR.PRA</i>)</div>${cb('07', r.n, { n: true, cero: true })}${cb('08', r.base, { cero: true })}${cb('09', r.ret, { cero: true })}
-   <div class="l lbl"><b>Total liquidación</b> · suma de retenciones (03 + 09)</div><div></div><div></div>${cb('28', tot, { tot: true, cero: true })}
-   <div class="l lbl"><b>Resultado a ingresar</b></div><div></div><div></div>${cb('30', tot, { tot: true, cero: true })}</div></div></div>
-  ${tablaPerceptores(r, 'Perceptores de actividades económicas')}`;
-}
-function f115(d) {
-  const r = calcular115(d.lineas);
-  return `${cabecera('m115', 'Retenciones sobre arrendamiento de inmuebles urbanos', 'Declaración-documento de ingreso · formato modelo 115', '115')}
-  <div class="sec"><h5>Liquidación (3) · Retenciones e ingresos a cuenta</h5><div class="g" style="grid-template-columns:3fr 1.2fr">
-   <div class="l lbl">Nº de perceptores</div>${cb('1', r.n, { n: true, cero: true })}
-   <div class="l lbl">Base de las retenciones e ingresos a cuenta</div>${cb('2', r.base, { cero: true })}
-   <div class="l lbl">Retenciones e ingresos a cuenta (<i>I.ALQ</i>)</div>${cb('3', r.ret, { cero: true })}
-   <div class="l lbl">A deducir (solo complementaria)</div>${cb('4', null)}
-   <div class="l lbl"><b>Resultado a ingresar (3 − 4)</b></div>${cb('5', r.ret, { tot: true, cero: true })}</div></div></div>
-  ${tablaPerceptores(r, 'Perceptores (arrendadores)')}`;
-}
-function f123(d) {
-  const r = calcular123(d.lineas);
-  return `${cabecera('m123', 'Retenciones sobre rendimientos del capital mobiliario', 'Autoliquidación periódica · formato modelo 123', '123')}
-  <div class="sec"><h5>Liquidación (3)</h5><div class="g" style="grid-template-columns:2fr 1fr 1fr 1fr">
-   <div></div><div class="h">Dividendos y otras rentas de fondos propios</div><div class="h">Resto de rentas</div><div class="h">Totales</div>
-   <div class="l lbl">Número de rentas</div>${cb('01', r.n, { n: true, cero: true })}${cb('02', null)}${cb('03', r.n, { n: true, cero: true })}
-   <div class="l lbl">Base de retenciones e ingresos a cuenta</div>${cb('04', r.base, { cero: true })}${cb('05', null)}${cb('06', r.base, { cero: true })}
-   <div class="l lbl">Retenciones e ingresos a cuenta</div>${cb('07', r.ret, { cero: true })}${cb('08', null)}${cb('09', r.ret, { cero: true })}
-   <div class="l lbl"><b>Resultado a ingresar</b></div><div></div><div></div>${cb('14', r.ret, { tot: true, cero: true })}</div></div></div>
-  ${tablaPerceptores(r, 'Perceptores (I.DV, I.DV.E, I.INT)')}
-  <div class="muted">Nota: el 123 declara dividendos (I.DV e I.DV.E) e intereses (I.INT). Pendiente decidir si I.INT va en "Resto de rentas".</div>`;
-}
-
 // ---------- armazón ----------
 const NAV = [
   ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'], ['avisos', 'Avisos', 'Libros de IVA'],
@@ -279,7 +167,7 @@ function render() {
   else cuerpo = `<div class="bar noprint"><button class="btn" data-v="autoliq">← Autoliquidaciones</button>
     <select id="selModelo">${MODELOS.map(([id, t, s]) => `<option value="${id}" ${id === S.vista ? 'selected' : ''}>${t} · ${s}</option>`).join('')}</select>
     <button class="btn p" onclick="print()">Imprimir / PDF</button></div>` +
-    ({ 303: f303, 349: f349, 111: f111, 115: f115, 123: f123 })[S.vista](d);
+    ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.vista](d);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
    <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
@@ -317,6 +205,17 @@ function enlazar() {
     const p = e.value.trim().toUpperCase();
     if (p.length === 2) { estado.terceros[e.dataset.nifpais] = { pais: p }; await guardar(); render(); }
   }));
+  A.querySelectorAll('[data-st]').forEach((e) => (e.onchange = async () => {
+    const st = e.dataset.st, k = e.dataset.k;
+    if (st === 'emp') {
+      estado.empresas[S.empresa][k] = e.value.trim();
+    } else {
+      const x = extra(); (x[st] ||= {});
+      x[st][k] = e.type === 'checkbox' ? e.checked : st === 'man'
+        ? (e.value.trim() === '' ? undefined : parseFloat(e.value.replace(/\./g, '').replace(',', '.')) || 0) : e.value;
+    }
+    await guardar(); render();
+  }));
   A.querySelectorAll('[data-t111]').forEach((e) => (e.onchange = async () => {
     const v = parseFloat(e.value.replace(/\./g, '').replace(',', '.')) || 0;
     (extra().t111 ||= {})[e.dataset.t111] = v; await guardar(); render();
@@ -330,4 +229,5 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
