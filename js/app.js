@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.13', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.14', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -181,7 +181,17 @@ function vAvisos(d) {
 const NAV = [
   ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'],
   ['autoliq', 'Autoliquidaciones', 'Impuestos'],
+  ['empresa', 'Empresa', 'Empresa'],
 ];
+// Página Empresa: de momento solo la ficha; las pestañas se añadirán después
+function vEmpresaPag() {
+  const e = estado.empresas[S.empresa] || {};
+  const campo = (k, t, w) => `<label class="fld"><span>${t}</span><input data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" size="${w || 30}"></label>`;
+  return `<h2>Empresa</h2>
+  <div class="card"><h3 style="margin-top:0">Ficha · ${esc(S.empresa)}</h3>
+   <div class="fich">${campo('nombre', 'Razón social', 40)}${campo('nif', 'NIF', 14)}${campo('contacto', 'Persona de contacto', 30)}${campo('telefono', 'Teléfono', 14)}</div>
+   <div class="muted">Estos datos se usan en la cabecera de los modelos. Se guardan al salir del campo.</div></div>`;
+}
 const MODELOS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['349', 'Modelo 349']];
 
 // Barra de pestañas con línea azul deslizante
@@ -256,6 +266,7 @@ function render() {
   let cuerpo;
   if (S.vista === 'importar' || !hayDatos) cuerpo = vImportar();
   else if (S.vista === 'libros') cuerpo = vLibrosPag(d);
+  else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else cuerpo = vAutoliqPag(d);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
@@ -332,5 +343,6 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
