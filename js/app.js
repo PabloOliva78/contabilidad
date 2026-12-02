@@ -1,4 +1,4 @@
-import { leerXlsx } from './xlsx.js';
+﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo } from './store.js';
 import { MAP303, calcular303, calcular349, calcular111, calcular115, calcular123, CLAVE349 } from './modelos.js';
@@ -244,8 +244,8 @@ function f123(d) {
 // ---------- armazón ----------
 const NAV = [
   ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'], ['avisos', 'Avisos', 'Libros de IVA'],
-  ['303', 'Modelo 303 · IVA', 'Modelos'], ['349', 'Modelo 349 · Intracomunitarias', 'Modelos'], ['111', 'Modelo 111 · IRPF', 'Modelos'],
-  ['115', 'Modelo 115 · Alquileres', 'Modelos'], ['123', 'Modelo 123 · Capital mobiliario', 'Modelos'],
+  ['303', 'Modelo 303 · IVA', 'Autoliquidaciones'], ['349', 'Modelo 349 · Intracomunitarias', 'Autoliquidaciones'], ['111', 'Modelo 111 · IRPF', 'Autoliquidaciones'],
+  ['115', 'Modelo 115 · Alquileres', 'Autoliquidaciones'], ['123', 'Modelo 123 · Capital mobiliario', 'Autoliquidaciones'],
 ];
 
 function render() {
@@ -310,3 +310,4 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
