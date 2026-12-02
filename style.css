@@ -170,3 +170,12 @@ table.t td { border-bottom-color: #e6f3fc; }
 .warn, .ok { border-radius: 10px; }
 .form { border-radius: 14px; overflow: hidden; }
 
+
+/* filtros por columna y ancho ajustable */
+table.rsz { table-layout: fixed; width: max-content; min-width: 100%; }
+table.rsz th, table.rsz td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.rsz th { position: relative; }
+.rz { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: col-resize; user-select: none; touch-action: none; }
+.rz:hover, .rz:active { background: #4aa3df; opacity: .5; }
+tr.frow th { padding: 3px 2px; background: #f5fafd; font-weight: 400; }
+tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3px 6px; }

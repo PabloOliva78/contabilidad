@@ -13,7 +13,9 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', filtro: '', cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
+const CW = [50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
+const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
+const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
 // ---------- periodos ----------
 function opcionesPeriodo(emp) {
@@ -133,17 +135,28 @@ const cuentaPorCod = (ls) => {
 function vLibros(d) {
   const ls = d.lineas.filter((l) => l.libro === S.libro);
   const resumen = cuentaPorCod(ls);
-  const q = S.filtro.toLowerCase();
-  const vis = ls.filter((l) => (!S.cod || l.cod === S.cod) && (!q || [l.asiento, l.doc, l.nif, l.nombre, l.cod].join(' ').toLowerCase().includes(q)));
+  const F_ = S.f, norm = (s) => String(s).toLowerCase();
+  const txt = { asiento: (l) => l.asiento, doc: (l) => l.doc, fecha: (l) => l.fecha, nif: (l) => l.nif, nombre: (l) => l.nombre, cod: (l) => l.cod };
+  const num = { base: (l) => l.base, pct: (l) => l.pct, cuota: (l) => l.cuota };
+  const vis = ls.filter((l) => Object.keys(F_).every((k) => {
+    const v = norm(F_[k]).trim();
+    if (!v) return true;
+    if (txt[k]) return norm(txt[k](l) ?? '').includes(v);
+    const x = num[k](l), vv = v.replace(',', '.');
+    return String(x).includes(vv) || norm(fmt(x)).includes(v) || String(Math.abs(x)).includes(vv);
+  }));
   const avisosSet = new Set(d.avisos.map((a) => a.l.reg + a.l.origen));
   const tb = vis.slice(0, 1500);
-  return `<div class="sum">${Object.entries(resumen).sort().map(([c, x]) => `<span data-cod="${esc(c)}" class="${S.cod === c ? 'on' : ''}" title="${esc(DESCRIPCION[c] || '')}"><b>${esc(c)}</b> · ${x.n} · ${fmt(x.base)}</span>`).join('')}</div>
-  <div class="bar"><input type="search" id="filtro" placeholder="Filtrar por documento, NIF, nombre…" value="${esc(S.filtro)}" size="34"> ${S.cod ? `<button class="btn" id="quitaCod">Quitar filtro ${esc(S.cod)}</button>` : ''}
+  const fi = (k, ph, r) => `<th class="fl${r ? ' r' : ''}"><input type="search" data-f="${k}" placeholder="${ph}" value="${esc(F_[k])}"></th>`;
+  const hay = Object.values(F_).some((v) => v);
+  return `<div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
-  <div class="scroll"><table class="t"><tr><th>Reg.</th><th>Asiento</th><th>Documento</th><th>Fecha</th><th>NIF</th><th>Nombre</th><th class="r">Base</th><th class="r">%</th><th class="r">Cuota</th><th>Código</th><th>Estado</th></tr>
+  <div class="scroll"><table class="t rsz"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
+  <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'NIF', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Estado'].map((t, i) => `<th class="${[6, 7, 8].includes(i) ? 'r' : ''}">${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
+  <tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('nif', 'NIF')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}<th></th></tr>
   ${tb.map((l) => `<tr><td>${l.reg}</td><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td>${l.fecha}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="r">${fmt(l.base)}</td><td class="r">${fmtN(l.pct)}</td><td class="r">${fmt(l.cuota)}</td><td>${esc(l.cod)}</td>
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
-  ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa el filtro.</div>` : ''}`;
+  ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
 
 function vAvisos(d) {
@@ -264,8 +277,19 @@ function enlazar() {
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
   on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; render(); });
   on('#selPer', 'onchange', (e) => { S.sel = e.target.value; render(); });
-  on('#quitaCod', 'onclick', () => { S.cod = ''; render(); });
-  on('#filtro', 'oninput', (e) => { S.filtro = e.target.value; const p = e.target.selectionStart; render(); const n = $('#filtro'); n.focus(); n.setSelectionRange(p, p); });
+  A.querySelectorAll('[data-rz]').forEach((h) => (h.onpointerdown = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const i = +h.dataset.rz, col = h.closest('table').querySelectorAll('col')[i], x0 = e.clientX, w0 = col.offsetWidth || CW[i];
+    h.setPointerCapture(e.pointerId);
+    h.onpointermove = (m) => { const w = Math.max(40, w0 + m.clientX - x0); col.style.width = w + 'px'; S.cw[i] = w; };
+    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; };
+  }));
+  on('#quitaFiltros', 'onclick', () => { S.f = nuevoF(); render(); });
+  A.querySelectorAll('[data-f]').forEach((i) => (i.oninput = (e) => {
+    const k = e.target.dataset.f, p = e.target.selectionStart;
+    S.f[k] = e.target.value; render();
+    const n = A.querySelector(`[data-f="${k}"]`); n.focus(); try { n.setSelectionRange(p, p); } catch {}
+  }));
   on('#elegir', 'onclick', () => $('#file').click());
   on('#file', 'onchange', (e) => importarArchivos([...e.target.files]));
   on('#borrar', 'onclick', async () => { if (confirm('¿Borrar todos los datos importados de este navegador?')) { await borrarTodo(); S.msg = ''; render(); } });
