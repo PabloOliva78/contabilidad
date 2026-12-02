@@ -13,10 +13,10 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.15', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.16', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
-const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
+const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
 // ---------- periodos ----------
 function opcionesPeriodo(emp) {
@@ -183,12 +183,37 @@ const NAV = [
   ['autoliq', 'Autoliquidaciones', 'Impuestos'],
   ['empresa', 'Empresa', 'Empresa'],
 ];
-// Página Empresa: de momento solo la ficha; las pestañas se añadirán después
+// Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales']];
 function vEmpresaPag() {
   const e = estado.empresas[S.empresa] || {};
-  const campo = (k, t, ph) => `<label class="fld"><span>${t}</span><input data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
-  return `<h2>Empresa</h2>
-  <div class="card"><h3 style="margin-top:0">Datos de la empresa · ${esc(S.empresa)}</h3>
+  const campo = (k, t, ph, tipo) => `<label class="fld"><span>${t}</span><input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
+  const lista = (k, t, ops) => `<label class="fld"><span>${t}</span><select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+  const nota = '<div class="muted">Se guarda al salir del campo.</div>';
+  const cab = `<h2>Empresa · ${esc(S.empresa)}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}`;
+  if (S.empTab === 'cen') return `${cab}<div class="card"><div class="fich">
+    ${campo('domFiscal', 'Domicilio fiscal', 'Si es distinto de la dirección')}${campo('delegacion', 'Delegación / Administración AEAT')}
+    ${campo('fAltaCensal', 'Fecha de alta censal', '', 'date')}${campo('fCierre', 'Cierre del ejercicio', 'p. ej. 31/12')}
+    ${campo('iae', 'Epígrafe IAE')}${campo('cnae', 'CNAE')}
+    ${lista('regIva', 'Régimen de IVA', ['General', 'Simplificado', 'Recargo de equivalencia', 'Criterio de caja', 'Grupo de entidades'])}
+    ${lista('periodoIva', 'Periodicidad de IVA (303)', ['Mensual', 'Trimestral'])}
+    ${lista('sii', 'Suministro Inmediato de Información (SII)', ['Sí', 'No'])}
+    ${lista('redeme', 'Devolución mensual (REDEME)', ['Sí', 'No'])}
+    ${lista('roi', 'Registro de Operadores Intracomunitarios (ROI)', ['Alta', 'No inscrita'])}
+    ${lista('grande', 'Gran empresa (AEAT)', ['Sí', 'No'])}
+    ${lista('regIs', 'Régimen del Impuesto sobre Sociedades', ['General', 'Entidad de reducida dimensión (ERD)', 'Consolidación fiscal', 'Otro'])}
+    ${lista('pagoFrac', 'Pago fraccionado (202)', ['Art. 40.2 (cuota)', 'Art. 40.3 (base)'])}
+   </div>${nota}</div>`;
+  if (S.empTab === 'reg') return `${cab}<div class="card"><div class="fich">
+    ${campo('regMercantil', 'Registro Mercantil de', 'Provincia')}${campo('fConst', 'Fecha de constitución', '', 'date')}
+    ${campo('tomo', 'Tomo')}${campo('libro', 'Libro')}${campo('folio', 'Folio')}${campo('hoja', 'Hoja')}${campo('inscripcion', 'Inscripción')}
+    ${campo('notario', 'Notario de la escritura')}${campo('protocolo', 'Nº de protocolo')}
+    ${campo('capital', 'Capital social (€)')}${campo('formaJuridica', 'Forma jurídica', 'S.A., S.L.…')}
+    ${campo('administrador', 'Administrador / órgano de administración')}${campo('lei', 'Código LEI')}
+    ${campo('objeto', 'Objeto social (resumen)')}
+   </div>${nota}</div>`;
+  return `${cab}
+  <div class="card"><h3 style="margin-top:0">Datos de la empresa</h3>
    <div class="fich">
     ${campo('nombre', 'Razón social')}${campo('nif', 'CIF / VAT', 'A12345678 · ESA12345678')}
     ${campo('direccion', 'Dirección', 'Calle, nº, CP, localidad, provincia')}
@@ -296,6 +321,7 @@ function enlazar() {
   const A = $('#app');
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { S.libro = e.dataset.lib; S.cod = ''; render(); }));
+  A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = () => { S.empTab = e.dataset.emp; render(); }));
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
   A.querySelectorAll('[data-cas]').forEach((e) => (e.onclick = () => { S.cas = S.cas === e.dataset.cas ? '' : e.dataset.cas; render(); }));
@@ -363,6 +389,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
