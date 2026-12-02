@@ -179,3 +179,10 @@ table.rsz th { position: relative; }
 .rz:hover, .rz:active { background: #4aa3df; opacity: .5; }
 tr.frow th { padding: 3px 2px; background: #f5fafd; font-weight: 400; }
 tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3px 6px; }
+
+/* pestañas en píldora (Libros de IVA) */
+.tb[data-grupo=libros] { border-bottom: 0; background: #e6f3fc; border-radius: 50px; padding: 4px; gap: 2px; width: max-content; max-width: 100%; }
+.tb[data-grupo=libros] a { border-radius: 50px; padding: 8px 22px; z-index: 1; background: none; }
+.tb[data-grupo=libros] a:hover { background: rgba(255,255,255,.55); }
+.tb[data-grupo=libros] a.on { color: #fff; font-weight: 600; background: none; }
+.tb[data-grupo=libros] .ln { top: 4px; bottom: 4px; height: auto; border-radius: 50px; background: #4aa3df; box-shadow: 0 2px 8px rgba(74,163,223,.4); z-index: 0; }
