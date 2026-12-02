@@ -37,6 +37,25 @@ const claveExtra = () => `${S.empresa}|${S.sel}`;
 const extra = () => (estado.extras[claveExtra()] ||= {});
 
 const F = crearFormas({ S, estado, extra, fmt, esc });
+let ultimaVista = null;
+
+// Animaciones: onda al pulsar y aviso breve al guardar
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2300);
+}
+document.addEventListener('pointerdown', (ev) => {
+  const el = ev.target.closest('.btn, .tile, .nav a, .cs.k, .sum span, .tabs a');
+  if (!el) return;
+  const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
+  const s = document.createElement('span');
+  s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${ev.clientX - r.left - d / 2}px;top:${ev.clientY - r.top - d / 2}px`;
+  el.appendChild(s);
+  setTimeout(() => s.remove(), 600);
+});
 
 function datos() {
   const meses = mesesDeSel(S.empresa, S.sel);
@@ -73,6 +92,7 @@ async function importarArchivos(files) {
   }
   S.msg = out.join('');
   render();
+  toast('Importación terminada');
 }
 
 // ---------- vistas ----------
@@ -176,7 +196,8 @@ function render() {
   <div class="wrap"><div class="nav">${NAV.map(([id, t, g]) => {
     const h = g !== grupo ? `<h4>${g}</h4>` : ''; grupo = g;
     return h + `<a data-v="${id}" class="${S.vista === id || (id === 'autoliq' && esModelo(S.vista)) ? 'on' : ''}">${t}${id === 'avisos' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
-  }).join('')}</div><div class="main">${cuerpo}</div></div>`;
+  }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>`;
+  ultimaVista = S.vista;
   enlazar();
 }
 
@@ -214,7 +235,7 @@ function enlazar() {
       x[st][k] = e.type === 'checkbox' ? e.checked : st === 'man'
         ? (e.value.trim() === '' ? undefined : parseFloat(e.value.replace(/\./g, '').replace(',', '.')) || 0) : e.value;
     }
-    await guardar(); render();
+    await guardar(); render(); toast('Guardado');
   }));
   A.querySelectorAll('[data-t111]').forEach((e) => (e.onchange = async () => {
     const v = parseFloat(e.value.replace(/\./g, '').replace(',', '.')) || 0;

@@ -104,6 +104,27 @@ table.t tr:hover td { background: #f0f8fe; }
 .cs.k { cursor: pointer; } .cs.k:hover { outline: 2px solid var(--c); } .cs.sel { outline: 2px solid #4aa3df; }
 .cs.tot b { font-weight: 700; }
 .op .sb { padding: 6px 10px 4px; } .arow.sust small { font-size: 9px; color: #555; }
+/* Animaciones de interacción */
+.btn, .nav a, .tile, .cs.k, .sum span, .tabs a { position: relative; overflow: hidden; transition: transform .12s ease, box-shadow .18s ease, background .18s ease, color .18s ease, outline-color .18s ease; }
+.btn:hover, .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 14px #4aa3df33; }
+.btn:active, .tile:active, .nav a:active, .sum span:active { transform: scale(.95); box-shadow: none; }
+.nav a:hover { transform: translateX(3px); }
+.cs.k:active { transform: scale(.96); }
+input:focus, select:focus { outline: none; box-shadow: 0 0 0 3px #4aa3df44; transition: box-shadow .15s; }
+.ripple { position: absolute; border-radius: 50%; background: #4aa3df55; transform: scale(0); animation: onda .55s ease-out forwards; pointer-events: none; }
+.btn.p .ripple, .nav a.on .ripple { background: #ffffff77; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+.main.anim > * { animation: entrar .28s ease both; }
+.main.anim > *:nth-child(2) { animation-delay: .04s; } .main.anim > *:nth-child(3) { animation-delay: .08s; } .main.anim > *:nth-child(4) { animation-delay: .12s; }
+@keyframes entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.tiles .tile { animation: entrar .3s ease both; } .tiles .tile:nth-child(2) { animation-delay: .05s; } .tiles .tile:nth-child(3) { animation-delay: .1s; } .tiles .tile:nth-child(4) { animation-delay: .15s; } .tiles .tile:nth-child(5) { animation-delay: .2s; }
+.cs.sel { animation: pulso .5s ease; }
+@keyframes pulso { 0% { box-shadow: 0 0 0 0 #4aa3dfaa; } 100% { box-shadow: 0 0 0 10px #4aa3df00; } }
+.toast { position: fixed; right: 20px; bottom: 20px; background: #2f84c0; color: #fff; padding: 8px 18px; border-radius: 50px; box-shadow: 0 4px 14px #0003; animation: toast 2.2s ease both; z-index: 50; pointer-events: none; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(14px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8px); } }
+.chip.w { animation: latido 1.8s ease-in-out infinite; }
+@keyframes latido { 50% { box-shadow: 0 0 0 5px #f2c40044; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media print { .top, .nav, .bar, .noprint { display: none !important; } .main { padding: 0; } .form { border: 0; } body { background: #fff; } }
 
 /* Estilo in4Byte con azul claro #4AA3DF, Poppins, botones en píldora y tarjetas redondeadas */
