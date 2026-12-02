@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '303', filtro: '', cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
+const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', modelo: '111', filtro: '', cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
 // ---------- periodos ----------
 function opcionesPeriodo(emp) {
@@ -165,7 +165,7 @@ const NAV = [
   ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'],
   ['autoliq', 'Autoliquidaciones', 'Impuestos'],
 ];
-const MODELOS = [['303', 'Modelo 303'], ['349', 'Modelo 349'], ['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123']];
+const MODELOS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['349', 'Modelo 349']];
 
 // Barra de pestañas con línea azul deslizante
 const pestañas = (grupo, items, activo, attr) => `<div class="tb" data-grupo="${grupo}">${items.map(([id, t, n]) =>
