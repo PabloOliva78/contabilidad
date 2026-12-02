@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.17', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.18', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -195,6 +195,7 @@ function vEmpresaPag() {
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
   const cab = `<h2>Empresa · ${esc(S.empresa)}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}`;
   if (S.empTab === 'liq') {
+    const ej = +(/^(\d{4})/.exec(S.sel) || [])[1] || new Date().getFullYear();
     const sel = (k, ops, def) => `<select data-st="emp" data-k="liq_${k}">${ops.map((o) => `<option ${(e['liq_' + k] || def) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
     const fila = (id, t, ops, def) => `<tr><td><b>Modelo ${id}</b></td><td>${t}</td><td>${sel(id, ops, def)}</td></tr>`;
     return `${cab}
@@ -204,6 +205,9 @@ function vEmpresaPag() {
      ${LIQ_ANUALES.map(([i, t]) => fila(i, t, ['No presenta', 'Anual'], 'No presenta')).join('')}</table></div>
     <div class="card"><h3 style="margin-top:0">Modelo 202 · pagos fraccionados</h3><table class="t"><tr><th>Pago</th><th>Periodo</th><th>Se presenta</th></tr>
      ${LIQ_202.map(([i, t]) => `<tr><td><b>${i}</b></td><td>${t}</td><td>${sel('202_' + i, ['No presenta', 'Presenta'], 'No presenta')}</td></tr>`).join('')}</table></div>
+    <div class="card"><h3 style="margin-top:0">Modelo 583 · impuesto sobre el valor de la producción de energía eléctrica</h3><table class="t"><tr><th>Periodo</th><th>Cuándo</th><th>Se presenta</th></tr>
+     <tr><td><b>3T/${ej}</b></td><td>Tercer trimestre del ejercicio</td><td>${sel('583_3T', ['No presenta', 'Presenta'], 'No presenta')}</td></tr>
+     <tr><td><b>0A/${ej - 1}</b></td><td>Anual del ejercicio anterior, el mismo mes que el 3T</td><td>${sel('583_0A', ['No presenta', 'Presenta'], 'No presenta')}</td></tr></table></div>
     ${nota}`;
   }
   if (S.empTab === 'cen') return `${cab}<div class="card"><div class="fich">
@@ -404,6 +408,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
