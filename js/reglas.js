@@ -1,0 +1,104 @@
+// Reglas de códigos de impuestos D365 por libro (definidas por el usuario). Cualquier otro código = AVISO.
+const L = (s) => new Set(s.trim().split(/\s+/));
+
+export const AUTOREPERCUTIDOS = L('S.NC.ISP.A R.ISP.NR R.ISP.RD R.UE.NR R.UE.NR.SR R.UE.RD R.UE.RD.SR R.UE.SR');
+export const OK_REPERCUTIDOS = new Set([
+  ...L('R.UE R.UE.S R.EX R.ISP R.NC.EX R.NAC.NS R.NC.NR R.NC.RD R.NC.SR R.NC.RDN R.NC.SRN R.RC.NR R.RC.RD R.RC.SR R.I.ALQ R.I.INT'),
+  ...AUTOREPERCUTIDOS,
+]);
+export const OK_SOPORTADOS = L(`S.NC.NR S.NC.RD S.NC.RDN S.NC.SR S.NC.SRN S.NC.EX S.NC.ISP S.ISP.NR S.ISP.RD IN.NR IN.RD
+  DUA DUARED DUALCNR DUALCRED S.UE.NR S.UE.NR.SR S.UE.RD S.UE.RD.SR S.UE.SR S.EX.NR S.EX.NR.SR S.EX.RD S.EX.RD.SR S.EX.SR
+  S.NAC.NS I.PR.GN I.PR.PRA I.ALQ I.INT I.DV I.DV.E`);
+
+// Erratas habituales al escribir los códigos
+const ALIAS = { 'I.DVE': 'I.DV.E', 'S.N.ISCP': 'S.NC.ISP', 'R.I.IALQ': 'R.I.ALQ' };
+
+export const DESCRIPCION = {
+  'R.NC.NR': 'Nacional 21 %', 'R.NC.RD': 'Nacional 10 %', 'R.NC.RDN': 'Nacional 5 %', 'R.NC.SR': 'Nacional 4 %', 'R.NC.SRN': 'Nacional 2 %',
+  'R.RC.NR': 'Recargo equivalencia 5,2 %', 'R.RC.RD': 'Recargo equivalencia 1,4 %', 'R.RC.SR': 'Recargo equivalencia 0,5 %',
+  'R.NC.EX': 'Exenta art. 20', 'R.EX': 'Exportación art. 21', 'R.UE': 'Entrega intracomunitaria de bienes', 'R.UE.S': 'Entrega intracomunitaria de servicios',
+  'R.ISP': 'Inversión sujeto pasivo (emitida)', 'R.NAC.NS': 'No sujeta arts. 7-14',
+  'R.UE.NR': 'Autorrepercutido adq. UE bienes 21 %', 'R.UE.RD': 'Autorrepercutido adq. UE bienes 10 %', 'R.UE.SR': 'Autorrepercutido adq. UE bienes 4 %',
+  'R.UE.NR.SR': 'Autorrepercutido adq. UE servicios 21 %', 'R.UE.RD.SR': 'Autorrepercutido adq. UE servicios 10 %',
+  'R.ISP.NR': 'Autorrepercutido ISP 21 %', 'R.ISP.RD': 'Autorrepercutido ISP 10 %', 'S.NC.ISP.A': 'Autorrepercutido ISP',
+  'R.I.ALQ': 'Retención alquiler sufrida', 'R.I.INT': 'Retención intereses sufrida',
+  'S.NC.NR': 'Nacional 21 %', 'S.NC.RD': 'Nacional 10 %', 'S.NC.RDN': 'Nacional 5 %', 'S.NC.SR': 'Nacional 4 %', 'S.NC.SRN': 'Nacional 2 %',
+  'S.NC.EX': 'Nacional exento', 'S.NC.ISP': 'ISP soportada', 'S.ISP.NR': 'ISP 21 %', 'S.ISP.RD': 'ISP 10 %',
+  'IN.NR': 'Bienes inversión 21 %', 'IN.RD': 'Bienes inversión 10 %', 'IN.SR': 'Bienes inversión 4 %',
+  'DUA': 'IVA importación diferido 21 %', 'DUARED': 'IVA importación diferido 10 %', 'DUALCNR': 'DUA complementaria 21 %', 'DUALCRED': 'DUA complementaria 10 %',
+  'S.UE.NR': 'Adq. UE bienes 21 %', 'S.UE.RD': 'Adq. UE bienes 10 %', 'S.UE.SR': 'Adq. UE bienes 4 %',
+  'S.UE.NR.SR': 'Adq. UE servicios 21 %', 'S.UE.RD.SR': 'Adq. UE servicios 10 %',
+  'S.EX.NR': 'Importación 21 %', 'S.EX.RD': 'Importación 10 %', 'S.EX.SR': 'Importación 4 %',
+  'S.EX.NR.SR': 'Servicios importación no sujetos (localización)', 'S.EX.RD.SR': 'Servicios importación no sujetos (localización)',
+  'S.NAC.NS': 'No sujeto', 'I.PR.GN': 'Retención profesionales 15 %', 'I.PR.PRA': 'Retención profesionales 7 %',
+  'I.ALQ': 'Retención alquiler 19 %', 'I.INT': 'Retención intereses 19 %', 'I.DV': 'Retención dividendos 19 %', 'I.DV.E': 'Dividendos exentos',
+};
+
+export const PAISES_UE = L('AT BE BG CY CZ DE DK EE EL ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI');
+
+export function paisDeNif(nif) {
+  const m = /^([A-Z]{2})/.exec((nif || '').toUpperCase());
+  if (!m || m[1] === 'ES') return null;
+  return PAISES_UE.has(m[1]) ? (m[1] === 'GR' ? 'EL' : m[1]) : null;
+}
+
+export function fechaExcel(n) {
+  if (n == null || n === '') return '';
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.round(+n) * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+
+// Convierte las filas del xlsx de D365 en líneas. Cabeceras (desplazadas en D365): Origen=Base, Valor=%.
+export function filasALineas(filas, origen) {
+  const out = [];
+  for (const r of filas.slice(1)) {
+    if (!r || r[10] == null) continue;
+    const cod = String(r[10]).trim();
+    out.push({
+      reg: +r[0], asiento: r[1] || '', doc: r[2] || '', fecha: fechaExcel(r[3]), fechaFac: fechaExcel(r[4]),
+      nif: (r[5] || '').trim(), nombre: (r[6] || '').trim(),
+      base: +r[7] || 0, pct: +r[8] || 0, cuota: +r[9] || 0,
+      cod: ALIAS[cod] || cod, libro: /repercut/i.test(r[11] || '') ? 'R' : 'S', origen,
+    });
+  }
+  return out;
+}
+
+const sg = (x) => (x < 0 ? -1 : 1);
+const igual = (a, b) => Math.abs(Math.abs(a) - Math.abs(b)) < 0.015;
+
+// Aplica las reglas. No modifica los datos originales: devuelve copias con "cambios" y la lista de avisos.
+export function procesar(lineas) {
+  const gemelos = new Map();
+  for (const l of lineas) {
+    if (l.libro === 'S' && l.cod.startsWith('S.') && !AUTOREPERCUTIDOS.has(l.cod)) {
+      const k = l.asiento + '|' + l.doc;
+      (gemelos.get(k) || gemelos.set(k, []).get(k)).push(l);
+    }
+  }
+  const res = [], avisos = [];
+  for (const o of lineas) {
+    const l = { ...o, cambios: [] };
+    if (AUTOREPERCUTIDOS.has(l.cod)) {
+      if (l.libro !== 'R') { l.libro = 'R'; l.cambios.push('Pasado a libro repercutidos'); }
+      const g = (gemelos.get(l.asiento + '|' + l.doc) || []).find((x) => igual(x.base, l.base));
+      if (g) {
+        const sb = sg(g.base), sc = g.cuota !== 0 ? sg(g.cuota) : sg(l.cuota);
+        const nb = sb * Math.abs(l.base), nc = sc * Math.abs(l.cuota), np = sc * Math.abs(l.pct);
+        if (nb !== l.base || nc !== l.cuota) l.cambios.push('Signo igualado al soportado (' + g.cod + ')');
+        l.base = nb; l.cuota = nc; l.pct = np;
+      } else {
+        avisos.push({ tipo: 'Autorrepercutido sin línea gemela en soportado', l });
+      }
+    } else if ((l.cod === 'I.ALQ' || l.cod === 'I.INT') && l.libro === 'R') {
+      l.cambios.push('Renombrado ' + l.cod + ' → R.' + l.cod);
+      l.cod = 'R.' + l.cod;
+    }
+    const ok = l.libro === 'R' ? OK_REPERCUTIDOS : OK_SOPORTADOS;
+    if (!ok.has(l.cod)) {
+      avisos.push({ tipo: 'Código fuera de la lista del libro de ' + (l.libro === 'R' ? 'repercutidos' : 'soportados'), l });
+    }
+    res.push(l);
+  }
+  return { lineas: res, avisos };
+}
