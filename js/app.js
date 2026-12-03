@@ -18,7 +18,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.49', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.50', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -212,7 +212,20 @@ function vNominas() {
     ${N.length ? `Ejercicio <select id="nomEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
     Mes <select id="nomMes">${mesesHay.map((m) => `<option value="${m}" ${m === mes ? 'selected' : ''}>${MESES[m - 1]}</option>`).join('')}</select>` : ''}
     <span class="muted">Un archivo por mes (p. ej. «… COSTES SALARIALES GRUPO HEROGRA ENERO 2026.xlsx»), una hoja por empresa; la hoja se asigna a la empresa por sus siglas.</span></div>`;
-  if (!N.length) return `${barra}<div class="warn noprint">Todavía no hay nóminas: importa el Excel de costes salariales del mes.</div>`;
+  if (!N.length) {
+    // sin datos también se ve el armazón: la hoja de la empresa (conceptos × centros), el año por meses y el grupo
+    const CONC = ['KILOMET.EXENT', 'DIETAS MANUT', 'INDEMNIZAC', 'T.DEVENGADO', 'DTO. S.S.', 'I.R.P.F.', 'SEG.MEDICO', 'ANTICIPOS', 'EMBARGOS', 'LIQUIDO', 'BASE IRPF', 'TOTAL S.S.'];
+    const guion = '<td class="r"><span class="rz0">–</span></td>';
+    const cab = COLS_RESUMEN.map(([, t]) => `<th class="r">${t}</th>`).join('');
+    return `${barra}<div class="warn noprint">Todavía no hay nóminas: importa el Excel de costes salariales del mes y se rellenarán estas tablas.</div>
+      <h3>${esc(S.empresa || 'Empresa')} · resumen contable de nómina · mes</h3>
+      <div class="scroll"><table class="t"><tr><th>Concepto</th><th class="r">CENTRO<small class="sub">nombre del centro · código</small></th><th class="r">CENTRO<small class="sub">nombre del centro · código</small></th><th class="r">TOTALES</th></tr>
+      ${CONC.map((c) => `<tr><td>${c}</td>${guion}${guion}${guion}</tr>`).join('')}</table></div>
+      <h3>${esc(S.empresa || 'Empresa')} · ejercicio por meses</h3>
+      <div class="scroll"><table class="t"><tr><th>Mes</th>${cab}</tr>${MESES.map((n) => `<tr><td>${n}</td>${COLS_RESUMEN.map(() => guion).join('')}</tr>`).join('')}<tr class="nb"><td><b>Total ejercicio</b></td>${COLS_RESUMEN.map(() => guion).join('')}</tr></table></div>
+      <h3>Todas las empresas · mes</h3>
+      <div class="scroll"><table class="t"><tr><th>Empresa</th>${cab}</tr><tr><td class="muted">Una fila por empresa del grupo</td>${COLS_RESUMEN.map(() => guion).join('')}</tr></table></div>`;
+  }
   const r = delAño.find((x) => x.mes === mes && x.siglas === S.empresa);
   const mesTxt = `${MESES[mes - 1]} ${ej}`;
   // 1) la hoja de la empresa seleccionada, tal cual el Excel
