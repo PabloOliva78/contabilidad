@@ -7,7 +7,7 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
-import { calcularCuenta } from './calculo.js';
+import { calcularCuenta, agrupar } from './calculo.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.76', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.78', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -383,18 +383,21 @@ function ejercicioCalculo(emp) {
   Object.keys(estado.nominas || {}).filter((k) => k.startsWith(emp + '|')).forEach((k) => ys.add(+k.split('|')[1].slice(0, 4)));
   return ys.size ? Math.max(...ys) : +(S.sel || '').slice(0, 4) || new Date().getFullYear();
 }
-// tabla con el resumen calculado de una cuenta (12 meses × columnas configuradas)
+// tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
 function htmlCalculado(emp, x, cols, ej, desf) {
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
-  const sigla = emp;
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: Array.from({ length: 12 }, (_, i) => cols[i] || {}), sigla, ej, desfase: desf, origen: origenDe(emp, ej) });
+  const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej) });
+  const tipoPer = ((estado.empresas[emp] || {}).resumenPer || {})[x.c] || 'Meses';
+  const filas = agrupar(r.filas, completas, tipoPer);
   const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
-  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej}</summary><div class="scroll"><table class="t"><tr><th>Mes</th>${usadas.map(([c, i]) => `<th class="r">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
-    ${r.filas.map((fl) => `<tr><td>${MESES[fl.mes - 1]}</td>${usadas.map(([, i]) => `<td class="r">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
-    <tr class="nb"><td><b>Total</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr></table></div></details>`;
-}
-// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
+  const conTotal = tipoPer === 'Meses' || tipoPer === 'Trimestres';
+  const ap = usadas.some(([c, i]) => (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && r.apertura[i]) ? `<div class="muted">Saldo de partida (ejercicios anteriores): ${usadas.filter(([c]) => c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado').map(([c, i]) => `${esc(c.nom || 'Col. ' + (i + 1))} <b>${fmt(r.apertura[i])}</b>`).join(' · ')}</div>` : '';
+  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t"><tr><th>Periodo</th>${usadas.map(([c, i]) => `<th class="r">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
+    ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([, i]) => `<td class="r">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
+    ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
+}// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
 const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador'];
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
 // Usuarios y roles: los gestiona el servidor (modo «Otro servidor»); aquí solo se administran si eres administrador
@@ -1160,8 +1163,7 @@ function enlazar() {
   A.querySelectorAll('[data-rp]').forEach((s) => (s.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); s.value = ''; return; }
     (e.resumenPer ||= {})[s.dataset.rp] = s.value; await guardar();
-    const l = A.querySelector(`[data-rpl="${s.dataset.rp}"]`); if (l) l.textContent = PERIODOS_RC[s.value] || '';
-    toast('Guardado');
+    render(); toast('Guardado'); // se vuelve a pintar para que el resumen calculado use el nuevo periodo
   }));
   // mes del importe: el de la liquidación del mismo mes o el del mes anterior (pagos de modelos y Seguridad Social)
   A.querySelectorAll('[data-rd]').forEach((s) => (s.onchange = async () => {
