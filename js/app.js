@@ -14,7 +14,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.38', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.39', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -211,7 +211,8 @@ function vEmpresaPag() {
     // Solo las cuentas indicadas por el usuario (D365 FO) más las que añada a mano
     const todas = [...CUENTAS_D365, ...extra_.map((x) => ({ ...x, propia: true }))];
     const nSel = todas.filter((x) => sel[x.c]).length;
-    const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado'];
+    const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado', 'Importe de impuesto'];
+    const IMPUESTOS = (e.impuestos || []).map((t) => t.nombre || t); // se crearán en una pestaña más adelante
     // Resumen contable de la cuenta: hasta 12 columnas (siglas de los asientos, tipo y cómo se forma)
     const resumen = (x) => {
       const rc = (e.resumen || {})[x.c] || [];
@@ -222,6 +223,7 @@ function vEmpresaPag() {
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
+        ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp" ${col(i).tipo === 'Importe de impuesto' && IMPUESTOS.length ? '' : 'disabled'} title="${IMPUESTOS.length ? '' : 'Todavía no hay impuestos: se crearán en la pestaña de impuestos'}">${IMPUESTOS.length ? '<option value="">—</option>' : '<option value="">(sin impuestos creados)</option>'}${IMPUESTOS.map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
         ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div></details>`;
     };
@@ -541,7 +543,11 @@ function enlazar() {
       else if (propia) { toast(`La fórmula de la columna ${+n + 1} no puede usarse a sí misma`); }
     }
     arr[+n][campo] = v; await guardar();
-    if (campo === 'tipo') { const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v)); }
+    if (campo === 'tipo') {
+      const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v));
+      const s = A.querySelector(`[data-rc="${c}|${n}|imp"]`); if (s) s.disabled = !(v === 'Importe de impuesto' && (e.impuestos || []).length);
+      if (v === 'Importe de impuesto' && !(e.impuestos || []).length) toast('Aún no hay impuestos: los crearás en una pestaña más adelante');
+    }
     toast('Guardado');
   }));
   const masivo = (v) => async () => {
@@ -589,6 +595,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
