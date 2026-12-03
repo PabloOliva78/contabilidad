@@ -218,3 +218,12 @@ tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3
 
 body.ew, body.ew * { cursor: ew-resize !important; user-select: none; }
 
+
+/* cuentas contables con check */
+details.grp { border: 1px solid #cfe6f5; border-radius: 14px; margin: 8px 0; background: #fff; }
+details.grp > summary { cursor: pointer; padding: 8px 14px; border-radius: 14px; }
+details.grp > summary:hover { background: #e6f3fc; }
+.ctas { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 2px 14px; padding: 6px 14px 12px; max-height: 340px; overflow: auto; }
+label.cta { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; padding: 2px 4px; border-radius: 8px; cursor: pointer; }
+label.cta:hover { background: #f0f8fe; }
+label.cta b { color: #2f84c0; min-width: 44px; }

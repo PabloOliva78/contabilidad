@@ -1,5 +1,6 @@
 ﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
+import { CUENTAS, GRUPOS } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo } from './store.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
@@ -13,7 +14,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.29', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.30', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -186,7 +187,7 @@ function vAvisos(d) {
 // ---------- armazón ----------
 const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', '']];
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables']];
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
 const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
@@ -197,6 +198,21 @@ function vEmpresaPag() {
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
   const nueva = S.empresa ? '' : `<div class="card noprint"><label class="fld"><span>Código de empresa (el de los archivos D365, p. ej. HER) · indícalo primero para crearla</span><input id="nuevaEmp" placeholder="HER" size="10" style="max-width:160px;text-transform:uppercase"></label></div>`;
   const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
+  if (S.empTab === 'cta') {
+    const sel = e.ctas || {}, extra_ = e.ctasExtra || [];
+    const todas = [...CUENTAS, ...extra_.map((x) => ({ ...x, propia: true }))].sort((a, b) => a.c.localeCompare(b.c, 'es', { numeric: true }));
+    const nSel = todas.filter((x) => sel[x.c]).length;
+    const grupos = [1, 2, 3, 4, 5, 6, 7].map((g) => {
+      const ls = todas.filter((x) => x.c[0] === String(g)), n = ls.filter((x) => sel[x.c]).length;
+      return `<details class="grp" ${n || S.ctaBuscar ? 'open' : ''}><summary><b>${GRUPOS[g]}</b> <span class="muted">· <span data-gcount="${g}">${n}</span> de ${ls.length} marcadas</span></summary>
+       <div class="ctas">${ls.map((x) => `<label class="cta" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>`).join('')}</div></details>`;
+    }).join('');
+    return `${cab}<div class="card"><div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
+      <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
+      <span class="muted"><b id="ctaTotal">${nSel}</b> cuentas seleccionadas para ${esc(S.empresa || 'la empresa')}</span></div>
+      <div class="bar noprint">Añadir cuenta propia: <input id="ctaNum" placeholder="Nº (p. ej. 62900001)" size="16"> <input id="ctaNom" placeholder="Nombre" size="34"> <button class="btn p" id="ctaAdd">Añadir</button></div>
+      ${grupos}<div class="muted">Marca las cuentas que aparecerán en esta empresa. Se guarda al marcar.</div></div>`;
+  }
   if (S.empTab === 'con') return `${cab}<div class="card"><h3 style="margin-top:0">Datos contables</h3><div class="fich">
     ${lista('plan', 'Plan contable', ['PGC general', 'PGC PYMES', 'PGC abreviado'])}${lista('erp', 'ERP', ['Dynamics 365 Finance & Operations (D365 FO)', 'Dynamics 365 Business Central (D365 BC)', 'Otro'])}
     ${campo('ejIni', 'Inicio del ejercicio', '', 'date')}${campo('ejFin', 'Fin del ejercicio', '', 'date')}
@@ -464,6 +480,39 @@ function enlazar() {
     }
     await guardar(); render(); toast('Guardado');
   }));
+  // cuentas contables: marcar con check, buscar, añadir propias
+  const emp = () => estado.empresas[S.empresa];
+  const cuenta = (lab) => lab.querySelector('input').dataset.cta;
+  const recuenta = () => {
+    const e = emp(); if (!e) return;
+    const t = $('#ctaTotal'); if (t) t.textContent = Object.keys(e.ctas || {}).length;
+    A.querySelectorAll('[data-gcount]').forEach((s) => { const g = s.closest('details'); s.textContent = g.querySelectorAll('input:checked').length; });
+  };
+  const marca = async (inp, v) => {
+    const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); inp.checked = false; return; }
+    e.ctas ||= {}; if (v) e.ctas[inp.dataset.cta] = 1; else delete e.ctas[inp.dataset.cta];
+  };
+  A.querySelectorAll('[data-cta]').forEach((i) => (i.onchange = async () => { await marca(i, i.checked); await guardar(); recuenta(); }));
+  const visibles = () => [...A.querySelectorAll('label.cta')].filter((l) => l.style.display !== 'none');
+  on('#ctaBuscar', 'oninput', (ev) => {
+    const q = ev.target.value.toLowerCase().trim();
+    A.querySelectorAll('label.cta').forEach((l) => (l.style.display = !q || l.dataset.txt.includes(q) ? '' : 'none'));
+    A.querySelectorAll('details.grp').forEach((d) => { const hay = [...d.querySelectorAll('label.cta')].some((l) => l.style.display !== 'none'); d.style.display = hay ? '' : 'none'; if (q && hay) d.open = true; });
+  });
+  const masivo = (v) => async () => {
+    if (!emp()) { toast('Primero indica el código de la empresa'); return; }
+    visibles().forEach((l) => { const i = l.querySelector('input'); i.checked = v; marca(i, v); });
+    await guardar(); recuenta();
+  };
+  on('#ctaMarcar', 'onclick', masivo(true)); on('#ctaDesmarcar', 'onclick', masivo(false));
+  on('#ctaAdd', 'onclick', async () => {
+    const c = $('#ctaNum').value.trim(), n = $('#ctaNom').value.trim();
+    if (!emp()) { toast('Primero indica el código de la empresa'); return; }
+    if (!/^\d{3,12}$/.test(c) || !n) { toast('Escribe un número (3 a 12 dígitos) y un nombre'); return; }
+    const e = emp(); e.ctasExtra ||= [];
+    if (!e.ctasExtra.some((x) => x.c === c) && !CUENTAS.some((x) => x.c === c)) e.ctasExtra.push({ c, n });
+    (e.ctas ||= {})[c] = 1; await guardar(); render(); toast('Cuenta añadida');
+  });
   on('#nuevaEmp', 'onchange', async (ev) => {
     const c = ev.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!c) return;
@@ -495,6 +544,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
