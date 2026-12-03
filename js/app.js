@@ -1,6 +1,6 @@
 ﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
-import { CUENTAS, GRUPOS } from './pgc.js';
+import { CUENTAS, GRUPOS, CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo } from './store.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
@@ -14,7 +14,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.30', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.32', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -201,11 +201,15 @@ function vEmpresaPag() {
   if (S.empTab === 'cta') {
     const sel = e.ctas || {}, extra_ = e.ctasExtra || [];
     const todas = [...CUENTAS, ...extra_.map((x) => ({ ...x, propia: true }))].sort((a, b) => a.c.localeCompare(b.c, 'es', { numeric: true }));
-    const nSel = todas.filter((x) => sel[x.c]).length;
-    const grupos = [1, 2, 3, 4, 5, 6, 7].map((g) => {
+    const nSel = todas.filter((x) => sel[x.c]).length + (/Finance/.test(e.erp || '') ? CUENTAS_D365.filter((x) => sel[x.c]).length : 0);
+    const lab = (x) => `<label class="cta" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>`;
+    const nD = CUENTAS_D365.filter((x) => sel[x.c]).length;
+    const esFO = /Finance/.test(e.erp || '');
+    const d365 = !esFO ? `<div class="muted">Las cuentas de <b>D365 FO</b> (formato 4700.01…) aparecen cuando eliges ese ERP en la pestaña Contabilidad${S.empresa ? '' : ' (y creas la empresa)'}.</div>` : `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nD}</span> de ${CUENTAS_D365.length} marcadas</span></summary><div class="ctas">${CUENTAS_D365.map(lab).join('')}</div></details>`;
+    const grupos = d365 + [1, 2, 3, 4, 5, 6, 7].map((g) => {
       const ls = todas.filter((x) => x.c[0] === String(g)), n = ls.filter((x) => sel[x.c]).length;
       return `<details class="grp" ${n || S.ctaBuscar ? 'open' : ''}><summary><b>${GRUPOS[g]}</b> <span class="muted">· <span data-gcount="${g}">${n}</span> de ${ls.length} marcadas</span></summary>
-       <div class="ctas">${ls.map((x) => `<label class="cta" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>`).join('')}</div></details>`;
+       <div class="ctas">${ls.map(lab).join('')}</div></details>`;
     }).join('');
     return `${cab}<div class="card"><div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
@@ -221,11 +225,13 @@ function vEmpresaPag() {
     ${campo('diario', 'Diario de IVA / asientos', 'p. ej. VENTAS, COMPRAS')}${campo('numAsiento', 'Formato de nº de asiento', 'p. ej. HER-0000001')}
    </div></div>
    <div class="card"><h3 style="margin-top:0">Cuentas habituales</h3><div class="fich">
-    ${campo('c477', 'IVA repercutido', '477')}${campo('c472', 'IVA soportado', '472')}
-    ${campo('c4700', 'H.P. deudora por IVA', '4700')}${campo('c4750', 'H.P. acreedora por IVA', '4750')}
-    ${campo('c4751', 'H.P. acreedora por retenciones practicadas', '4751')}${campo('c473', 'H.P. retenciones y pagos a cuenta', '473')}
-    ${campo('c430', 'Clientes', '430')}${campo('c400', 'Proveedores', '400')}
-    ${campo('c572', 'Bancos', '572')}${campo('c4709', 'H.P. deudora por devolución de IVA', '4708 / 4709')}
+    ${campo('c477', 'IVA repercutido', '4770.00')}${campo('c472', 'IVA soportado', '4720.00')}
+    ${campo('c4700', 'H.P. deudora por IVA', '4700.01')}${campo('c4750', 'H.P. acreedora por IVA', '4750.01')}
+    ${campo('c4751', 'H.P. acreedora por retenciones practicadas', '4751.01')}${campo('c473', 'H.P. retenciones y pagos a cuenta', '4730.01')}
+    ${campo('c4752', 'H.P. acreedora por impuesto sobre sociedades', '4752.01')}${campo('c4709', 'H.P. deudora por devolución de impuestos', '4709.01')}
+    ${campo('c4650', 'Remuneraciones pendientes de pago', '4650.1')}${campo('c4760', 'Organismos de la Seguridad Social, acreedores', '4760.01')}
+    ${campo('c6400', 'Sueldos y salarios', '6400.01')}${campo('c6420', 'Seguridad Social a cargo de la empresa', '6420.01')}
+    ${campo('c6310', 'Otros tributos', '6310.00')}${campo('c430', 'Clientes', '430')}${campo('c400', 'Proveedores', '400')}${campo('c572', 'Bancos', '572')}
    </div>${nota}</div>`;
   if (S.empTab === 'liq') {
     const ej = +(/^(\d{4})/.exec(S.sel) || [])[1] || new Date().getFullYear();
@@ -544,6 +550,8 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
+
 
 
 
