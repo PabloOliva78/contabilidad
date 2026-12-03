@@ -54,12 +54,17 @@ export function leerSII(filas) {
     tipo: ix(/^Tipo de factura/i), est: ix(/^Estado( del registro)?$/i), ded: ix(/^Cuota Deducible$/i),
     nif2: ix(emitidas ? /^Identificador Destinatario/i : /^Identificador Emisor/i) };
   const suma = (f, cols) => cols.reduce((a, i) => a + numero(f[i]), 0);
+  // nombre único de cada columna de la descarga (si se repite, se numera)
+  const vistos = {}, nombres = cab.map((n, i) => { const b = n || `Columna ${i + 1}`; vistos[b] = (vistos[b] || 0) + 1; return vistos[b] > 1 ? `${b} (${vistos[b]})` : b; });
   const out = [];
   for (const f of filas.slice(h + 1)) {
     const factura = txt(f?.[c.fa]);
     if (!factura) continue;
     const ej = Number(f[c.ej]) || null, per = txt(f[c.pe]);
+    const raw = {}; // todas las celdas con dato, por nombre de columna
+    f.forEach((v, i) => { if (v === null || v === undefined) return; const s = typeof v === 'number' ? v : txt(v); if (s !== '') raw[nombres[i] || `Columna ${i + 1}`] = s; });
     out.push({
+      raw,
       factura, ej, per,
       fecha: fechaIso(f[c.fe]) || (ej && /^\d\d$/.test(per) ? `${ej}-${per}-01` : ''),
       nif: txt(f[c.nif]).toUpperCase() || (c.nif2 >= 0 ? txt(f[c.nif2]).toUpperCase() : ''),
@@ -67,7 +72,7 @@ export function leerSII(filas) {
       base: r2(suma(f, bases)), cuota: r2(suma(f, cuotas)), deducible: c.ded >= 0 ? r2(numero(f[c.ded])) : 0,
     });
   }
-  return out.length ? { sentido: emitidas ? 'E' : 'R', registros: out } : null;
+  return out.length ? { sentido: emitidas ? 'E' : 'R', registros: out, cols: nombres.filter((n) => out.some((r) => n in r.raw)) } : null;
 }
 
 // un registro dado de baja («Anulada») no cuenta en ninguna suma

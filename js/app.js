@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.98', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.99', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -370,13 +370,16 @@ function vSii() {
   const tot = filasAgg.reduce((a, x) => ({ n: a.n + x.n, base: a.base + x.base, cuota: a.cuota + x.cuota, ded: a.ded + x.ded }), { n: 0, base: 0, cuota: 0, ded: 0 });
   const sel = (id, v, ops, ph) => `<select id="${id}"><option value="">${ph}</option>${ops.map((o) => `<option ${String(o) === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const conDed = tab === 'R';
+  const cols = []; for (const [, x] of siiDe(S.empresa, tab)) for (const c of x.cols || []) if (!cols.includes(c)) cols.push(c);
+  const esFecha = (c) => /^fecha/i.test(c), esNum = (c) => /base|cuota|importe|tipo impositivo|recargo|deducible/i.test(c);
+  const valSii = (c, v) => { if (v === undefined) return ''; if (typeof v === 'number') return esFecha(c) && v > 30000 && v < 80000 ? fechaES(new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000).toISOString().slice(0, 10)) : esNum(c) ? fmt(v) : esc(v); const s = String(v); if (esNum(c) && /^-?\d+([.,]\d+)?$/.test(s)) return fmt(parseFloat(s.replace(',','.'))); if (esFecha(c)) { const m = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(s); if (m) return esc(`${m[3]}/${m[2]}/${m[1]}${m[4]}`); } return esc(s); };
   return `${cab}<div class="bar">${sel('siiEj', F.ej, ejs, 'Todos los ejercicios')} ${sel('siiPer', F.per, pers, 'Todos los periodos')} ${sel('siiEst', F.est, ests, 'Todos los estados')}
     <input id="siiQ" type="search" placeholder="Buscar factura, NIF, nombre, tipo" value="${esc(F.q)}" size="30"><span class="sp"></span><span class="muted">${vis.length} registros</span></div>
   <h3>Agregado por periodo (sin anuladas)</h3><div class="scroll"><table class="t"><tr><th>Ejercicio</th><th>Periodo</th><th class="r">Facturas</th><th class="r">Base</th><th class="r">Cuota</th>${conDed ? '<th class="r">Cuota deducible</th>' : ''}</tr>
   ${filasAgg.map((x) => `<tr><td>${x.ej}</td><td>${esc(x.per)}</td><td class="r">${x.n}</td><td class="r">${fmt(r2n(x.base))}</td><td class="r">${fmt(r2n(x.cuota))}</td>${conDed ? `<td class="r">${fmt(r2n(x.ded))}</td>` : ''}</tr>`).join('')}
   <tr class="nb"><td><b>Total</b></td><td></td><td class="r"><b>${tot.n}</b></td><td class="r"><b>${fmt(r2n(tot.base))}</b></td><td class="r"><b>${fmt(r2n(tot.cuota))}</b></td>${conDed ? `<td class="r"><b>${fmt(r2n(tot.ded))}</b></td>` : ''}</tr></table></div>
-  <h3>Facturas</h3><div class="scroll"><table class="t rsz libro"><tr><th>Ejercicio</th><th>Periodo</th><th>Factura</th><th>Fecha</th><th>NIF</th><th>Nombre</th><th>Tipo</th><th>Estado</th><th class="r">Base</th><th class="r">Cuota</th>${conDed ? '<th class="r">Deducible</th>' : ''}</tr>
-  ${vis.slice(0, 1500).map((r) => `<tr class="${vigente(r) ? '' : 'muted'}"><td>${r.ej ?? ''}</td><td>${esc(r.per)}</td><td>${esc(r.factura)}</td><td>${fechaES(r.fecha)}</td><td>${esc(r.nif)}</td><td>${esc(r.nombre)}</td><td>${esc(r.tipo)}</td><td>${esc(r.estado)}</td><td class="r">${fmt(r.base)}</td><td class="r">${fmt(r.cuota)}</td>${conDed ? `<td class="r">${fmt(r.deducible)}</td>` : ''}</tr>`).join('')}</table></div>
+  <h3>Facturas · todas las columnas con datos (${cols.length})</h3><div class="scroll"><table class="t libro"><tr>${cols.map((c) => `<th class="${esNum(c) ? 'r' : ''}">${esc(c)}</th>`).join('')}</tr>
+  ${vis.slice(0, 1500).map((r) => `<tr class="${vigente(r) ? '' : 'muted'}">${cols.map((c) => `<td class="${esNum(c) ? 'r' : ''}">${valSii(c, r.raw ? r.raw[c] : undefined)}</td>`).join('')}</tr>`).join('')}</table></div>
   ${vis.length > 1500 ? `<div class="muted">Mostrando 1500 de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
@@ -1055,7 +1058,7 @@ function enlazar() {
           r = leerSII(leerCsv(t));
         } else for (const h of await leerXlsxHojas(await f.arrayBuffer())) { r = leerSII(h.filas); if (r) break; }
         if (!r) { toast(`${f.name}: no parece un libro del SII (faltan las columnas Nº Serie + Nº Factura, Ejercicio y Periodo)`); continue; }
-        (estado.sii ||= {})[`${S.empresa}|${r.sentido}|${f.name}`] = { empresa: S.empresa, sentido: r.sentido, archivo: f.name, registros: r.registros };
+        (estado.sii ||= {})[`${S.empresa}|${r.sentido}|${f.name}`] = { empresa: S.empresa, sentido: r.sentido, archivo: f.name, registros: r.registros, cols: r.cols };
         const ej = r.registros.find((x) => x.ej)?.ej;
         copiaDoc({ empresa: S.empresa, ej, tipo: 'SII', nombre: f.name }, f);
         ok++; ult = r.sentido;
