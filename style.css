@@ -343,3 +343,6 @@ table.libro td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
 /* cabecera y fila de filtros fijas al desplazarse por el libro */
 table.libro tr:first-child th { position: sticky; top: 0; z-index: 3; }
 table.libro tr.frow th { position: sticky; top: var(--hl, 36px); z-index: 2; background: #f5fafd; }
+
+/* libros de IVA: la tabla llega hasta el borde inferior de la ventana */
+.scroll:has(table.libro) { max-height: calc(100vh - 190px); }
