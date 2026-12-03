@@ -42,9 +42,9 @@ const val = (ls, re) => { for (const l of ls) { const t = texto(l); const m = re
 
 export function registro(its) {
   const ls = lineas(its), t = ls.map(texto);
-  const modelo = (/Modelo\s+([0-9A-Za-z]{3})/.exec(t.join(' ')) || [])[1] || '';
-  const f = val(ls, /Presentación realizada el:\s*\|?\s*(\d{2}-\d{2}-\d{4}) a las (\d{2}:\d{2}:\d{2})/);
-  const m = /Presentación realizada el:\s*\|?\s*(\d{2})-(\d{2})-(\d{4}) a las (\d{2}:\d{2}:\d{2})/.exec(t.join('\n'));
+  const modelo = (/Modelo\s*\|?\s*([0-9A-Za-z]{3})/i.exec(t.join(' ')) || [])[1] || '';
+  const f = val(ls, /Presentación realizada el:?\s*\|?\s*(\d{2}-\d{2}-\d{4}) a las (\d{2}:\d{2}:\d{2})/);
+  const m = /Presentación realizada el:?\s*\|?\s*(\d{2})-(\d{2})-(\d{4}) a las (\d{2}:\d{2}:\d{2})/.exec(t.join('\n'));
   return {
     modelo,
     fecha: m ? `${m[3]}-${m[2]}-${m[1]}` : '', hora: m ? m[4] : '',
@@ -180,6 +180,7 @@ export async function leerPdf(doc) {
   if (/Consulta de Intrastat/.test(todo)) return { paginas: doc.numPages, ...leerIntrastat(pags) };  for (let p = 1; p <= doc.numPages; p++) {
     const its = pags[p - 1];
     if (p === 1) { res.registro = registro(its); continue; }
+    if (!res.registro.justificante) { const mj = /N[úu]mero justificante:?\s*(\d{8,})/i.exec(lineas(its).map(texto).join('\n')); if (mj) res.registro.justificante = mj[1]; }
     const cs = casillas(its);
     for (const k of Object.keys(cs)) if (!(k in res.casillas)) res.casillas[k] = cs[k];
     if (!res.devengo.ejercicio) res.devengo = devengo(its);
