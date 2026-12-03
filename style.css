@@ -439,6 +439,9 @@ h1, h2, h3, strong, b { color: inherit; }
 /* texto legible en Alegreya Sans y solo las cifras (0-9 , . - %) en KG Perfect Penmanship: familia compuesta por rango de caracteres */
 @font-face { font-family: 'KG Numeros'; font-style: normal; font-weight: 100 900; src: local('KG Perfect Penmanship'), local('KGPerfectPenmanship'); unicode-range: U+0030-0039, U+002C-002E, U+0025; }
 
+/* campos de formulario siempre en KG (aunque estén dentro de una etiqueta o de la barra superior) */
+label input, label select, label textarea, .fld input, .fld select, .fld textarea, .top select, .top input { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif !important; }
+
 /* letra legible (Alegreya Sans; solo las cifras en KG) para enunciados de impuestos, cabeceras, menús, títulos y etiquetas; las celdas de las tablas y las casillas conservan KG Perfect Penmanship */
 h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lbl, .muted, .warn, .ok, .card > b, .opc,
 .aeat .lb, .aeat .hh, .aeat .stab, .aeat .ahd, .aeat .nj, .aeat .fld small, .aeat .ck, .aeat .cs i, .resm th, .resm th small, .chip { font-family: 'KG Numeros', 'Alegreya Sans', 'Poppins', sans-serif; }
