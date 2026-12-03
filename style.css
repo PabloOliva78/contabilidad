@@ -285,3 +285,9 @@ pre.arbol { background: #f5fafd; border: 1px solid #cfe6f5; border-radius: 12px;
 label.opc { display: block; }
 label.opc span.muted { display: block; margin-left: 24px; }
 label.opc input { vertical-align: middle; }
+
+/* inicio de sesión y usuario */
+.login { min-height: 80vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.login .card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.top .usr { margin-left: 14px; font-size: 12px; background: rgba(255,255,255,.22); border-radius: 50px; padding: 3px 12px; }
+.top #salir { margin-left: 8px; padding: 3px 14px; }

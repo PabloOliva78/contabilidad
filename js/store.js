@@ -21,12 +21,12 @@ export const estado = VACIO();
 
 // Con un destino activo (OneDrive o Supabase) NADA se guarda de forma persistente en el navegador: los datos y los PDF
 // van solo al destino (protección de datos). Sin destino se usa IndexedDB como antes.
-export const estadoCarga = { fallo: '' }; // mensaje si no se pudieron leer los datos del destino
+export const estadoCarga = { fallo: '', login: false }; // mensaje si no se pudieron leer los datos del destino
 export async function cargar() {
-  estadoCarga.fallo = '';
+  estadoCarga.fallo = ''; estadoCarga.login = false;
   if (activo()) {
     try { const o = await cargarEstadoRemoto(); Object.assign(estado, VACIO(), o || {}); }
-    catch (e) { Object.assign(estado, VACIO()); estadoCarga.fallo = e.message; }
+    catch (e) { Object.assign(estado, VACIO()); estadoCarga.fallo = e.message; estadoCarga.login = e.code === 'LOGIN'; }
     return;
   }
   const e = await op('readonly', (s) => s.get('estado'));

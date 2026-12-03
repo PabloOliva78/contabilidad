@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.62', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.63', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -322,7 +322,37 @@ function vSeguridadSocial() {
   return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['alm', 'Almacenamiento']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
+const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
+// Usuarios y roles: los gestiona el servidor (modo «Otro servidor»); aquí solo se administran si eres administrador
+async function cargarUsuarios() {
+  S.usrMsg = ''; S.usuarios = null; S.srvLogin = null;
+  if (AL.cfg.modo !== 'local') return;
+  try {
+    const p = await AL.pingLocal(); S.srvLogin = p ? !!p.login : null;
+    if (p && p.login && AL.rolActual() === 'admin') S.usuarios = await AL.usuariosLocal();
+  } catch (e) { S.usrMsg = e.message; }
+}
+function vUsuarios() {
+  const leyenda = `<table class="t"><tr><th>Rol</th><th>Qué puede hacer</th></tr>${Object.entries(ROLES_TXT).map(([r, t]) => `<tr><td><b>${r}</b></td><td>${esc(t.split(': ')[1])}</td></tr>`).join('')}</table>`;
+  let cuerpo;
+  if (AL.cfg.modo === 'supabase') cuerpo = '<div class="muted">Con Supabase los usuarios se crean en <b>Authentication › Users</b> y su rol se pone en la tabla <b>perfiles</b> (el SQL de la pestaña Almacenamiento la prepara y hace que Supabase aplique los roles).</div>';
+  else if (AL.cfg.modo !== 'local') cuerpo = '<div class="muted">Los usuarios y contraseñas necesitan un servidor: elige <b>Otro servidor</b> en la pestaña Almacenamiento. Con los datos solo en este navegador no hay forma segura de proteger el acceso.</div>';
+  else if (S.srvLogin === false) cuerpo = '<div class="warn">El servidor todavía <b>no tiene usuarios</b>: cualquiera que llegue a él puede leer y escribir. Crea el primer administrador ejecutando <b>servidor-local\\crear-usuario.bat</b> (o <code>node servidor.js usuario NOMBRE admin</code>), reinicia la página y se pedirá usuario y contraseña.</div>';
+  else if (S.usrMsg) cuerpo = `<div class="warn">${esc(S.usrMsg)}</div>`;
+  else if (AL.rolActual() !== 'admin') cuerpo = `<div class="muted">Solo el administrador gestiona los usuarios. Tu rol: <b>${esc(AL.rolActual() || '—')}</b>.</div>`;
+  else {
+    const us = S.usuarios || [];
+    cuerpo = `<table class="t"><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th class="noprint"></th></tr>
+      ${us.map((u) => `<tr><td>${esc(u.usuario)}</td><td>${esc(u.rol)}</td><td>${u.activo ? 'activo' : 'desactivado'}</td><td class="noprint"><button class="btn" data-usredit="${esc(u.usuario)}|${esc(u.rol)}">Cambiar</button> <button class="btn" data-usrdel="${esc(u.usuario)}">Quitar</button></td></tr>`).join('')}</table>
+      <h3>Crear o cambiar un usuario</h3><div class="fich">
+       <label class="fld"><span>Usuario</span><input id="usrNombre" autocomplete="off"></label>
+       <label class="fld"><span>Rol</span><select id="usrRol">${Object.keys(ROLES_TXT).map((r) => `<option>${r}</option>`).join('')}</select></label>
+       <label class="fld"><span>Contraseña (mínimo 8; vacía = no cambiarla)</span><input id="usrClave" type="password" autocomplete="new-password"></label></div>
+      <div class="bar"><button class="btn p" id="usrGuardar">Guardar usuario</button><span class="muted" id="usrMsg">${esc(S.usrOk || '')}</span></div>`;
+  }
+  return `<div class="card"><h3 style="margin-top:0">Usuarios y roles</h3>${cuerpo}<h3>Roles</h3>${leyenda}</div>`;
+}
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
 const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
@@ -331,8 +361,16 @@ function vEmpresaPag() {
   const campo = (k, t, ph, tipo) => `<label class="fld"><span>${t}</span><input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
   const lista = (k, t, ops) => `<label class="fld"><span>${t}</span><select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
-  const nueva = S.empresa ? '' : `<div class="card noprint"><label class="fld"><span>Código de empresa (el de los archivos D365, p. ej. HER) · indícalo primero para crearla</span><input id="nuevaEmp" placeholder="HER" size="10" style="max-width:160px;text-transform:uppercase"></label></div>`;
-  const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
+  // Crear empresa: botón siempre visible; el formulario se abre solo si aún no hay ninguna empresa
+  const formNueva = `<div class="card noprint"><h3 style="margin-top:0">Crear empresa</h3><div class="fich">
+      <label class="fld"><span>Código (siglas, p. ej. HER; el de los archivos D365)</span><input id="neCodigo" maxlength="8" placeholder="HER" style="text-transform:uppercase"></label>
+      <label class="fld"><span>Razón social</span><input id="neNombre" placeholder="HEROGRA FERTILIZANTES S.A."></label>
+      <label class="fld"><span>CIF / VAT</span><input id="neNif" placeholder="A18341404"></label>
+      <label class="fld"><span>Tipo de empresa</span><select id="neTipo"><option value="">— elegir —</option><option>PYME</option><option>Gran empresa</option></select></label></div>
+      <div class="bar"><button class="btn p" id="neCrear">Crear</button>${Object.keys(estado.empresas).length ? '<button class="btn" id="neCancelar">Cancelar</button>' : ''}<span class="muted" id="neMsg"></span></div></div>`;
+  const nueva = (S.crearEmpresa || !Object.keys(estado.empresas).length) ? formNueva : '';
+  const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button></div>${nueva}`;
+  if (S.empTab === 'usr') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vUsuarios()}`;
   // Almacenamiento: dónde se guardan los datos y documentos de toda la aplicación (no depende de la empresa elegida)
   if (S.empTab === 'alm') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vAlmacenamiento()}`;
   if (S.empTab === 'cc') {
@@ -632,10 +670,14 @@ function render() {
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
   if (estadoCarga.fallo) cuerpo = `<div class="warn noprint">No se pudieron leer los datos del destino: ${esc(estadoCarga.fallo)}. Revisa <a class="lnk" data-v="almacen">Empresa › Almacenamiento</a>; mientras tanto no se guardará nada para no pisar los datos del destino.</div>` + cuerpo;
   let grupo = '';
+  // el servidor exige usuario y contraseña: hasta iniciar sesión no se enseña nada de la aplicación
+  if (estadoCarga.login) { $('#app').innerHTML = vLogin(); enlazarLogin(); return; }
+  const ses = AL.cfg.modo === 'local' || AL.cfg.modo === 'supabase' ? AL.sesion() : null;
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
    <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select>
-   <span class="sp"></span><span>${d ? d.lineas.length + ' líneas' : ''}</span></div>
+   <span class="sp"></span><span>${d ? d.lineas.length + ' líneas' : ''}</span>
+   ${ses ? `<span class="usr">${esc(ses.usuario)} · ${esc(ses.rol)}</span><button class="btn" id="salir">Salir</button>` : ''}</div>
   <div class="wrap"><div class="nav">${NAV.map(([id, t]) => {
     const on = S.vista === id || (id === 'libros' && S.vista === 'importar');
     return `<a data-v="${id}" class="${on ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
@@ -645,10 +687,44 @@ function render() {
   enlazar();
   aplicarAnchos();
   postRender();
+  aplicarRol();
+}
+
+// ---------- Inicio de sesión (servidor con usuarios) ----------
+function vLogin() {
+  return `<div class="login"><div class="card"><h2 style="margin-top:0">Contabilidad</h2>
+    <div class="muted">Inicia sesión para acceder a los datos.</div>
+    <label class="fld"><span>Usuario</span><input id="lgUsuario" autocomplete="username" autofocus></label>
+    <label class="fld"><span>Contraseña</span><input id="lgClave" type="password" autocomplete="current-password"></label>
+    <div class="bar"><button class="btn p" id="lgEntrar">Entrar</button><span class="muted" id="lgMsg">${esc(S.lgMsg || '')}</span></div>
+    <div class="muted" style="margin-top:10px">Servidor: ${esc(AL.cfg.local.url)}</div></div></div>`;
+}
+function enlazarLogin() {
+  const entrar = async () => {
+    const msg = (t) => { $('#lgMsg').textContent = t; };
+    try {
+      await AL.loginLocal($('#lgUsuario').value.trim(), $('#lgClave').value);
+      S.lgMsg = ''; await cargar(); S.empresa = ''; S.sel = ''; render();
+    } catch (e) { msg(e.message); $('#lgClave').value = ''; }
+  };
+  $('#lgEntrar').onclick = entrar;
+  $('#lgClave').onkeydown = (e) => { if (e.key === 'Enter') entrar(); };
+  $('#lgUsuario').onkeydown = (e) => { if (e.key === 'Enter') $('#lgClave').focus(); };
+}
+// Con rol «consulta» se bloquean los controles que modifican datos (el servidor también lo impide)
+function aplicarRol() {
+  if (AL.puedeEscribir()) return;
+  document.querySelectorAll('.main input, .main select, .main textarea').forEach((el) => {
+    if (el.matches('[data-f], #resAnio, #nomEj, #nomMes, #ctaBuscar')) return;
+    el.disabled = true;
+  });
+  document.querySelectorAll('.main button.btn').forEach((b) => { if (!b.matches('#imprimir, #quitaFiltros, #alProbar')) b.disabled = true; });
 }
 
 function enlazar() {
   const A = $('#app');
+  on_salir();
+  function on_salir() { const b = $('#salir'); if (b) b.onclick = async () => { await AL.logoutLocal(); await cargar(); S.empresa = ''; S.sel = ''; render(); }; }
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
@@ -724,7 +800,18 @@ function enlazar() {
     await guardar(); toast(`Copiado al modelo 111 de ${MESES[r.mes - 1]} ${r.ej}`);
   });
   A.querySelectorAll('[data-ss]').forEach((e) => (e.onclick = () => { S.ssTab = e.dataset.ss; render(); }));
-  A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = () => { S.empTab = e.dataset.emp; render(); }));
+  A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = async () => { S.empTab = e.dataset.emp; if (S.empTab === 'usr') await cargarUsuarios(); render(); }));
+  // Usuarios y roles (solo administrador, en el servidor)
+  const usrOk = async (t) => { S.usrOk = t; await cargarUsuarios(); S.usrOk = t; render(); };
+  A.querySelectorAll('[data-usredit]').forEach((b) => (b.onclick = () => { const [n, r] = b.dataset.usredit.split('|'); $('#usrNombre').value = n; $('#usrRol').value = r; $('#usrClave').focus(); }));
+  A.querySelectorAll('[data-usrdel]').forEach((b) => (b.onclick = async () => {
+    if (!confirm(`¿Quitar al usuario ${b.dataset.usrdel}? Dejará de poder entrar.`)) return;
+    try { await AL.borrarUsuarioLocal(b.dataset.usrdel); await usrOk('Usuario quitado'); } catch (e) { S.usrMsg = e.message; render(); }
+  }));
+  on('#usrGuardar', 'onclick', async () => {
+    try { await AL.guardarUsuarioLocal({ usuario: $('#usrNombre').value.trim(), rol: $('#usrRol').value, clave: $('#usrClave').value }); await usrOk('Usuario guardado'); }
+    catch (e) { $('#usrMsg').textContent = e.message; }
+  });
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
   A.querySelectorAll('[data-cas]').forEach((e) => (e.onclick = () => { S.cas = S.cas === e.dataset.cas ? '' : e.dataset.cas; render(); }));
@@ -944,11 +1031,18 @@ function enlazar() {
     if (!e.ctasExtra.some((x) => x.c === c) && !CUENTAS_D365.some((x) => x.c === c)) e.ctasExtra.push({ c, n });
     (e.ctas ||= {})[c] = 1; await guardar(); render(); toast('Cuenta añadida');
   });
-  on('#nuevaEmp', 'onchange', async (ev) => {
-    const c = ev.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!c) return;
-    estado.empresas[c] ||= { nombre: c };
-    S.empresa = c; S.sel = ''; await guardar(); render(); toast('Empresa creada');
+  // Crear empresa
+  on('#neAbrir', 'onclick', () => { S.crearEmpresa = true; render(); const i = $('#neCodigo'); if (i) i.focus(); });
+  on('#neCancelar', 'onclick', () => { S.crearEmpresa = false; render(); });
+  on('#neCrear', 'onclick', async () => {
+    const c = $('#neCodigo').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), msg = (t) => { $('#neMsg').textContent = t; };
+    if (c.length < 2) return msg('El código debe tener al menos 2 letras o números (p. ej. HER).');
+    if (estado.empresas[c]) return msg(`Ya existe una empresa con el código ${c}.`);
+    if (!AL.puedeEscribir()) return msg('Tu rol solo permite consultar.');
+    const nombre = $('#neNombre').value.trim() || c, nif = $('#neNif').value.trim().toUpperCase().replace(/\s+/g, ''), tipo = $('#neTipo').value;
+    estado.empresas[c] = { nombre, ...(nif ? { nif } : {}), ...(tipo ? { tipo } : {}) };
+    S.empresa = c; S.sel = ''; S.crearEmpresa = false; S.empTab = 'gen';
+    await guardar(); render(); toast(`Empresa ${c} creada`);
   });
   on('#logoF', 'onchange', async (ev) => {
     const f = ev.target.files[0]; if (!f) return;

@@ -64,7 +64,12 @@ export async function loginSupabase(password) {
   if (!S().email) { token = ''; return 'Sin usuario: se usa la clave pública (anon) como acceso.'; }
   const r = await fetch(`${base()}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: S().key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: S().email, password }) });
   const j = await r.json(); if (!r.ok) throw new Error(j.error_description || j.msg || 'No se pudo iniciar sesión');
-  token = j.access_token; return 'Sesión iniciada como ' + S().email;
+  token = j.access_token;
+  // rol del usuario (tabla perfiles, ver el SQL): sin perfil no se puede escribir
+  let rol = '';
+  try { const uid = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; const rp = await fetch(`${base()}/rest/v1/perfiles?select=rol&user_id=eq.${uid}`, { headers: cab() }); const jp = await rp.json(); rol = (jp[0] || {}).rol || ''; } catch { /* sin tabla perfiles */ }
+  poner({ token: '', usuario: S().email, rol: rol || 'consulta' });
+  return `Sesión iniciada como ${S().email} · rol ${rol || 'sin perfil (solo consulta)'}`;
 }
 const rutaSb = (ruta) => ruta.split('/').map(encodeURIComponent).join('/');
 async function escribirSupabase(ruta, blob) {
@@ -87,27 +92,57 @@ async function cargarEstadoSupabase() {
 
 // ---- servidor local en este equipo (sin permisos que repetir): servidor-local/servidor.js ----
 cfg.local ||= { url: 'http://127.0.0.1:8787', token: '' };
-const cabLocal = () => (cfg.local.token ? { Authorization: 'Bearer ' + cfg.local.token } : {});
+// sesión (usuario, rol y clave de sesión): solo dura mientras esté abierta la pestaña del navegador
+const SES = 'sesion-v1';
+export const sesion = () => { try { return JSON.parse(sessionStorage.getItem(SES) || 'null'); } catch { return null; } };
+const poner = (s) => (s ? sessionStorage.setItem(SES, JSON.stringify(s)) : sessionStorage.removeItem(SES));
+export const rolActual = () => (sesion() || {}).rol || '';
+// sin sesión (servidor sin usuarios, carpeta, navegador) se puede escribir; con rol «consulta» no
+export const puedeEscribir = () => { const r = rolActual(); return !r || r === 'admin' || r === 'contable'; };
+const cabLocal = () => { const s = sesion(); const t = (s && s.token && cfg.modo === 'local') ? s.token : cfg.local.token; return t ? { Authorization: 'Bearer ' + t } : {}; };
 const urlLocal = (ruta) => `${cfg.local.url.replace(/\/+$/, '')}/api/doc?ruta=${encodeURIComponent(ruta)}`;
+const baseLocal = () => cfg.local.url.replace(/\/+$/, '');
+// error que pide iniciar sesión (lo recoge la aplicación para enseñar la pantalla de acceso)
+const errLogin = (m = 'Hay que iniciar sesión') => Object.assign(new Error(m), { code: 'LOGIN' });
 async function escribirLocal(ruta, blob) {
   let r; try { r = await fetch(urlLocal(ruta), { method: 'PUT', body: blob, headers: cabLocal() }); } catch { throw new Error('El servidor local no responde (¿está iniciado? Ejecuta iniciar-servidor.bat)'); }
+  if (r.status === 401) { poner(null); throw errLogin('La sesión ha caducado: inicia sesión de nuevo'); }
+  if (r.status === 403) throw new Error('Tu rol no permite guardar cambios');
   if (!r.ok) throw new Error('Servidor local: ' + (await r.text()).slice(0, 120));
 }
 async function leerLocal(ruta) {
   // 404 = todavía no existe (null); cualquier otro fallo se propaga para no confundir «servidor caído» con «sin datos»
   let r; try { r = await fetch(urlLocal(ruta), { headers: cabLocal() }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
   if (r.status === 404) return null;
-  if (r.status === 401) throw new Error('El servidor pide una clave de acceso y no es correcta (o falta)');
+  if (r.status === 401) { const t = await r.text(); if (/inicia sesi/i.test(t)) { poner(null); throw errLogin(); } throw new Error('El servidor pide una clave de acceso y no es correcta (o falta)'); }
   if (!r.ok) throw new Error('Servidor: ' + r.status);
   return await r.blob();
 }
+// { carpeta, login }: login = el servidor tiene usuarios y exige iniciar sesión
 export async function pingLocal() {
   try {
-    const r = await fetch(`${cfg.local.url.replace(/\/+$/, '')}/api/ping`, { headers: cabLocal() });
+    const r = await fetch(`${baseLocal()}/api/ping`, { headers: cabLocal() });
     if (r.status === 401) throw new Error('El servidor pide una clave de acceso y no es correcta (o falta)');
-    return r.ok ? (await r.json()).carpeta : null;
+    return r.ok ? await r.json() : null;
   } catch (e) { if (/clave/.test(e.message)) throw e; return null; }
 }
+export async function loginLocal(usuario, clave) {
+  let r; try { r = await fetch(`${baseLocal()}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo iniciar sesión');
+  poner({ token: j.token, usuario: j.usuario, rol: j.rol }); return j;
+}
+export async function logoutLocal() {
+  if (cfg.modo === 'supabase') { token = ''; poner(null); return; }
+  try { await fetch(`${baseLocal()}/api/logout`, { method: 'POST', headers: cabLocal() }); } catch { /* da igual */ }
+  poner(null);
+}
+async function apiUsuarios(metodo, cuerpo, query = '') {
+  const r = await fetch(`${baseLocal()}/api/usuarios${query}`, { method: metodo, headers: { ...cabLocal(), 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j;
+}
+export const usuariosLocal = () => apiUsuarios('GET');
+export const guardarUsuarioLocal = (o) => apiUsuarios('POST', o);
+export const borrarUsuarioLocal = (n) => apiUsuarios('DELETE', null, '?usuario=' + encodeURIComponent(n));
 
 // ---- interfaz común ----
 export const activo = () => ['carpeta', 'supabase', 'local'].includes(cfg.modo);
@@ -135,8 +170,10 @@ export async function cargarEstadoRemoto() {
 }
 export async function probar() {
   if (cfg.modo === 'local') {
-    const c = await pingLocal(); if (!c) throw new Error('El servidor local no responde: ejecuta iniciar-servidor.bat (carpeta servidor-local)');
-    await escribirLocal('_datos/prueba.txt', new Blob(['ok ' + new Date().toISOString()])); return `Servidor local conectado: se guarda en la carpeta «${c}»`;
+    const p = await pingLocal(); if (!p) throw new Error('El servidor no responde: ejecuta iniciar-servidor.bat (carpeta servidor-local) o revisa la dirección');
+    if (p.login && !sesion()) throw errLogin('El servidor tiene usuarios: inicia sesión para continuar');
+    if (!puedeEscribir()) return `Servidor conectado (carpeta «${p.carpeta}»). Tu rol (${rolActual()}) solo permite consultar.`;
+    await escribirLocal('_datos/prueba.txt', new Blob(['ok ' + new Date().toISOString()])); return `Servidor conectado: se guarda en la carpeta «${p.carpeta}»${sesion() ? ` · usuario ${sesion().usuario} (${sesion().rol})` : ''}`;
   }
   if (cfg.modo === 'carpeta') {
     if (!raiz && !(await reconectarCarpeta(true))) throw new Error('No hay carpeta conectada');
@@ -152,16 +189,33 @@ export async function probar() {
   return 'Se guarda solo en este navegador';
 }
 
-export const SQL_SUPABASE = `-- Ejecutar una vez en Supabase › SQL Editor
+export const SQL_SUPABASE = `-- Ejecutar una vez en Supabase › SQL Editor.  Roles: admin (todo), contable (lee y escribe), consulta (solo lee)
+create table if not exists perfiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  rol text not null check (rol in ('admin','contable','consulta'))
+);
+alter table perfiles enable row level security;
+create or replace function rol_actual() returns text language sql stable security definer set search_path = public
+  as $$ select rol from perfiles where user_id = auth.uid() $$;
+create policy "ver mi perfil" on perfiles for select to authenticated using (user_id = auth.uid() or rol_actual() = 'admin');
+create policy "admin gestiona perfiles" on perfiles for all to authenticated using (rol_actual() = 'admin') with check (rol_actual() = 'admin');
+
 create table if not exists app_estado (
   clave text primary key,
   valor jsonb not null,
   actualizado timestamptz default now()
 );
 alter table app_estado enable row level security;
-create policy "usuarios autenticados" on app_estado for all to authenticated using (true) with check (true);
+create policy "leer datos" on app_estado for select to authenticated using (rol_actual() is not null);
+create policy "escribir datos" on app_estado for insert to authenticated with check (rol_actual() in ('admin','contable'));
+create policy "modificar datos" on app_estado for update to authenticated using (rol_actual() in ('admin','contable')) with check (rol_actual() in ('admin','contable'));
+create policy "borrar datos" on app_estado for delete to authenticated using (rol_actual() in ('admin','contable'));
 
 insert into storage.buckets (id, name, public) values ('documentos', 'documentos', false) on conflict (id) do nothing;
-create policy "documentos de usuarios autenticados" on storage.objects for all to authenticated
-  using (bucket_id = 'documentos') with check (bucket_id = 'documentos');
--- Crea también un usuario en Authentication › Users (correo y contraseña) y ponlo en la aplicación.`;
+create policy "leer documentos" on storage.objects for select to authenticated using (bucket_id = 'documentos' and rol_actual() is not null);
+create policy "escribir documentos" on storage.objects for insert to authenticated with check (bucket_id = 'documentos' and rol_actual() in ('admin','contable'));
+create policy "modificar documentos" on storage.objects for update to authenticated using (bucket_id = 'documentos' and rol_actual() in ('admin','contable'));
+create policy "borrar documentos" on storage.objects for delete to authenticated using (bucket_id = 'documentos' and rol_actual() in ('admin','contable'));
+
+-- Después: crea los usuarios en Authentication › Users y da de alta su rol (el primero, admin):
+--   insert into perfiles (user_id, rol) values ('<id del usuario>', 'admin');`;
