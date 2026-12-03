@@ -14,7 +14,15 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.36', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.37', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+// Periodos que puede usar el resumen contable de una cuenta (primera columna)
+const PERIODOS_RC = {
+  '': 'Periodo: elegir…',
+  'Meses': 'Enero · Febrero · Marzo · Abril · Mayo · Junio · Julio · Agosto · Septiembre · Octubre · Noviembre · Diciembre',
+  'Trimestres': '1T (enero–marzo) · 2T (abril–junio) · 3T (julio–septiembre) · 4T (octubre–diciembre)',
+  'Años': 'Ejercicio completo (0A)',
+  'Periodos del 202': '1P (abril) · 2P (octubre) · 3P (diciembre)',
+};
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -210,12 +218,12 @@ function vEmpresaPag() {
       const col = (i) => rc[i] || {};
       const fila = (campo, t, f) => `<div class="rcl">${t}</div>${Array.from({ length: 12 }, (_, i) => `<div>${f(i, col(i)[campo] || '')}</div>`).join('')}`;
       return `<details class="rc" open><summary>Resumen contable · ${esc(x.c)}</summary><div class="rcg">
-        <div></div>${Array.from({ length: 12 }, (_, i) => `<div class="rch">Col. ${i + 1}</div>`).join('')}
+        <div><select data-rp="${esc(x.c)}" title="Periodos del resumen">${Object.keys(PERIODOS_RC).map((k) => `<option ${((e.resumenPer || {})[x.c] || '') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>${Array.from({ length: 12 }, (_, i) => `<div class="rch">Col. ${i + 1}</div>`).join('')}
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
         ${fila('form', 'Cómo se forma', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="p. ej. C1 − C2">`)}
-      </div></details>`;
+      </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div></details>`;
     };
     const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>${resumen(x)}</div>`;
     const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
@@ -512,6 +520,12 @@ function enlazar() {
     const q = ev.target.value.toLowerCase().trim();
     A.querySelectorAll('.ctaBlk').forEach((l) => (l.style.display = !q || l.dataset.txt.includes(q) ? '' : 'none'));
   });
+  A.querySelectorAll('[data-rp]').forEach((s) => (s.onchange = async () => {
+    const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); s.value = ''; return; }
+    (e.resumenPer ||= {})[s.dataset.rp] = s.value; await guardar();
+    const l = A.querySelector(`[data-rpl="${s.dataset.rp}"]`); if (l) l.textContent = PERIODOS_RC[s.value] || '';
+    toast('Guardado');
+  }));
   A.querySelectorAll('[data-rc]').forEach((i) => (i.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); i.value = ''; return; }
     const [c, n, campo] = i.dataset.rc.split('|');
@@ -563,6 +577,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
