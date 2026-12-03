@@ -1,5 +1,5 @@
 import { leerXlsx } from './xlsx.js';
-import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
+import { filasALineas, procesar, DESCRIPCION, fechaExcel, causaExencion, tratamiento, paisDeNif, CAUSAS_EXENCION } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js';
 import * as AL from './almacen.js';
@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.92', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.93', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -33,7 +33,7 @@ const PERIODOS_RC = {
   'Años': 'Ejercicio completo (0A)',
   'Periodos del 202': '1P (abril) · 2P (octubre) · 3P (diciembre)',
 };
-const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
+const CW =[50, 80, 130, 90, 90, 110, 50, 230, 110, 60, 100, 120, 190, 80, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', alTab: 'des', alMsg: '', ssTab: 'nom', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
@@ -168,7 +168,8 @@ function vLibros(d) {
   const ls = d.lineas.filter((l) => l.libro === S.libro);
   const resumen = cuentaPorCod(ls);
   const F_ = S.f, norm = (s) => String(s).toLowerCase();
-  const txt = { asiento: (l) => l.asiento, doc: (l) => l.doc, fecha: (l) => fechaES(l.fecha), nif: (l) => l.nif, nombre: (l) => l.nombre, cod: (l) => l.cod };
+  const paisDe = (l) => l.pais || paisDeNif(l.nif) || 'ES', exenDe = (l) => (l.exen !== undefined ? l.exen : causaExencion(l.cod));
+  const txt = { asiento: (l) => l.asiento, doc: (l) => l.doc, fecha: (l) => fechaES(l.fecha), fechaFac: (l) => fechaES(l.fechaFac), nif: (l) => l.nif, pais: paisDe, nombre: (l) => l.nombre, cod: (l) => l.cod, trat: (l) => tratamiento(l.libro, l.cod), exen: exenDe };
   const num = { base: (l) => l.base, pct: (l) => l.pct, cuota: (l) => l.cuota };
   // ¿la línea cumple el filtro de esa columna?
   const cumple = (l, k) => {
@@ -194,9 +195,9 @@ function vLibros(d) {
   return `<div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
   <div class="scroll"><table class="t rsz libro"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
-  <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'NIF', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Estado'].map((t, i) => `<th class="${[6, 7, 8].includes(i) ? 'r' : ''}">${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
-  ${datalists}<tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('nif', 'NIF')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}<th></th></tr>
-  ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}
+  <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'F. factura', 'NIF', 'País', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Tratamiento', 'Exención', 'Estado'].map((t, i) => `<th class="${[8, 9, 10].includes(i) ? 'r' : ''}"${i === 13 ? ` title="${esc(Object.entries(CAUSAS_EXENCION).map(([k, v]) => k + ' ' + v).join(' · '))}"` : ''}>${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
+  ${datalists}<tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('fechaFac', 'F. fact.')}${fi('nif', 'NIF')}${fi('pais', 'País')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}${fi('trat', 'Tratamiento')}${fi('exen', 'E1…E6')}<th></th></tr>
+  ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'fechaFac', fechaES(l.fechaFac))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'pais', esc(paisDe(l)))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}<td class="muted">${esc(tratamiento(l.libro, l.cod))}</td>${ced(l, 'exen', esc(exenDe(l)))}
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
   ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
@@ -1044,7 +1045,9 @@ function enlazar() {
       if (!ln) { td.textContent = td.dataset.orig; toast('No se encuentra la línea'); return; }
       let v = txt;
       if (['base', 'pct', 'cuota'].includes(campo)) { v = parseFloat(txt.replace(/\./g, '').replace(',', '.')); if (!Number.isFinite(v)) { td.textContent = td.dataset.orig; toast('Escribe un número (p. ej. 1.234,56)'); return; } v = Math.round(v * 100) / 100; }
-      else if (campo === 'fecha') { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(txt); if (!m) { td.textContent = td.dataset.orig; toast('La fecha debe ser dd/mm/aaaa'); return; } v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+      else if (campo === 'pais') v = txt.toUpperCase().slice(0, 2);
+      else if (campo === 'exen') { v = txt.toUpperCase(); if (v && !CAUSAS_EXENCION[v]) { td.textContent = td.dataset.orig; toast('Causa de exención: E1, E2, E3, E4, E5 o E6 (o vacío)'); return; } }
+      else if (campo === 'fecha' || campo === 'fechaFac') { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(txt); if (!m) { td.textContent = td.dataset.orig; toast('La fecha debe ser dd/mm/aaaa'); return; } v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
       else if (campo === 'cod') v = txt.toUpperCase();
       ln[campo] = v; ln.ed = { ...(ln.ed || {}), [campo]: true };
       const sc = A.querySelector('.scroll'), top = sc ? sc.scrollTop : 0, izq = sc ? sc.scrollLeft : 0;

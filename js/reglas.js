@@ -34,7 +34,44 @@ export const DESCRIPCION = {
   'I.ALQ': 'Retención alquiler 19 %', 'I.INT': 'Retención intereses 19 %', 'I.DV': 'Retención dividendos 19 %', 'I.DV.E': 'Dividendos exentos',
 };
 
-export const PAISES_UE = L('AT BE BG CY CZ DE DK EE EL ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI');
+// Causas de exención del SII (art. de la Ley del IVA)
+export const CAUSAS_EXENCION = { E1: 'Art. 20 (exenta por el artículo 20)', E2: 'Art. 21 (exportaciones)', E3: 'Art. 22 (operaciones asimiladas a exportaciones)', E4: 'Arts. 23 y 24 (zonas francas, depósitos…)', E5: 'Art. 25 (entregas intracomunitarias)', E6: 'Otros' };
+// causa de exención que se espera según el código (la línea puede sobrescribirla a mano)
+export function causaExencion(cod) {
+  const c = String(cod || '').toUpperCase();
+  if (c === 'R.EX' || c.startsWith('R.EX.')) return 'E2';
+  if (c === 'R.UE') return 'E5';
+  if (c === 'R.NC.EX' || c === 'R.RC.EX') return 'E1';
+  return '';
+}
+// cómo se declara la operación según su código (criterio de ContaGestión)
+export function tratamiento(libro, cod) {
+  const c = String(cod || '').toUpperCase(), tp = c.match(/\.(NR|RD|SR|RDN|SRN)(\.SR)?$/), iva = tp ? { NR: 21, RD: 10, SR: 4, RDN: 5, SRN: 2 }[tp[1]] : null;
+  if (libro === 'R') {
+    if (c === 'R.EX' || c.startsWith('R.EX.')) return 'Exenta (exportación)';
+    if (c === 'R.UE') return 'Entrega intracomunitaria exenta';
+    if (c === 'R.UE.S') return 'No sujeta por localización';
+    if (/^R\.UE\./.test(c) || /^R\.ISP\./.test(c) || c === 'S.NC.ISP.A') return 'Autorrepercutida (ISP / adq. UE)';
+    if (c === 'R.ISP') return 'Inversión del sujeto pasivo (S2)';
+    if (/^R\.(NC|RC)\.EX/.test(c)) return 'Exenta';
+    if (c === 'R.NAC.NS') return 'No sujeta';
+    if (/^R\.(NC|RC)\./.test(c) && iva) return `Sujeta no exenta ${iva} %`;
+    if (/^R\.I\./.test(c)) return 'Retención sufrida';
+    return '';
+  }
+  if (/^S\.UE\./.test(c)) return `Adq. intracomunitaria${iva ? ' ' + iva + ' %' : ''}`;
+  if (/^S\.ISP\./.test(c) || c === 'S.NC.ISP') return 'Inversión del sujeto pasivo';
+  if (/^IN\./.test(c) && iva) return `Bien de inversión ${iva} %`;
+  if (/^DUA/.test(c)) return 'Importación (IVA diferido)';
+  if (/^S\.EX\./.test(c)) return 'Importación / no sujeta localización';
+  if (c === 'S.NC.EX') return 'Exenta';
+  if (c === 'S.NAC.NS') return 'No sujeta';
+  if (/^S\.NC\./.test(c) && iva) return `Sin ISP ${iva} %`;
+  if (/^I\./.test(c)) return 'Retención';
+  return '';
+}
+
+export const PAISES_UE =L('AT BE BG CY CZ DE DK EE EL ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI');
 
 export function paisDeNif(nif) {
   const m = /^([A-Z]{2})/.exec((nif || '').toUpperCase());
