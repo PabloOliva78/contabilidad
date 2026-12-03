@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.91', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.92', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -170,22 +170,32 @@ function vLibros(d) {
   const F_ = S.f, norm = (s) => String(s).toLowerCase();
   const txt = { asiento: (l) => l.asiento, doc: (l) => l.doc, fecha: (l) => fechaES(l.fecha), nif: (l) => l.nif, nombre: (l) => l.nombre, cod: (l) => l.cod };
   const num = { base: (l) => l.base, pct: (l) => l.pct, cuota: (l) => l.cuota };
-  const vis = ls.filter((l) => Object.keys(F_).every((k) => {
+  // ¿la línea cumple el filtro de esa columna?
+  const cumple = (l, k) => {
     const v = norm(F_[k]).trim();
     if (!v) return true;
     if (txt[k]) return norm(txt[k](l) ?? '').includes(v);
     const x = num[k](l), vv = v.replace(',', '.');
     return String(x).includes(vv) || norm(fmt(x)).includes(v) || String(Math.abs(x)).includes(vv);
-  }));
-  const avisosSet = new Set(d.avisos.map((a) => a.l.reg + a.l.origen));
+  };
+  const claves = Object.keys(F_);
+  const vis = ls.filter((l) => claves.every((k) => cumple(l, k)));
+  // sugerencias de cada filtro: solo los valores que quedan al aplicar los OTROS filtros (si buscas R.UE, en Nombre solo salen los nombres de R.UE…)
+  const valorDe = (l, k) => (txt[k] ? String(txt[k](l) ?? '') : k === 'pct' ? fmtN(num[k](l)) : fmt(num[k](l)));
+  const sugerencias = (k) => {
+    const set = new Set();
+    for (const l of ls) { if (claves.every((k2) => k2 === k || cumple(l, k2))) { const v = valorDe(l, k); if (v) set.add(v); if (set.size > 600) break; } }
+    return [...set].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  };
+  const datalists = claves.map((k) => `<datalist id="dl_${k}">${sugerencias(k).map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>`).join('');  const avisosSet = new Set(d.avisos.map((a) => a.l.reg + a.l.origen));
   const tb = vis.slice(0, 1500);
-  const fi = (k, ph, r) => `<th class="fl${r ? ' r' : ''}"><input type="search" data-f="${k}" placeholder="${ph}" value="${esc(F_[k])}"></th>`;
+  const fi = (k, ph, r) => `<th class="fl${r ? ' r' : ''}"><input type="search" data-f="${k}" list="dl_${k}" placeholder="${ph}" value="${esc(F_[k])}"></th>`;
   const hay = Object.values(F_).some((v) => v);
   return `<div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
   <div class="scroll"><table class="t rsz libro"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
   <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'NIF', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Estado'].map((t, i) => `<th class="${[6, 7, 8].includes(i) ? 'r' : ''}">${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
-  <tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('nif', 'NIF')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}<th></th></tr>
+  ${datalists}<tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('nif', 'NIF')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}<th></th></tr>
   ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
   ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
