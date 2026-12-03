@@ -209,3 +209,6 @@ tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3
 .tb a.on, .tb[data-grupo] a.on { background: #4aa3df; border-color: #4aa3df; color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgba(74,163,223,.4); }
 .tb .ln, .tb[data-grupo] .ln { display: none; }
 .tb .n { background: #f2c400; color: #2c2c2c; }
+
+/* sin recuadro alrededor de las pestañas */
+.tb, .tb[data-grupo] { box-shadow: none; top: auto; bottom: auto; height: auto; z-index: auto; }
