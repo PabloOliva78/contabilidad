@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.67', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.68', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -245,6 +245,7 @@ Cabeceras CORS: Access-Control-Allow-Origin (el de la aplicación), -Methods GET
       ${m === 'local' ? `<div class="card sub"><div class="fich">
          <label class="fld"><span>Dirección del servidor</span><input data-allocal="url" value="${esc(c.local.url)}" placeholder="http://127.0.0.1:8787"></label>
          <label class="fld"><span>Clave de acceso del servidor (si IT la pide)</span><input data-allocal="token" type="password" value="${esc(c.local.token || '')}" placeholder="opcional"></label></div>
+         <div id="alEstadoSrv" class="warn" style="margin:8px 0">Comprobando el servidor…</div>
          <div class="muted">En tu equipo: abre la carpeta <b>servidor-local</b> y haz doble clic en <b>iniciar-servidor.bat</b> (necesita Node.js); para que arranque solo, ejecuta una vez <b>instalar-inicio-automatico.bat</b>. La carpeta de destino está en <b>servidor-local\ruta.txt</b>. Si IT pone el servidor en la red de la empresa, basta cambiar aquí la dirección (y la clave). Después pulsa «Probar».</div></div>` : ''}
       ${m === 'carpeta' ? `<div class="card sub"><div class="bar"><button class="btn p" id="alElegir" ${AL.soportaCarpeta() ? '' : 'disabled'}>Elegir carpeta…</button><button class="btn" id="alReconectar">Reconectar</button>
          <span class="muted">${c.carpeta ? `Carpeta elegida: <b>${esc(c.carpeta)}</b>` : 'Ninguna carpeta elegida'}</span></div>
@@ -758,6 +759,16 @@ function enlazar() {
   A.querySelectorAll('[data-allocal]').forEach((i) => (i.onchange = async () => { AL.cfg.local[i.dataset.allocal] = i.value.trim(); AL.guardarCfg(); await cargar(); render(); }));
   A.querySelectorAll('[data-al]').forEach((i) => (i.onchange = () => { if (i.dataset.al !== 'pass') { AL.cfg.supabase[i.dataset.al] = i.value.trim(); AL.guardarCfg(); } }));
   const aviso = (m) => { S.alMsg = m; render(); };
+  // Estado del servidor propio: se comprueba al abrir la pestaña y dice qué hacer si no responde
+  const estSrv = $('#alEstadoSrv');
+  if (estSrv) AL.pingLocal().then((p) => {
+    if (p) { estSrv.className = 'ok'; estSrv.textContent = `✓ Servidor en marcha: guarda en la carpeta «${p.carpeta}»${p.login ? ' · pide usuario y contraseña' : ''}.`; return; }
+    estSrv.className = 'warn';
+    estSrv.innerHTML = `<b>✗ El servidor no responde en ${esc(AL.cfg.local.url)}.</b> Qué revisar:<br>1) <b>¿Está arrancado?</b> Abre la carpeta <b>servidor-local</b> y haz doble clic en <b>iniciar-servidor.bat</b>; la ventana negra debe quedarse abierta. (Necesita Node.js instalado.)<br>
+      2) Si Chrome o Edge pregunta si permite <b>conectar con dispositivos de la red local</b>, elige <b>Permitir</b> (puedes cambiarlo en el candado de la barra de direcciones › Configuración del sitio).<br>
+      3) La dirección debe ser <b>http://127.0.0.1:8787</b> si es tu equipo. Si es un servidor de IT, debe empezar por <b>https://</b> y IT tiene que permitir el origen <b>https://pablooliva78.github.io</b> (variable ORIGEN del servidor).<br>
+      4) Después pulsa <b>Probar</b>.`;
+  }).catch((e) => { estSrv.className = 'warn'; estSrv.textContent = '✗ ' + e.message; });
   on('#alElegir', 'onclick', async () => { try { await AL.elegirCarpeta(); aviso('Carpeta elegida: ' + AL.cfg.carpeta); } catch (e) { if (e.name !== 'AbortError') aviso('✗ ' + e.message); } });
   on('#alReconectar', 'onclick', async () => { try { const ok = await AL.reconectarCarpeta(true); if (ok) { await cargar(); } aviso(ok ? 'Carpeta conectada' : '✗ No hay carpeta o no se dio el permiso'); } catch (e) { aviso('✗ ' + e.message); } });
   on('#alLogin', 'onclick', async () => { try { aviso(await AL.loginSupabase($('#alPass').value)); } catch (e) { aviso('✗ ' + e.message); } });
