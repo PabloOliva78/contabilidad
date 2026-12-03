@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.73', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.74', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -429,8 +429,8 @@ function vEmpresaPag() {
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
-        ${fila('nom', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nom"><option value="">— elegir concepto —</option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
-        <div class="rcl">Importe de la nómina del periodo elegido arriba</div>${Array.from({ length: 12 }, (_, i) => `<div class="rcv" data-rcv="${esc(x.c)}|${i}">${valorNominaTxt(col(i).nom)}</div>`).join('')}
+        ${fila('nomi', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nomi"><option value="">— elegir concepto —</option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
+        <div class="rcl">Importe de la nómina del periodo elegido arriba</div>${Array.from({ length: 12 }, (_, i) => `<div class="rcv" data-rcv="${esc(x.c)}|${i}">${valorNominaTxt(col(i).nomi)}</div>`).join('')}
         ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value="">— elegir impuesto —</option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}
         ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div></details>`;
@@ -1090,8 +1090,8 @@ function enlazar() {
     }
     arr[+n][campo] = v;
     // al elegir un impuesto, la columna pasa a «Importe de impuesto» si no tenía otro tipo
-    if ((campo === 'imp' || campo === 'nom') && v && !arr[+n].tipo) { arr[+n].tipo = campo === 'nom' ? 'Importe de nómina' : 'Importe de impuesto'; const t = A.querySelector(`[data-rc="${c}|${n}|tipo"]`); if (t) t.value = arr[+n].tipo; }
-    if (campo === 'nom') { const cel = A.querySelector(`[data-rcv="${c}|${n}"]`); if (cel) cel.innerHTML = valorNominaTxt(v); }
+    if ((campo === 'imp' || campo === 'nomi') && v && !arr[+n].tipo) { arr[+n].tipo = campo === 'nomi' ? 'Importe de nómina' : 'Importe de impuesto'; const t = A.querySelector(`[data-rc="${c}|${n}|tipo"]`); if (t) t.value = arr[+n].tipo; }
+    if (campo === 'nomi') { const cel = A.querySelector(`[data-rcv="${c}|${n}"]`); if (cel) cel.innerHTML = valorNominaTxt(v); }
     await guardar();
     if (campo === 'tipo') {
       const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v));
