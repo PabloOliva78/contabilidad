@@ -227,3 +227,13 @@ details.grp > summary:hover { background: #e6f3fc; }
 label.cta { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; padding: 2px 4px; border-radius: 8px; cursor: pointer; }
 label.cta:hover { background: #f0f8fe; }
 label.cta b { color: #2f84c0; min-width: 44px; }
+
+/* resumen contable de cada cuenta: hasta 12 columnas */
+.ctaBlk { border-bottom: 1px solid #e6f3fc; padding: 4px 0 8px; }
+.ctas:has(.ctaBlk) { display: block; max-height: none; }
+details.rc { margin: 4px 0 0 22px; }
+details.rc > summary { cursor: pointer; font-size: 12px; color: #2f84c0; }
+.rcg { display: grid; grid-template-columns: 150px repeat(12, 130px); gap: 4px; overflow-x: auto; padding: 6px 0; align-items: center; width: max-content; max-width: 100%; }
+.rcg input, .rcg select { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3px 6px; }
+.rch { font-size: 11px; font-weight: 600; color: #2f84c0; text-align: center; }
+.rcl { font-size: 11px; color: #666; }
