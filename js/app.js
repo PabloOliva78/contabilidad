@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.63', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.64', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -361,12 +361,17 @@ function vEmpresaPag() {
   const campo = (k, t, ph, tipo) => `<label class="fld"><span>${t}</span><input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
   const lista = (k, t, ops) => `<label class="fld"><span>${t}</span><select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
-  // Crear empresa: botón siempre visible; el formulario se abre solo si aún no hay ninguna empresa
+  // IBAN: formato y dígitos de control (módulo 97)
+const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
+// Crear empresa: botón siempre visible; el formulario se abre solo si aún no hay ninguna empresa
   const formNueva = `<div class="card noprint"><h3 style="margin-top:0">Crear empresa</h3><div class="fich">
       <label class="fld"><span>Código (siglas, p. ej. HER; el de los archivos D365)</span><input id="neCodigo" maxlength="8" placeholder="HER" style="text-transform:uppercase"></label>
       <label class="fld"><span>Razón social</span><input id="neNombre" placeholder="HEROGRA FERTILIZANTES S.A."></label>
       <label class="fld"><span>CIF / VAT</span><input id="neNif" placeholder="A18341404"></label>
-      <label class="fld"><span>Tipo de empresa</span><select id="neTipo"><option value="">— elegir —</option><option>PYME</option><option>Gran empresa</option></select></label></div>
+      <label class="fld"><span>Tipo de empresa</span><select id="neTipo"><option value="">— elegir —</option><option>PYME</option><option>Gran empresa</option></select></label>
+      <label class="fld"><span>Cuenta bancaria (IBAN)</span><input id="neIban" placeholder="ES00 0000 0000 0000 0000 0000"></label>
+      <div class="fld"><span>Logo</span><div class="logo" id="neLogoVista">${S.neLogo ? `<img src="${S.neLogo}" alt="Logo">` : '<em>Sin logo</em>'}</div>
+       <div><label class="btn" for="neLogo">Subir logo</label><input id="neLogo" type="file" accept="image/*" hidden></div></div></div>
       <div class="bar"><button class="btn p" id="neCrear">Crear</button>${Object.keys(estado.empresas).length ? '<button class="btn" id="neCancelar">Cancelar</button>' : ''}<span class="muted" id="neMsg"></span></div></div>`;
   const nueva = (S.crearEmpresa || !Object.keys(estado.empresas).length) ? formNueva : '';
   const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button></div>${nueva}`;
@@ -1033,14 +1038,24 @@ function enlazar() {
   });
   // Crear empresa
   on('#neAbrir', 'onclick', () => { S.crearEmpresa = true; render(); const i = $('#neCodigo'); if (i) i.focus(); });
-  on('#neCancelar', 'onclick', () => { S.crearEmpresa = false; render(); });
+  on('#neCancelar', 'onclick', () => { S.crearEmpresa = false; S.neLogo = ''; render(); });
+  on('#neLogo', 'onchange', async (ev) => { // el logo se reduce y se guarda al crear la empresa
+    const f = ev.target.files[0]; if (!f) return;
+    const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+    const k = Math.min(1, 320 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    S.neLogo = c.toDataURL('image/png'); $('#neLogoVista').innerHTML = `<img src="${S.neLogo}" alt="Logo">`;
+  });
   on('#neCrear', 'onclick', async () => {
     const c = $('#neCodigo').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), msg = (t) => { $('#neMsg').textContent = t; };
     if (c.length < 2) return msg('El código debe tener al menos 2 letras o números (p. ej. HER).');
     if (estado.empresas[c]) return msg(`Ya existe una empresa con el código ${c}.`);
     if (!AL.puedeEscribir()) return msg('Tu rol solo permite consultar.');
     const nombre = $('#neNombre').value.trim() || c, nif = $('#neNif').value.trim().toUpperCase().replace(/\s+/g, ''), tipo = $('#neTipo').value;
-    estado.empresas[c] = { nombre, ...(nif ? { nif } : {}), ...(tipo ? { tipo } : {}) };
+    const iban = $('#neIban').value.replace(/\s+/g, '').toUpperCase();
+    if (iban && !ibanValido(iban)) return msg('El IBAN no es válido (comprueba los dígitos).');
+    estado.empresas[c] = { nombre, ...(nif ? { nif } : {}), ...(tipo ? { tipo } : {}), ...(iban ? { iban } : {}), ...(S.neLogo ? { logo: S.neLogo } : {}) };
+    S.neLogo = '';
     S.empresa = c; S.sel = ''; S.crearEmpresa = false; S.empTab = 'gen';
     await guardar(); render(); toast(`Empresa ${c} creada`);
   });
