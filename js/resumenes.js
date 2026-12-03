@@ -92,7 +92,7 @@ function filas(modelo, Y, idx, tipo) {
   return [{ etiqueta: Y, c: get('') }];
 }
 
-export function htmlResumenes({ presentadas, año, tipo, fmt, esc }) {
+export function htmlResumenes({ presentadas, año, tipo, fmt, esc, aspecto = 'clasico' }) {
   const idx = indice(presentadas);
   const pos = new Map((presentadas || []).map((p, i) => [p, i]));
   const out = [];
@@ -103,11 +103,12 @@ export function htmlResumenes({ presentadas, año, tipo, fmt, esc }) {
     const celda = (x, col) => { const v = x ? col[2](x.c) : null; return v === undefined ? null : v; };
     const f = (v, col) => (v === null ? '<span class="rz0">–</span>' : ENTEROS.has(col[0]) ? String(Math.round(v)) : fmt(v));
     // cada importe es un enlace a la(s) presentación(es) de la que sale: data-pres = posiciones en la lista de presentadas
-    const td = (x, col) => { const v = celda(x, col); return v === null ? `<td>${f(v, col)}</td>` : `<td class="cv" data-pres="${x.ps.map((p) => pos.get(p)).join(',')}" title="Abrir el PDF de la presentación">${f(v, col)}</td>`; };
+    const maxCol = new Map(cols.map((col) => [col, Math.max(0, ...fs.map((fi) => Math.abs(celda(fi.c, col) || 0)))]));
+    const td = (x, col) => { const v = celda(x, col); const p = v === null || !maxCol.get(col) ? 0 : Math.abs(v) / maxCol.get(col); return v === null ? `<td>${f(v, col)}</td>` : `<td class="cv" style="--p:${p.toFixed(3)}" data-pres="${x.ps.map((p) => pos.get(p)).join(',')}" title="Abrir el PDF de la presentación">${f(v, col)}</td>`; };
     const cuerpo = fs.map((fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => td(fi.c, col)).join('')}</tr>`).join('');
     const tot = cols.map((col) => { const vs = fs.map((fi) => celda(fi.c, col)).filter((v) => v !== null); return `<td>${vs.length ? f(r2(vs.reduce((a, v) => a + v, 0)), col) : '<span class="rz0">–</span>'}</td>`; }).join('');
     const unaFila = fs.length === 1;
-    out.push(`<div class="resm${tieneAlgo ? '' : ' vacia'}"><table><tr><th class="rl">${unaFila ? 'Ejercicio' : 'Periodo'}</th><th class="rt" colspan="${cols.length}">${modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo}</th></tr>
+    out.push(`<div class="resm a-${aspecto}${tieneAlgo ? '' : ' vacia'}"><table><tr><th class="rl">${unaFila ? 'Ejercicio' : 'Periodo'}</th><th class="rt" colspan="${cols.length}">${modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo}</th></tr>
       <tr><th class="rl"></th>${cols.map((c) => `<th class="rc2">${esc(c[0])}<small>${esc(c[1])}</small></th>`).join('')}</tr>
       ${cuerpo}${unaFila ? '' : `<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr>`}</table></div>`);
   }

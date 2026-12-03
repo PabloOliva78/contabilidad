@@ -414,3 +414,18 @@ input, select, textarea, button { color: var(--tinta); }
 input::placeholder, textarea::placeholder { color: #7a9cbc; }
 h1, h2, h3, strong, b { color: inherit; }
 .top select option, .tb .n, .nav .n { color: var(--tinta); }
+
+/* Resúmenes por modelo: varios aspectos (selector «Aspecto»); --p = peso de la celda en su columna (0 a 1) */
+.resm.a-barras td.cv { background: linear-gradient(90deg, #bfe0f5 calc(var(--p) * 100%), transparent calc(var(--p) * 100%)); }
+.resm.a-calor td.cv { background: rgba(74, 163, 223, calc(.08 + var(--p) * .6)); }
+.resm.a-calor td.cv:hover, .resm.a-barras td.cv:hover { outline: 2px solid #4aa3df; outline-offset: -2px; }
+.resm.a-pildoras { border: 0; box-shadow: none; background: none; overflow: visible; }
+.resm.a-pildoras table { border-collapse: separate; border-spacing: 6px 5px; }
+.resm.a-pildoras th, .resm.a-pildoras td { border: 0; border-radius: 20px; }
+.resm.a-pildoras td { background: #fff; border: 0.5px solid #cfe6f5; }
+.resm.a-pildoras th.rl, .resm.a-pildoras th.rt, .resm.a-pildoras th.rc2 { background: #e6f3fc; }
+.resm.a-pildoras tr.tt th, .resm.a-pildoras tr.tt td { background: #4aa3df; color: #fff; border-top: 0; }
+.resm.a-limpio { border: 0; box-shadow: none; border-radius: 0; background: none; }
+.resm.a-limpio th.rl, .resm.a-limpio th.rt, .resm.a-limpio th.rc2 { background: none; border-bottom: 2px solid #4aa3df; }
+.resm.a-limpio tr.tt th, .resm.a-limpio tr.tt td { background: none; border-top: 2px solid #4aa3df; }
+.resm.a-limpio td, .resm.a-limpio th { border-bottom: 1px solid #e3edf4; }

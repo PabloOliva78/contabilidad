@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.08', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.09', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -669,10 +669,13 @@ function vResumenes() {
   const año = años.includes(S.anio) ? S.anio : años[años.length - 1];
   S.anio = año;
   const tipo = e.tipo || '';
+  const ASP = [['clasico', 'Clásico'], ['barras', 'Barras en la celda'], ['calor', 'Mapa de calor'], ['pildoras', 'Píldoras'], ['limpio', 'Limpio, sin colores']];
+  const asp = ASP.some((x) => x[0] === S.resAsp) ? S.resAsp : (localStorage.getItem('res-aspecto') || 'clasico');
   return `<div class="bar noprint">Ejercicio: <select id="resAnio">${años.map((a) => `<option ${a === año ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    Aspecto: <select id="resAsp">${ASP.map(([k, n]) => `<option value="${k}" ${k === asp ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <span class="muted">${tipo ? `${esc(tipo)}: ${tipo === 'PYME' ? 'filas por trimestres' : 'filas por meses'}` : 'Sin tipo de empresa (Empresa › Datos generales): filas por meses o trimestres según lo presentado'} · casillas leídas de las autoliquidaciones presentadas${pres.length ? ` (${pres.length})` : ''}.</span></div>
    ${pres.length ? '' : '<div class="warn noprint">Todavía no hay presentaciones: suelta los PDF o importa las casillas extraídas en la pestaña <b>Presentadas</b>.</div>'}
-   <div class="resg">${htmlResumenes({ presentadas: pres, año, tipo, fmt, esc })}</div>`;
+   <div class="resg">${htmlResumenes({ presentadas: pres, año, tipo, fmt, esc, aspecto: asp })}</div>`;
 }
 // Casilla del resultado de cada modelo (el importe que se registra)
 const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 202: '34', 303: '71', 349: '02', 592: '08', A22: 'IMP' };
@@ -897,7 +900,7 @@ function enlazarLogin() {
 function aplicarRol() {
   if (AL.puedeEscribir()) return;
   document.querySelectorAll('.main input, .main select, .main textarea').forEach((el) => {
-    if (el.matches('[data-f], #resAnio, #nomEj, #nomMes, #ctaBuscar')) return;
+    if (el.matches('[data-f], #resAnio, #resAsp, #nomEj, #nomMes, #ctaBuscar')) return;
     el.disabled = true;
   });
   document.querySelectorAll('.main button.btn').forEach((b) => { if (!b.matches('#imprimir, #quitaFiltros, #alProbar')) b.disabled = true; });
@@ -1239,6 +1242,7 @@ function enlazar() {
     A.querySelectorAll('.ctaBlk').forEach((l) => (l.style.display = !q || l.dataset.txt.includes(q) ? '' : 'none'));
   });
   on('#resAnio', 'onchange', (ev) => { S.anio = ev.target.value; render(); });
+  on('#resAsp', 'onchange', (ev) => { S.resAsp = ev.target.value; try { localStorage.setItem('res-aspecto', S.resAsp); } catch {} render(); });
   on('#pAdd', 'onclick', async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
     const periodo = $('#pPeriodo').value.trim(), fecha = $('#pFecha').value;
