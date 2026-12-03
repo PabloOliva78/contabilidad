@@ -75,10 +75,48 @@ export function devengo(its) {
   const nif = (/\b([ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]|\d{8}[A-Z])\b/.exec(t) || [])[1] || '';
   return { ejercicio: ej, periodo: per, nif };
 }
+// --- Formatos distintos al de la hoja de justificante estándar (impuestos especiales: 592 y A22) ---
+const num = (x) => (x.includes(',') ? parseFloat(x.replace(/\./g, '').replace(',', '.')) : parseFloat(x));
+const grupos = (t) => t.match(/-?\d[\d.]*,\d+|-?\d+(?:\.\d+)?/g) || [];
+
+function leer592(pags) {
+  const t = pags.flatMap((its) => lineas(its).map(texto));
+  const T = t.join('\n');
+  const f = /presentada el día:\s*\|\s*(\d{2})-(\d{2})-(\d{4})\s*\|\s*a las:\s*\|\s*(\d{2}:\d{2}:\d{2})/.exec(T) || [];
+  const ep = t.find((l) => /^\d+\s*\|\s*P\d\b/.test(l)) || '';
+  const n = grupos(ep.replace(/^\d+\s*\|\s*P\d[^|]*\|/, '')).map(num);
+  const c = {};
+  if (n.length >= 5) { c['02'] = n[0]; c['03'] = n[1]; c['04'] = n[2]; c['05'] = n[3]; if (n.length >= 6) c['06'] = n[4]; c['08'] = n[n.length - 1]; }
+  return {
+    registro: { modelo: '592', fecha: f[1] ? `${f[3]}-${f[2]}-${f[1]}` : '', hora: f[4] || '', csv: (/Código Seguro de Verificación:\s*\|\s*(\S+)/.exec(T) || [])[1] || '', justificante: (/Número de Referencia:\s*\|\s*(\S+)/.exec(T) || [])[1] || '', expediente: '', via: '', nifPresentador: '', presentador: '', calidad: '', tipo: /Ingreso/i.test(T) ? 'INGRESO' : '' },
+    devengo: { ejercicio: (/Ejercicio:\s*\|\s*(\d{4})/.exec(T) || [])[1] || '', periodo: (/Periodo:\s*\|\s*(\d{1,2})\b/.exec(T) || [])[1] || '', nif: (/N\.I\.F\.:\s*\|\s*(\S+)/.exec(T) || [])[1] || '' },
+    casillas: c,
+  };
+}
+function leerA22(pags) {
+  const t = pags.flatMap((its) => lineas(its).map(texto));
+  const T = t.join('\n');
+  const f = /EL DÍA:\s*\|\s*(\d{2})\/(\d{2})\/(\d{4})\s*\|\s*A LAS:\s*\|\s*(\d{2}:\d{2}:\d{2})/.exec(T) || [];
+  const tot = t.find((l) => /^Totales:/.test(l)) || '';
+  const n = tot.split('|').slice(1).map((x) => x.trim()).filter((x) => /\d/.test(x)).map(num);
+  const c = {};
+  if (n.length >= 6) { c.ADQ = n[0]; c.KGA = n[1]; c.SDP = n[2]; c.UV = n[3]; c.KGV = n[4]; c.IMP = n[5]; }
+  const imp = (/Importe total:\s*\|\s*([\d.,]+)/.exec(T) || [])[1];
+  if (imp && c.IMP === undefined) c.IMP = num(imp);
+  return {
+    registro: { modelo: 'A22', fecha: f[1] ? `${f[3]}-${f[2]}-${f[1]}` : '', hora: f[4] || '', csv: (/CODIGO SEGURO DE VERIFICACIÓN:\s*\|\s*(\S+)/i.exec(T) || [])[1] || '', justificante: (/Nº\. de solicitud del periodo:\s*\|\s*(\S+)/.exec(T) || [])[1] ? 'A22-' + (/Ejercicio:\s*\|\s*(\d{4})/.exec(T) || [])[1] + '-' + (/Periodo:\s*\|\s*(\S+)/.exec(T) || [])[1] + '-' + (/Nº\. de solicitud del periodo:\s*\|\s*(\S+)/.exec(T) || [])[1] : '', expediente: '', via: '', nifPresentador: '', presentador: '', calidad: '', tipo: 'SOLICITUD DE DEVOLUCIÓN' },
+    devengo: { ejercicio: (/Ejercicio:\s*\|\s*(\d{4})/.exec(T) || [])[1] || '', periodo: (/Periodo:\s*\|\s*(\S+)\s*\|/.exec(T) || [])[1] || '', nif: (/N\.I\.F\.:\s*\|\s*(\S+)/.exec(T) || [])[1] || '' },
+    casillas: c,
+  };
+}
 export async function leerPdf(doc) {
   const res = { paginas: doc.numPages, registro: {}, devengo: {}, casillas: {} };
-  for (let p = 1; p <= doc.numPages; p++) {
-    const its = await items(await doc.getPage(p));
+  const pags = [];
+  for (let p = 1; p <= doc.numPages; p++) pags.push(await items(await doc.getPage(p)));
+  const todo = pags.flat().map((i) => i.s).join(' ');
+  if (/Declaración - Liquidación\. Modelo 592/.test(todo)) return { paginas: doc.numPages, ...leer592(pags) };
+  if (/Modelo A22/.test(todo)) return { paginas: doc.numPages, ...leerA22(pags) };  for (let p = 1; p <= doc.numPages; p++) {
+    const its = pags[p - 1];
     if (p === 1) { res.registro = registro(its); continue; }
     const cs = casillas(its);
     for (const k of Object.keys(cs)) if (!(k in res.casillas)) res.casillas[k] = cs[k];

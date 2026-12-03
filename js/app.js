@@ -16,7 +16,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.44', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.45', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -331,7 +331,7 @@ function vResumenes() {
    <div class="resg">${htmlResumenes(meses, año, fmt, esc)}</div>`;
 }
 // Casilla del resultado de cada modelo (el importe que se registra)
-const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 303: '71', 349: '02' };
+const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 202: '34', 303: '71', 349: '02', 592: '08', A22: 'IMP' };
 // Lector de PDF: pdf.js se descarga la primera vez que hace falta
 let _pdfjs = null;
 async function leerPdfAEAT(file) {
@@ -343,7 +343,7 @@ async function leerPdfAEAT(file) {
   return leerPdfLib(doc);
 }
 // Registro de autoliquidaciones presentadas (por empresa)
-const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'Intrastat'];
+const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'A22', 'Intrastat'];
 function vPresentadas() {
   const e = estado.empresas[S.empresa], lista = (e && e.presentadas) || [];
   const ord = [...lista.keys()].sort((a, b) => (lista[b].fecha || '').localeCompare(lista[a].fecha || ''));
