@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.19', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.20', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -193,7 +193,8 @@ function vEmpresaPag() {
   const campo = (k, t, ph, tipo) => `<label class="fld"><span>${t}</span><input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
   const lista = (k, t, ops) => `<label class="fld"><span>${t}</span><select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
-  const cab = `<h2>Empresa · ${esc(S.empresa)}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}`;
+  const nueva = S.empresa ? '' : `<div class="card noprint"><label class="fld"><span>Código de empresa (el de los archivos D365, p. ej. HER) · indícalo primero para crearla</span><input id="nuevaEmp" placeholder="HER" size="10" style="max-width:160px;text-transform:uppercase"></label></div>`;
+  const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
   if (S.empTab === 'liq') {
     const ej = +(/^(\d{4})/.exec(S.sel) || [])[1] || new Date().getFullYear();
     const sel = (k, ops, def) => `<select data-st="emp" data-k="liq_${k}">${ops.map((o) => `<option ${(e['liq_' + k] || def) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
@@ -322,7 +323,7 @@ function render() {
   const sinDatos = '<div class="warn noprint">Todavía no hay datos: <a class="lnk" data-v="importar">importa los libros de IVA</a> y esta página se rellenará.</div>';
   if (S.vista === 'importar') cuerpo = vImportar();
   else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
-  else if (S.vista === 'empresa') cuerpo = S.empresa ? vEmpresaPag() : `<h2>Empresa</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${sinDatos.replace('importa los libros de IVA', 'importa un libro de IVA (así se crea la empresa)')}`;
+  else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
@@ -378,6 +379,7 @@ function enlazar() {
   }));
   A.querySelectorAll('[data-st]').forEach((e) => (e.onchange = async () => {
     const st = e.dataset.st, k = e.dataset.k;
+    if (st === 'emp' && !estado.empresas[S.empresa]) { toast('Primero indica el código de la empresa'); render(); return; }
     if (st === 'emp') {
       estado.empresas[S.empresa][k] = e.value.trim();
     } else {
@@ -387,8 +389,15 @@ function enlazar() {
     }
     await guardar(); render(); toast('Guardado');
   }));
+  on('#nuevaEmp', 'onchange', async (ev) => {
+    const c = ev.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!c) return;
+    estado.empresas[c] ||= { nombre: c };
+    S.empresa = c; S.sel = ''; await guardar(); render(); toast('Empresa creada');
+  });
   on('#logoF', 'onchange', async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
+    if (!estado.empresas[S.empresa]) { toast('Primero indica el código de la empresa'); return; }
     const img = new Image(); img.src = URL.createObjectURL(f);
     await img.decode();
     const k = Math.min(1, 320 / Math.max(img.width, img.height)), c = document.createElement('canvas');
@@ -411,6 +420,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
