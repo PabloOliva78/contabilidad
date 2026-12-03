@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.83', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.84', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -707,7 +707,7 @@ function postRender() {
 let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Todo lo que hay en la aplicación se puede ensanchar o estrechar arrastrando su borde derecho (campos, columnas, modelos y bloques)
-const BLOQUES = '.card, .resm, .btn, .tb a, .nav, .nav a, .opc, details.grp, details.rc, details.rcalc, .drop, .warn, .ok, .fld, pre.arbol, .bar, .rcg, h2, h3, .ctaBlk';
+const BLOQUES = '.card, .resm, .btn, .tb a, .nav, .nav a, .opc, details.grp, details.rc, details.rcalc, .scroll, .drop, .warn, .ok, .fld, pre.arbol, .bar, .rcg, h2, h3, .ctaBlk';
 const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th, ' + BLOQUES;
 const clavePag = () => [S.vista, S.libro, S.modelo, S.empTab].join('.');
 function claveAncho(el) {
@@ -738,7 +738,7 @@ function aplicarAnchos() {
   let arr = null;
   const borde = (e) => {
     const el = e.target.closest && e.target.closest(OBJ);
-    if (!el || !$('#app').contains(el)) return null;
+    if (!el || !$('#app').contains(el) || el.matches('.scroll')) return null; // las cajas con scroll se ensanchan con su esquina inferior derecha
     const r = el.getBoundingClientRect();
     return e.clientX >= r.right - 6 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom ? el : null;
   };
@@ -752,6 +752,11 @@ function aplicarAnchos() {
     arr = { el, x0: e.clientX, w0: el.getBoundingClientRect().width, w: 0, k: claveAncho(el) };
     document.body.classList.add('ew');
   }, true);
+  // las cajas con scroll (tablas) llevan un tirador nativo en la esquina inferior derecha: al soltarlo se guarda su ancho
+  document.addEventListener('pointerup', () => {
+    if (arr) return;
+    document.querySelectorAll('#app .scroll').forEach((el) => { const w = parseInt(el.style.width, 10); if (w) { anchos[claveAncho(el)] = w; try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} } });
+  });
   document.addEventListener('pointerup', () => {
     if (!arr) return;
     if (arr.w) { anchos[arr.k] = Math.round(arr.w); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
