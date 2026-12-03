@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.13', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.14', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -772,12 +772,11 @@ let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Todo lo que hay en la aplicación se puede ensanchar o estrechar arrastrando su borde derecho (campos, columnas, modelos y bloques)
 const BLOQUES = '.card, .resm, .btn, .tb a, .nav, .nav a, .opc, details.grp, details.rc, details.rcalc, .scroll, .drop, .warn, .ok, .fld, pre.arbol, .bar, .rcg, h2, h3, .ctaBlk';
-const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, .cs, table.t:not(.rsz) th, ' + BLOQUES;
+const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th, ' + BLOQUES;
 const clavePag = () => [S.vista, S.libro, S.modelo, S.empTab].join('.');
 function claveAncho(el) {
   const main = $('#app');
   if (el.matches('.aeat')) return `${clavePag()}|aeat`;
-  if (el.matches('.cs')) { const id = el.querySelector('i')?.textContent || '', mismas = [...main.querySelectorAll('.aeat .cs')].filter((x) => x.querySelector('i')?.textContent === id); return `${clavePag()}|cs|${id}#${mismas.indexOf(el)}`; }
   if (el.matches(BLOQUES) && !el.matches('th')) { const q = el.tagName + [...el.classList].map((c) => '.' + CSS.escape(c)).join(''); return `${clavePag()}|${q}#${[...main.querySelectorAll(q)].indexOf(el)}`; }
   if (el.matches('th')) { const t = el.closest('table'); return `${clavePag()}|t${[...main.querySelectorAll('table.t')].indexOf(t)}|c${[...el.parentNode.children].indexOf(el)}`; }
   const id = el.dataset.k || el.dataset.f || el.dataset.t111 || el.dataset.nifpais || el.id;
@@ -808,27 +807,41 @@ function alinearTitulos() {
 }
 function aplicarAnchos() {
   const done = new Set();
-  $('#app').querySelectorAll(OBJ).forEach((el) => { const w = anchos[claveAncho(el)]; if (w) { if (el.matches('th')) { const t = el.closest('table'); if (!done.has(t)) { fijarTabla(t); done.add(t); } } ponAncho(el, w); } });
+  // columnas de los modelos: se guardan como proporciones, así al ensanchar el modelo todo se reparte y no quedan huecos
+  $('#app').querySelectorAll('.aeat .g2').forEach((g, i) => { const fr = anchos[`${clavePag()}|g2|${i}`]; if (Array.isArray(fr) && fr.length === getComputedStyle(g).gridTemplateColumns.split(' ').length) g.style.gridTemplateColumns = fr.map((x) => `minmax(0, ${x}fr)`).join(' '); });
+  $('#app').querySelectorAll(OBJ).forEach((el) => { if (el.matches('.aeat .cs input')) return; const w = anchos[claveAncho(el)]; if (w) { if (el.matches('th')) { const t = el.closest('table'); if (!done.has(t)) { fijarTabla(t); done.add(t); } } ponAncho(el, w); } });
 }
 (function activarAnchos() {
   let arr = null;
   const borde = (e) => {
     let el = e.target.closest && e.target.closest(OBJ);
-    if (el && el.matches('input') && el.closest('.aeat .cs')) el = el.closest('.cs'); // el campo de una casilla se ensancha con su casilla entera
+    const cs = e.target.closest && e.target.closest('.aeat .g2 .cs');
+    if (cs) el = cs; // la casilla (con su campo) se ensancha como columna de su cuadrícula
     if (!el || !$('#app').contains(el) || el.matches('.scroll')) return null; // las cajas con scroll se ensanchan con su esquina inferior derecha
     const r = el.getBoundingClientRect();
     return e.clientX >= r.right - 6 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom ? el : null;
   };
   document.addEventListener('pointermove', (e) => {
-    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); (arr.mates || []).forEach((m) => ponAncho(m, arr.w)); alinearTitulos(); return; }
+    if (arr && arr.g) { // casilla de un modelo: cambia el peso (fr) de su columna; el resto se reparte solo
+      arr.w = Math.max(40, arr.w0 + e.clientX - arr.x0);
+      arr.frs = arr.fr0.map((f, i) => (i === arr.j ? f * arr.w / arr.w0 : f));
+      arr.g.style.gridTemplateColumns = arr.frs.map((x) => `minmax(0, ${+x.toFixed(4)}fr)`).join(' ');
+      alinearTitulos(); return;
+    }
+    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); return; }
     document.body.classList.toggle('ew', !!borde(e));
   });
   document.addEventListener('pointerdown', (e) => {
     const el = borde(e); if (!el) return;
     e.preventDefault(); e.stopPropagation();
-    // en los modelos, al cambiar el ancho de una casilla cambian todas las de su misma columna (las que van encima y debajo)
-    const izq = el.getBoundingClientRect().left, mates = el.matches('.cs') ? [...el.closest('.aeat').querySelectorAll('.cs')].filter((m) => m !== el && Math.abs(m.getBoundingClientRect().left - izq) < 4) : [];
-    arr = { el, mates, x0: e.clientX, w0: el.getBoundingClientRect().width, w: 0, k: claveAncho(el) };
+    if (el.matches('.aeat .g2 .cs')) {
+      // casilla de un modelo: se ensancha su columna entera (las de arriba y abajo), el modelo mantiene su ancho y el resto de columnas se ajusta
+      const g = el.closest('.g2'), cg = getComputedStyle(g), px = cg.gridTemplateColumns.split(' ').map(parseFloat), gap = parseFloat(cg.columnGap) || 0;
+      let x = g.getBoundingClientRect().left + (parseFloat(cg.paddingLeft) || 0), j = 0, mejor = 1e9;
+      px.forEach((w, i) => { const d = Math.abs(x - el.getBoundingClientRect().left); if (d < mejor) { mejor = d; j = i; } x += w + gap; });
+      const total = px.reduce((a, b) => a + b, 0);
+      arr = { g, j, fr0: px.map((w) => w / total), w0: px[j], x0: e.clientX, w: 0, k: `${clavePag()}|g2|${[...$('#app').querySelectorAll('.aeat .g2')].indexOf(g)}` };
+    } else arr = { el, x0: e.clientX, w0: el.getBoundingClientRect().width, w: 0, k: claveAncho(el) };
     document.body.classList.add('ew');
   }, true);
   // las cajas con scroll (tablas) llevan un tirador nativo en la esquina inferior derecha: al soltarlo se guarda su ancho
@@ -838,7 +851,8 @@ function aplicarAnchos() {
   });
   document.addEventListener('pointerup', () => {
     if (!arr) return;
-    if (arr.w) { anchos[arr.k] = Math.round(arr.w); arr.mates.forEach((m) => { anchos[claveAncho(m)] = Math.round(arr.w); }); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
+    if (arr.w && arr.g) { anchos[arr.k] = arr.frs.map((x) => +x.toFixed(4)); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
+    else if (arr.w) { anchos[arr.k] = Math.round(arr.w); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
     arr = null; document.body.classList.remove('ew');
   });
 })();
