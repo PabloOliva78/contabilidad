@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.72', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.73', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -326,6 +326,15 @@ function vSeguridadSocial() {
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
 const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
+// Conceptos de la nómina (Excel de costes salariales) que una columna puede coger como importe
+const NOMINA_CONCEPTOS = [['dev', 'Total devengado'], ['base', 'Base IRPF'], ['irpf', 'IRPF (retenciones)'], ['ss', 'Seguridad Social descontada al trabajador'], ['totss', 'Total Seguridad Social'], ['liq', 'Líquido a percibir']];
+// importe de un concepto de la nómina de la empresa seleccionada en el periodo (mes) seleccionado arriba; null si no hay nómina cargada
+function valorNomina(id) {
+  if (!id || !S.empresa || !/^\d{4}-\d{2}$/.test(S.sel || '')) return null;
+  const r = (estado.nominas || {})[`${S.empresa}|${S.sel}`];
+  return r ? tot(r, id) : null;
+}
+const valorNominaTxt = (id) => { if (!id) return '<span class="rz0">–</span>'; const v = valorNomina(id); return v === null ? '<span class="muted" title="No hay nómina cargada de este mes">sin nómina</span>' : `<b>${fmt(v)}</b>`; };
 // Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
 const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador'];
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
@@ -408,7 +417,7 @@ function vEmpresaPag() {
     // Solo las cuentas indicadas por el usuario (D365 FO) más las que añada a mano
     const todas = [...CUENTAS_D365, ...extra_.map((x) => ({ ...x, propia: true }))];
     const nSel = todas.filter((x) => sel[x.c]).length;
-    const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado', 'Importe de impuesto'];
+    const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado', 'Importe de impuesto', 'Importe de nómina'];
     const IMPUESTOS = [...new Set([...IMPUESTOS_BASE, ...(e.impuestos || []).map((t) => t.nombre || t)])];
     // Resumen contable de la cuenta: hasta 12 columnas (siglas de los asientos, tipo y cómo se forma)
     const resumen = (x) => {
@@ -420,6 +429,8 @@ function vEmpresaPag() {
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
+        ${fila('nom', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nom"><option value="">— elegir concepto —</option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
+        <div class="rcl">Importe de la nómina del periodo elegido arriba</div>${Array.from({ length: 12 }, (_, i) => `<div class="rcv" data-rcv="${esc(x.c)}|${i}">${valorNominaTxt(col(i).nom)}</div>`).join('')}
         ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value="">— elegir impuesto —</option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}
         ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div></details>`;
@@ -1079,7 +1090,8 @@ function enlazar() {
     }
     arr[+n][campo] = v;
     // al elegir un impuesto, la columna pasa a «Importe de impuesto» si no tenía otro tipo
-    if (campo === 'imp' && v && !arr[+n].tipo) { arr[+n].tipo = 'Importe de impuesto'; const t = A.querySelector(`[data-rc="${c}|${n}|tipo"]`); if (t) t.value = 'Importe de impuesto'; }
+    if ((campo === 'imp' || campo === 'nom') && v && !arr[+n].tipo) { arr[+n].tipo = campo === 'nom' ? 'Importe de nómina' : 'Importe de impuesto'; const t = A.querySelector(`[data-rc="${c}|${n}|tipo"]`); if (t) t.value = arr[+n].tipo; }
+    if (campo === 'nom') { const cel = A.querySelector(`[data-rcv="${c}|${n}"]`); if (cel) cel.innerHTML = valorNominaTxt(v); }
     await guardar();
     if (campo === 'tipo') {
       const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v));

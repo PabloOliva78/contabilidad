@@ -298,3 +298,5 @@ label.opc input { vertical-align: middle; }
 label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 13px; }
 
 #paMsg, #usrMsg, #rolMsg { color: #b3261e; font-weight: 600; }
+
+.rcv { font-size: 12px; text-align: right; padding: 0 6px; }
