@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.68', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.69', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -754,6 +754,7 @@ function enlazar() {
   A.querySelectorAll('[data-almodo]').forEach((r) => (r.onchange = async () => {
     // al cambiar de destino se leen los datos del nuevo destino; lo que haya en el navegador no se toca ni se mezcla
     AL.cfg.modo = r.dataset.almodo; AL.guardarCfg(); S.alMsg = ''; S.empresa = ''; S.sel = '';
+    if (AL.cfg.modo === 'local') { toast('Comprobando el servidor…'); await AL.arrancarLocal(8); } // lo arranca si no está en marcha
     await cargar(); render();
   }));
   A.querySelectorAll('[data-allocal]').forEach((i) => (i.onchange = async () => { AL.cfg.local[i.dataset.allocal] = i.value.trim(); AL.guardarCfg(); await cargar(); render(); }));
@@ -767,7 +768,9 @@ function enlazar() {
     estSrv.innerHTML = `<b>✗ El servidor no responde en ${esc(AL.cfg.local.url)}.</b> Qué revisar:<br>1) <b>¿Está arrancado?</b> Abre la carpeta <b>servidor-local</b> y haz doble clic en <b>iniciar-servidor.bat</b>; la ventana negra debe quedarse abierta. (Necesita Node.js instalado.)<br>
       2) Si Chrome o Edge pregunta si permite <b>conectar con dispositivos de la red local</b>, elige <b>Permitir</b> (puedes cambiarlo en el candado de la barra de direcciones › Configuración del sitio).<br>
       3) La dirección debe ser <b>http://127.0.0.1:8787</b> si es tu equipo. Si es un servidor de IT, debe empezar por <b>https://</b> y IT tiene que permitir el origen <b>https://pablooliva78.github.io</b> (variable ORIGEN del servidor).<br>
-      4) Después pulsa <b>Probar</b>.`;
+      4) Para que <b>la propia aplicación lo arranque sola</b> al elegir esta opción, ejecuta una vez <b>registrar-arranque.bat</b> (la primera vez el navegador pregunta si permite abrir «wscript»: marca «permitir siempre»).<br>
+      5) Después pulsa <b>Arrancar el servidor</b> o <b>Probar</b>.<div class="bar" style="margin-top:6px"><button class="btn p" id="alArrancar">Arrancar el servidor</button></div>`;
+    const b = $('#alArrancar'); if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Arrancando…'; const ok = await AL.arrancarLocal(10); if (ok) { await cargar(); aviso('✓ Servidor en marcha'); } else { b.disabled = false; b.textContent = 'Arrancar el servidor'; toast('No se ha podido arrancar solo: usa iniciar-servidor.bat o registrar-arranque.bat'); } };
   }).catch((e) => { estSrv.className = 'warn'; estSrv.textContent = '✗ ' + e.message; });
   on('#alElegir', 'onclick', async () => { try { await AL.elegirCarpeta(); aviso('Carpeta elegida: ' + AL.cfg.carpeta); } catch (e) { if (e.name !== 'AbortError') aviso('✗ ' + e.message); } });
   on('#alReconectar', 'onclick', async () => { try { const ok = await AL.reconectarCarpeta(true); if (ok) { await cargar(); } aviso(ok ? 'Carpeta conectada' : '✗ No hay carpeta o no se dio el permiso'); } catch (e) { aviso('✗ ' + e.message); } });
@@ -1111,6 +1114,7 @@ function enlazar() {
 }
 
 (async () => {
+  if (AL.cfg.modo === 'local') await AL.arrancarLocal(8); // si hay que usar el servidor de este equipo y no está en marcha, se arranca solo
   await cargar();
   const emps = Object.keys(estado.empresas);
   S.vista = 'empresa';

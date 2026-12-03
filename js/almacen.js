@@ -126,6 +126,16 @@ export async function pingLocal() {
     return r.ok ? await r.json() : null;
   } catch (e) { if (/clave/.test(e.message)) throw e; return null; }
 }
+// Arranca solo el servidor de este equipo: Windows lo abre con el protocolo contabilidad-servidor:// (se registra una vez
+// con servidor-local\registrar-arranque.bat). Devuelve true si el servidor responde (antes o después de intentarlo).
+export async function arrancarLocal(intentos = 8) {
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(cfg.local.url)) return false;
+  const vivo = async () => { try { return !!(await pingLocal()); } catch { return true; } }; // si pide clave, está en marcha
+  if (await vivo()) return true;
+  const a = document.createElement('a'); a.href = 'contabilidad-servidor://iniciar'; document.body.appendChild(a); a.click(); a.remove();
+  for (let i = 0; i < intentos; i++) { await new Promise((r) => setTimeout(r, 700)); if (await vivo()) return true; }
+  return false;
+}
 export async function loginLocal(usuario, clave) {
   let r; try { r = await fetch(`${baseLocal()}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo iniciar sesión');
