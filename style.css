@@ -300,3 +300,6 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14
 #paMsg, #usrMsg, #rolMsg { color: #b3261e; font-weight: 600; }
 
 .rcv { font-size: 12px; text-align: right; padding: 0 6px; }
+
+.rcdes { font-size: 12px; color: #2f84c0; padding: 0 0 6px; }
+.rcdes select { font-size: 12px; padding: 2px 8px; }
