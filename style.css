@@ -322,3 +322,10 @@ h2 { font-size: 30px; } h3 { font-size: 22px; }
 .scroll { width: fit-content; max-width: 100%; }
 .scroll[style*="width"] { max-width: none; }
 .scroll > table.t:not(.rsz) { width: auto; min-width: 100%; }
+
+/* los globos que engloban lo demás se ajustan a su contenido: no se estiran (justifican) hasta el ancho de la pantalla */
+.main .card, .main .warn, .main .ok, .main .drop, .main .bar, .main details.grp, .main details.rcalc, .main .resm, .main pre.arbol { width: fit-content; max-width: 100%; }
+/* los formularios tienen columnas de ancho fijo: el ancho de la caja lo decides tú, no la pantalla */
+.fich { grid-template-columns: repeat(3, minmax(150px, 260px)); }
+@media (max-width: 900px) { .fich { grid-template-columns: repeat(2, minmax(150px, 260px)); } }
+.main .card[style*="width"], .main .warn[style*="width"], .main .ok[style*="width"], .main .drop[style*="width"], .main .bar[style*="width"], .main details.grp[style*="width"], .main details.rcalc[style*="width"], .main .resm[style*="width"], .main pre.arbol[style*="width"] { max-width: none; }
