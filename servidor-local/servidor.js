@@ -7,6 +7,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ORIGENES = [/^https:\/\/pablooliva78\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+// Variables opcionales para ponerlo en un servidor de la empresa:  ORIGEN=https://intranet.empresa.local (varios, separados por comas)  TOKEN=clave  HOST=0.0.0.0
+for (const o of String(process.env.ORIGEN || '').split(',').map((x) => x.trim()).filter(Boolean)) ORIGENES.push(new RegExp('^' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
+const TOKEN = process.env.TOKEN || '';
 const MAX = 800 * 1024 * 1024; // tamaño máximo de un documento
 
 function carpetaConfigurada() {
@@ -32,13 +35,14 @@ function crearServidor(raiz) {
       res.setHeader('Access-Control-Allow-Origin', origen);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       res.setHeader('Access-Control-Allow-Private-Network', 'true'); // la web pública llama a este equipo
     }
     const fin = (c, t, tipo = 'text/plain; charset=utf-8') => { res.writeHead(c, { 'Content-Type': tipo }); res.end(t); };
     if (!permitido) return fin(403, 'Origen no permitido');
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
+    if (TOKEN && req.headers.authorization !== 'Bearer ' + TOKEN) return fin(401, 'Falta la clave de acceso');
     const u = new URL(req.url, 'http://127.0.0.1');
     if (u.pathname === '/api/ping') return fin(200, JSON.stringify({ ok: true, carpeta: path.basename(raiz) }), 'application/json');
     if (u.pathname !== '/api/doc') return fin(404, 'No existe');
@@ -76,7 +80,7 @@ if (require.main === module) {
   if (!raiz) { console.error('Falta la carpeta de destino: escribe su ruta en ruta.txt (junto a servidor.js).'); process.exit(1); }
   fs.mkdirSync(raiz, { recursive: true });
   const puerto = Number(process.env.PUERTO) || 8787;
-  crearServidor(raiz).listen(puerto, '127.0.0.1', () => {
+  crearServidor(raiz).listen(puerto, process.env.HOST || '127.0.0.1', () => {
     console.log('Servidor de la aplicación de contabilidad en marcha.');
     console.log('  Carpeta de destino:', raiz);
     console.log('  Dirección:         http://127.0.0.1:' + puerto);

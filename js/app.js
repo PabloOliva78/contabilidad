@@ -1,7 +1,7 @@
 import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
-import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, hooks } from './store.js';
+import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js';
 import * as AL from './almacen.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.55', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.62', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -200,7 +200,7 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['almacen', 'Almacenamiento', '']];
+const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -209,11 +209,6 @@ function copiaDoc(info, blob) {
   if (!AL.activo()) return;
   AL.guardarDoc(AL.rutaDoc(info), blob).catch((e) => toast('No se pudo copiar al destino: ' + e.message));
 }
-let _t = null;
-hooks.alGuardar = () => { // los datos se copian al destino poco después de cada cambio
-  if (!AL.activo()) return;
-  clearTimeout(_t); _t = setTimeout(() => AL.guardarEstadoRemoto(estado).catch((e) => toast('No se pudieron copiar los datos al destino: ' + e.message)), 1500);
-};
 function vAlmacenamiento() {
   const c = AL.cfg, sb = c.supabase, m = c.modo;
   const op = (id, t, d) => `<label class="opc${m === id ? ' on' : ''}"><input type="radio" name="almodo" data-almodo="${id}" ${m === id ? 'checked' : ''}> <b>${t}</b><span class="muted">${d}</span></label>`;
@@ -230,15 +225,25 @@ function vAlmacenamiento() {
       <tr><td>PDF presentados</td><td>&lt;EMPRESA&gt;/&lt;EJERCICIO&gt;/PRESENTADAS</td><td>HER/2025/PRESENTADAS/MOD 303 12 HEROGRA FERTILIZANTES 2025.pdf</td></tr>
       <tr><td>Excel de nóminas (todo el grupo)</td><td>GRUPO/&lt;EJERCICIO&gt;/NOMINAS</td><td>GRUPO/2026/NOMINAS/01 CONTABILIDAD COSTES SALARIALES … ENERO 2026.xlsx</td></tr>
       <tr><td>Excel de libros de IVA</td><td>&lt;EMPRESA&gt;/&lt;EJERCICIO&gt;/LIBROS_IVA</td><td>HER/2026/LIBROS_IVA/D365_HER_Soportado_2026-01.xlsx</td></tr>
-      <tr><td>Datos (empresas, libros, presentadas, nóminas…)</td><td>_datos/estado.json (carpeta) · tabla app_estado (Supabase)</td><td>—</td></tr></table></div>`
+      <tr><td>Datos (empresas, libros, presentadas, nóminas…)</td><td>_datos/estado.json (carpeta) · tabla app_estado (Supabase)</td><td>—</td></tr></table>
+      <h3>Para IT: qué debe ofrecer «otro servidor»</h3>
+      <div class="muted">Cualquier servidor de la empresa sirve si responde a estas llamadas (ejemplo funcionando en <b>servidor-local/servidor.js</b>, que puede instalarse en un servidor con las variables HOST, TOKEN y ORIGEN). Debe usarse con HTTPS y la clave (cabecera <code>Authorization: Bearer …</code>); el origen permitido es la dirección donde se abra la aplicación.</div>
+      <pre class="arbol">GET  /api/ping                 → 200 {"ok":true,"carpeta":"nombre"}
+PUT  /api/doc?ruta=A/B/c.pdf   → 200   guarda el cuerpo de la petición en esa ruta (crea las carpetas)
+GET  /api/doc?ruta=A/B/c.pdf   → 200 con el archivo · 404 si todavía no existe
+DELETE /api/doc?ruta=…         → 200
+Cabeceras CORS: Access-Control-Allow-Origin (el de la aplicación), -Methods GET, PUT, DELETE, OPTIONS, -Headers Content-Type, Authorization</pre></div>`
     : `<div class="card"><h3 style="margin-top:0">Dónde guardar los datos y los documentos</h3>
       <div class="opcs">
        ${op('navegador', 'En este navegador', 'Lo de siempre: rápido y sin configurar, pero solo en este navegador de este equipo.')}
-       ${op('local', 'En mi OneDrive · automático (recomendado)', `Un programa pequeño de tu ordenador guarda en <code>${esc(AL.RUTA_ONEDRIVE)}</code> sin pedir permisos. Funciona con cualquier navegador.`)}
+       ${op('local', 'Otro servidor · mi equipo (OneDrive) o el que ponga IT', `Un servidor propio: el programa <b>servidor-local</b> en tu ordenador guardando en <code>${esc(AL.RUTA_ONEDRIVE)}</code> (sin pedir permisos), o un servidor de la empresa cuya dirección y clave te dé IT. Funciona con cualquier navegador.`)}
        ${op('carpeta', 'En mi OneDrive · eligiendo la carpeta', 'Sin programa extra, pero pide permiso cada vez que abres la aplicación. Solo Chrome o Edge.')}
        ${op('supabase', 'En Supabase', 'Base de datos y almacenamiento en la nube, con usuario y contraseña.')}
       </div>
-      ${m === 'local' ? `<div class="card sub"><div class="muted">Hay que tener en marcha el servidor local: abre la carpeta <b>servidor-local</b> del proyecto y haz doble clic en <b>iniciar-servidor.bat</b> (necesita Node.js). Para que se inicie solo al encender el ordenador, ejecuta una vez <b>instalar-inicio-automatico.bat</b>. La carpeta de destino está en <b>servidor-local\ruta.txt</b>. Después pulsa «Probar».</div></div>` : ''}
+      ${m === 'local' ? `<div class="card sub"><div class="fich">
+         <label class="fld"><span>Dirección del servidor</span><input data-allocal="url" value="${esc(c.local.url)}" placeholder="http://127.0.0.1:8787"></label>
+         <label class="fld"><span>Clave de acceso del servidor (si IT la pide)</span><input data-allocal="token" type="password" value="${esc(c.local.token || '')}" placeholder="opcional"></label></div>
+         <div class="muted">En tu equipo: abre la carpeta <b>servidor-local</b> y haz doble clic en <b>iniciar-servidor.bat</b> (necesita Node.js); para que arranque solo, ejecuta una vez <b>instalar-inicio-automatico.bat</b>. La carpeta de destino está en <b>servidor-local\ruta.txt</b>. Si IT pone el servidor en la red de la empresa, basta cambiar aquí la dirección (y la clave). Después pulsa «Probar».</div></div>` : ''}
       ${m === 'carpeta' ? `<div class="card sub"><div class="bar"><button class="btn p" id="alElegir" ${AL.soportaCarpeta() ? '' : 'disabled'}>Elegir carpeta…</button><button class="btn" id="alReconectar">Reconectar</button>
          <span class="muted">${c.carpeta ? `Carpeta elegida: <b>${esc(c.carpeta)}</b>` : 'Ninguna carpeta elegida'}</span></div>
          <div class="muted">${AL.soportaCarpeta() ? `Al pulsar «Elegir carpeta…» selecciona <b>${esc(AL.RUTA_ONEDRIVE)}</b>. Cada vez que abras la aplicación hay que pulsar «Reconectar» para dar permiso otra vez (lo exige el navegador).` : 'Este navegador no permite elegir carpetas: usa Chrome o Edge.'}</div></div>` : ''}
@@ -251,9 +256,10 @@ function vAlmacenamiento() {
          <div class="bar"><button class="btn" id="alLogin">Iniciar sesión</button><button class="btn" id="alSql">Copiar el SQL de preparación</button></div>
          <details><summary>Ver el SQL que hay que ejecutar una vez en Supabase</summary><pre class="arbol">${esc(AL.SQL_SUPABASE)}</pre></details></div>` : ''}
       <div class="bar"><button class="btn p" id="alProbar">Probar</button>
-        ${m !== 'navegador' ? '<button class="btn" id="alSubir">Guardar todo ahora en el destino</button><button class="btn" id="alBajar">Cargar los datos desde el destino</button>' : ''}</div>
+        ${m !== 'navegador' ? '<button class="btn" id="alMigrar">Pasar al destino lo que hay en este navegador</button><button class="btn" id="alBajar">Recargar desde el destino</button><button class="btn" id="alBorrarLocal">Borrar los datos de este navegador</button>' : ''}</div>
+      <div class="muted">${m === 'navegador' ? 'Los datos solo se guardan en este navegador de este equipo.' : '<b>Protección de datos:</b> con un destino activo el navegador no guarda datos ni documentos; todo va al destino. Si ya tenías datos en este navegador, pásalos al destino y después bórralos de aquí.'}</div>
       ${S.alMsg ? `<div class="${/^✗/.test(S.alMsg) ? 'warn' : 'ok'}">${esc(S.alMsg)}</div>` : ''}</div>`;
-  return `<h2>Almacenamiento</h2>${pestañas('almacen', AL_TABS, S.alTab, 'data-al-tab')}${tab}`;
+  return `${pestañas('almacen', AL_TABS, S.alTab, 'data-al-tab')}${tab}`;
 }
 // Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
 const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales']];
@@ -316,7 +322,7 @@ function vSeguridadSocial() {
   return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['alm', 'Almacenamiento']];
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
 const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
@@ -327,6 +333,8 @@ function vEmpresaPag() {
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
   const nueva = S.empresa ? '' : `<div class="card noprint"><label class="fld"><span>Código de empresa (el de los archivos D365, p. ej. HER) · indícalo primero para crearla</span><input id="nuevaEmp" placeholder="HER" size="10" style="max-width:160px;text-transform:uppercase"></label></div>`;
   const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
+  // Almacenamiento: dónde se guardan los datos y documentos de toda la aplicación (no depende de la empresa elegida)
+  if (S.empTab === 'alm') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vAlmacenamiento()}`;
   if (S.empTab === 'cc') {
     const lista = e.centros || centrosPorDefecto(S.empresa);
     return `${cab}<div class="card"><h3 style="margin-top:0">Centros de coste de las nóminas</h3>
@@ -466,8 +474,8 @@ const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 202: '34', 303: '71',
 let _pdfjs = null;
 async function leerPdfAEAT(file) {
   if (!_pdfjs) {
-    _pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs');
-    _pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs';
+    _pdfjs = await import('./vendor/pdf.min.mjs');
+    _pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
   }
   const doc = await _pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   return leerPdfLib(doc);
@@ -499,7 +507,7 @@ function vAutoliqPag(d) {
   if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
   if (S.modelo === 'RES') return `<h2>Autoliquidaciones</h2>${tabs}${vResumenes()}`;
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
-  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" onclick="print()">Imprimir / PDF</button></div>${forma}`;
+  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
 }
 
 // ---------- animaciones tras pintar ----------
@@ -604,6 +612,7 @@ function aplicarAnchos() {
 })();
 
 function render() {
+  if (S.vista === 'almacen') { S.vista = 'empresa'; S.empTab = 'alm'; } // enlaces antiguos al bloque Almacenamiento
   const emps = Object.keys(estado.empresas);
   if (!S.empresa || !estado.empresas[S.empresa]) S.empresa = emps[0] || '';
   const ops = S.empresa ? opcionesPeriodo(S.empresa) : [];
@@ -620,6 +629,8 @@ function render() {
   else if (S.vista === 'ss') cuerpo = vSeguridadSocial();
   else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
+  // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
+  if (estadoCarga.fallo) cuerpo = `<div class="warn noprint">No se pudieron leer los datos del destino: ${esc(estadoCarga.fallo)}. Revisa <a class="lnk" data-v="almacen">Empresa › Almacenamiento</a>; mientras tanto no se guardará nada para no pisar los datos del destino.</div>` + cuerpo;
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
    <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
@@ -652,35 +663,43 @@ function enlazar() {
   on('#ccReset', 'onclick', async () => { const e = emp(); if (!e || !confirm('¿Volver a la lista original de centros de coste de esta empresa?')) return; delete e.centros; await guardar(); render(); });
   // Almacenamiento: destino de los datos y documentos
   A.querySelectorAll('[data-al-tab]').forEach((e) => (e.onclick = () => { S.alTab = e.dataset.alTab; render(); }));
-  A.querySelectorAll('[data-almodo]').forEach((r) => (r.onchange = () => { AL.cfg.modo = r.dataset.almodo; AL.guardarCfg(); S.alMsg = ''; render(); }));
+  A.querySelectorAll('[data-almodo]').forEach((r) => (r.onchange = async () => {
+    // al cambiar de destino se leen los datos del nuevo destino; lo que haya en el navegador no se toca ni se mezcla
+    AL.cfg.modo = r.dataset.almodo; AL.guardarCfg(); S.alMsg = ''; S.empresa = ''; S.sel = '';
+    await cargar(); render();
+  }));
+  A.querySelectorAll('[data-allocal]').forEach((i) => (i.onchange = async () => { AL.cfg.local[i.dataset.allocal] = i.value.trim(); AL.guardarCfg(); await cargar(); render(); }));
   A.querySelectorAll('[data-al]').forEach((i) => (i.onchange = () => { if (i.dataset.al !== 'pass') { AL.cfg.supabase[i.dataset.al] = i.value.trim(); AL.guardarCfg(); } }));
   const aviso = (m) => { S.alMsg = m; render(); };
   on('#alElegir', 'onclick', async () => { try { await AL.elegirCarpeta(); aviso('Carpeta elegida: ' + AL.cfg.carpeta); } catch (e) { if (e.name !== 'AbortError') aviso('✗ ' + e.message); } });
-  on('#alReconectar', 'onclick', async () => { try { aviso((await AL.reconectarCarpeta(true)) ? 'Carpeta conectada' : '✗ No hay carpeta o no se dio el permiso'); } catch (e) { aviso('✗ ' + e.message); } });
+  on('#alReconectar', 'onclick', async () => { try { const ok = await AL.reconectarCarpeta(true); if (ok) { await cargar(); } aviso(ok ? 'Carpeta conectada' : '✗ No hay carpeta o no se dio el permiso'); } catch (e) { aviso('✗ ' + e.message); } });
   on('#alLogin', 'onclick', async () => { try { aviso(await AL.loginSupabase($('#alPass').value)); } catch (e) { aviso('✗ ' + e.message); } });
   on('#alSql', 'onclick', async () => { try { await navigator.clipboard.writeText(AL.SQL_SUPABASE); toast('SQL copiado'); } catch { toast('No se pudo copiar: ábrelo y cópialo a mano'); } });
-  on('#alProbar', 'onclick', async () => { try { aviso('✓ ' + await AL.probar()); } catch (e) { aviso('✗ ' + e.message); } });
-  on('#alSubir', 'onclick', async () => {
+  on('#alProbar', 'onclick', async () => { try { const m = await AL.probar(); if (estadoCarga.fallo) await cargar(); aviso('✓ ' + m); } catch (e) { aviso('✗ ' + e.message); } });
+  // pasar al destino lo que haya guardado en este navegador (datos y PDF)
+  on('#alMigrar', 'onclick', async () => {
     try {
-      let n = 0; await AL.guardarEstadoRemoto(estado);
-      for (const [k, e] of Object.entries(estado.empresas)) for (const p of e.presentadas || []) {
-        if (!p.pdf) continue; const b = await leerPdf(p.pdf); if (!b) continue;
+      const loc = await estadoLocal();
+      if (!loc) { aviso('✗ En este navegador no hay datos que pasar'); return; }
+      if (!confirm('Se copiarán al destino los datos y los PDF de este navegador, sustituyendo los que haya allí. ¿Continuar?')) return;
+      let n = 0;
+      for (const [k, e] of Object.entries(loc.empresas || {})) for (const p of e.presentadas || []) {
+        if (!p.pdf) continue; const b = await pdfLocal(p.pdf); if (!b) continue;
         await AL.guardarDoc(AL.rutaDoc({ empresa: k, ej: p.ej || (p.periodo || '').slice(-4), tipo: 'PRESENTADAS', nombre: p.pdfNombre || `${p.modelo}_${p.periodo}.pdf`.replace('/', '-') }), b); n++;
       }
-      aviso(`✓ Datos y ${n} PDF guardados en el destino`);
+      await AL.guardarEstadoRemoto(loc);
+      await cargar();
+      aviso(`✓ Datos y ${n} PDF copiados al destino. Ya puedes borrar los datos de este navegador.`);
     } catch (e) { aviso('✗ ' + e.message); }
   });
-  on('#alBajar', 'onclick', async () => {
-    try {
-      const o = await AL.cargarEstadoRemoto();
-      if (!o) { aviso('✗ En el destino todavía no hay datos'); return; }
-      if (!confirm('Se sustituirán los datos de este navegador por los del destino. ¿Continuar?')) return;
-      for (const k of Object.keys(estado)) delete estado[k];
-      Object.assign(estado, { empresas: {}, lotes: {}, terceros: {}, extras: {}, nominas: {} }, o);
-      await guardar(); S.empresa = ''; S.sel = ''; aviso('✓ Datos cargados desde el destino');
-    } catch (e) { aviso('✗ ' + e.message); }
+  on('#alBajar', 'onclick', async () => { await cargar(); aviso(estadoCarga.fallo ? '✗ ' + estadoCarga.fallo : '✓ Datos recargados desde el destino'); });
+  on('#alBorrarLocal', 'onclick', async () => {
+    if (!(await hayDatosEnNavegador())) { aviso('En este navegador no queda ningún dato guardado.'); return; }
+    if (!confirm('Se borrarán TODOS los datos y PDF que este navegador tiene guardados (no los del destino). Asegúrate de haberlos pasado antes al destino. ¿Borrar?')) return;
+    await borrarDatosDelNavegador(); aviso('✓ Datos de este navegador borrados');
   });
   // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
+  on('#imprimir', 'onclick', () => print());
   on('#nomElegir', 'onclick', () => $('#nomFile').click());
   on('#nomFile', 'onchange', async (ev) => {
     let hojas = 0, archivos = 0, ult = null;

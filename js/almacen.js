@@ -86,17 +86,27 @@ async function cargarEstadoSupabase() {
 }
 
 // ---- servidor local en este equipo (sin permisos que repetir): servidor-local/servidor.js ----
-cfg.local ||= { url: 'http://127.0.0.1:8787' };
+cfg.local ||= { url: 'http://127.0.0.1:8787', token: '' };
+const cabLocal = () => (cfg.local.token ? { Authorization: 'Bearer ' + cfg.local.token } : {});
 const urlLocal = (ruta) => `${cfg.local.url.replace(/\/+$/, '')}/api/doc?ruta=${encodeURIComponent(ruta)}`;
 async function escribirLocal(ruta, blob) {
-  let r; try { r = await fetch(urlLocal(ruta), { method: 'PUT', body: blob }); } catch { throw new Error('El servidor local no responde (¿está iniciado? Ejecuta iniciar-servidor.bat)'); }
+  let r; try { r = await fetch(urlLocal(ruta), { method: 'PUT', body: blob, headers: cabLocal() }); } catch { throw new Error('El servidor local no responde (¿está iniciado? Ejecuta iniciar-servidor.bat)'); }
   if (!r.ok) throw new Error('Servidor local: ' + (await r.text()).slice(0, 120));
 }
 async function leerLocal(ruta) {
-  try { const r = await fetch(urlLocal(ruta)); return r.ok ? await r.blob() : null; } catch { return null; }
+  // 404 = todavía no existe (null); cualquier otro fallo se propaga para no confundir «servidor caído» con «sin datos»
+  let r; try { r = await fetch(urlLocal(ruta), { headers: cabLocal() }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
+  if (r.status === 404) return null;
+  if (r.status === 401) throw new Error('El servidor pide una clave de acceso y no es correcta (o falta)');
+  if (!r.ok) throw new Error('Servidor: ' + r.status);
+  return await r.blob();
 }
 export async function pingLocal() {
-  try { const r = await fetch(`${cfg.local.url.replace(/\/+$/, '')}/api/ping`); return r.ok ? (await r.json()).carpeta : null; } catch { return null; }
+  try {
+    const r = await fetch(`${cfg.local.url.replace(/\/+$/, '')}/api/ping`, { headers: cabLocal() });
+    if (r.status === 401) throw new Error('El servidor pide una clave de acceso y no es correcta (o falta)');
+    return r.ok ? (await r.json()).carpeta : null;
+  } catch (e) { if (/clave/.test(e.message)) throw e; return null; }
 }
 
 // ---- interfaz común ----

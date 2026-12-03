@@ -1,4 +1,5 @@
-// Almacén local en el navegador (IndexedDB). Cada empresa tiene sus lotes de líneas importadas por libro y mes.
+// Almacén de datos. Cada empresa tiene sus lotes de líneas importadas por libro y mes.
+import { activo, guardarEstadoRemoto, cargarEstadoRemoto } from './almacen.js';
 const DB = 'contabilidad-v2', ST = 'kv';
 const abrir = () => new Promise((ok, ko) => {
   const r = indexedDB.open(DB, 1);
@@ -18,23 +19,40 @@ async function op(modo, f) {
 const VACIO = () => ({ empresas: {}, lotes: {}, terceros: {}, extras: {}, nominas: {} });
 export const estado = VACIO();
 
+// Con un destino activo (OneDrive o Supabase) NADA se guarda de forma persistente en el navegador: los datos y los PDF
+// van solo al destino (protección de datos). Sin destino se usa IndexedDB como antes.
+export const estadoCarga = { fallo: '' }; // mensaje si no se pudieron leer los datos del destino
 export async function cargar() {
+  estadoCarga.fallo = '';
+  if (activo()) {
+    try { const o = await cargarEstadoRemoto(); Object.assign(estado, VACIO(), o || {}); }
+    catch (e) { Object.assign(estado, VACIO()); estadoCarga.fallo = e.message; }
+    return;
+  }
   const e = await op('readonly', (s) => s.get('estado'));
   Object.assign(estado, VACIO(), e || {});
 }
-// hooks.alGuardar: lo rellena la aplicación para copiar los datos al destino elegido (carpeta o Supabase)
-export const hooks = { alGuardar: null };
-export const guardar = async () => { const r = await op('readwrite', (s) => s.put(JSON.parse(JSON.stringify(estado)), 'estado')); if (hooks.alGuardar) hooks.alGuardar(); return r; };
+export const guardar = async () => {
+  if (activo()) { if (estadoCarga.fallo) return; await guardarEstadoRemoto(estado); return; }
+  return op('readwrite', (s) => s.put(JSON.parse(JSON.stringify(estado)), 'estado'));
+};
 export async function borrarTodo() {
   Object.assign(estado, VACIO());
   await op('readwrite', (s) => s.delete('estado'));
 }
+// borra TODO lo que haya guardado en este navegador (datos y PDF), para usarlo tras pasar los datos al destino
+export async function borrarDatosDelNavegador() {
+  await op('readwrite', (s) => s.clear());
+}
+// lecturas directas del navegador (para pasar lo que hay a un destino)
+export const estadoLocal = () => op('readonly', (s) => s.get('estado'));
+export const pdfLocal = (id) => op('readonly', (s) => s.get('pdf:' + id));
+export const hayDatosEnNavegador = async () => !!(await op('readonly', (s) => s.get('estado')));
 
-// PDFs de autoliquidaciones presentadas: se guardan como Blob en el mismo almacén, aparte del estado
-export const guardarPdf = (id, blob) => op('readwrite', (s) => s.put(blob, 'pdf:' + id));
-export const leerPdf = (id) => op('readonly', (s) => s.get('pdf:' + id));
-export const borrarPdf = (id) => op('readwrite', (s) => s.delete('pdf:' + id));
-
+// PDFs de autoliquidaciones presentadas: en el navegador se guardan como Blob; con destino activo van solo al destino
+export const guardarPdf = (id, blob) => (activo() ? Promise.resolve() : op('readwrite', (s) => s.put(blob, 'pdf:' + id)));
+export const leerPdf = (id) => (activo() ? Promise.resolve(null) : op('readonly', (s) => s.get('pdf:' + id)));
+export const borrarPdf = (id) => (activo() ? Promise.resolve() : op('readwrite', (s) => s.delete('pdf:' + id)));
 export function ponerLote(empresa, origen, periodo, archivo, lineas) {
   if (!estado.empresas[empresa]) estado.empresas[empresa] = { nombre: empresa };
   estado.lotes[`${empresa}|${origen}|${periodo}`] = { empresa, origen, periodo, archivo, lineas, importado: new Date().toISOString() };
