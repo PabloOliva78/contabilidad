@@ -1,7 +1,8 @@
 import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
-import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf } from './store.js';
+import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, hooks } from './store.js';
+import * as AL from './almacen.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe } from './resumenes.js';
@@ -19,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.53', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.54', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -30,7 +31,7 @@ const PERIODOS_RC = {
 };
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
-const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', ssTab: 'nom', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
+const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', alTab: 'des', alMsg: '', ssTab: 'nom', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
 // ---------- fechas en español ----------
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -117,6 +118,7 @@ async function importarArchivos(files) {
     try {
       const r = await importarBuffer(f.name, await f.arrayBuffer(), empForz);
       lineasTotal += r.n;
+      copiaDoc({ empresa: r.emp, ej: r.periodo.slice(0, 4), tipo: 'LIBROS_IVA', nombre: f.name }, f);
       out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, mes de ${MESES[+r.periodo.slice(5) - 1]} · ejercicio ${r.periodo.slice(0, 4)}${r.aviso ? ` <b>(${esc(r.aviso)})</b>` : ''}${r.otros ? ` · hay fechas de otros ${r.otros} mes(es)` : ''}</div>`);
       S.empresa = r.emp; S.sel = r.periodo;
     } catch (e) { out.push(`<div class="warn">${esc(e.message)}</div>`); }
@@ -198,7 +200,59 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', '']];
+const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['almacen', 'Almacenamiento', '']];
+
+// ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
+const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
+// copia un documento (PDF, Excel…) al destino elegido; en el modo «navegador» no hace nada
+function copiaDoc(info, blob) {
+  if (!AL.activo()) return;
+  AL.guardarDoc(AL.rutaDoc(info), blob).catch((e) => toast('No se pudo copiar al destino: ' + e.message));
+}
+let _t = null;
+hooks.alGuardar = () => { // los datos se copian al destino poco después de cada cambio
+  if (!AL.activo()) return;
+  clearTimeout(_t); _t = setTimeout(() => AL.guardarEstadoRemoto(estado).catch((e) => toast('No se pudieron copiar los datos al destino: ' + e.message)), 1500);
+};
+function vAlmacenamiento() {
+  const c = AL.cfg, sb = c.supabase, m = c.modo;
+  const op = (id, t, d) => `<label class="opc${m === id ? ' on' : ''}"><input type="radio" name="almodo" data-almodo="${id}" ${m === id ? 'checked' : ''}> <b>${t}</b><span class="muted">${d}</span></label>`;
+  const tab = S.alTab === 'est' ? `<div class="card"><h3 style="margin-top:0">Estructura de carpetas</h3>
+      <div class="muted">La misma estructura se usa en la carpeta de OneDrive y en el almacenamiento de Supabase.</div>
+      <pre class="arbol">${esc(`${AL.RUTA_ONEDRIVE}\\
+├─ _datos\\estado.json                       todos los datos de la aplicación
+└─ <EMPRESA>\\<EJERCICIO>\\
+   ├─ PRESENTADAS\\   ${AL.TIPOS.PRESENTADAS}
+   ├─ NOMINAS\\       ${AL.TIPOS.NOMINAS}
+   ├─ LIBROS_IVA\\    ${AL.TIPOS.LIBROS_IVA}
+   └─ OTROS\\         ${AL.TIPOS.OTROS}`)}</pre>
+      <table class="t"><tr><th>Qué se guarda</th><th>Dónde</th><th>Ejemplo</th></tr>
+      <tr><td>PDF presentados</td><td>&lt;EMPRESA&gt;/&lt;EJERCICIO&gt;/PRESENTADAS</td><td>HER/2025/PRESENTADAS/MOD 303 12 HEROGRA FERTILIZANTES 2025.pdf</td></tr>
+      <tr><td>Excel de nóminas (todo el grupo)</td><td>GRUPO/&lt;EJERCICIO&gt;/NOMINAS</td><td>GRUPO/2026/NOMINAS/01 CONTABILIDAD COSTES SALARIALES … ENERO 2026.xlsx</td></tr>
+      <tr><td>Excel de libros de IVA</td><td>&lt;EMPRESA&gt;/&lt;EJERCICIO&gt;/LIBROS_IVA</td><td>HER/2026/LIBROS_IVA/D365_HER_Soportado_2026-01.xlsx</td></tr>
+      <tr><td>Datos (empresas, libros, presentadas, nóminas…)</td><td>_datos/estado.json (carpeta) · tabla app_estado (Supabase)</td><td>—</td></tr></table></div>`
+    : `<div class="card"><h3 style="margin-top:0">Dónde guardar los datos y los documentos</h3>
+      <div class="opcs">
+       ${op('navegador', 'En este navegador', 'Lo de siempre: rápido y sin configurar, pero solo en este navegador de este equipo.')}
+       ${op('carpeta', 'En mi OneDrive', `Carpeta <code>${esc(AL.RUTA_ONEDRIVE)}</code>. Requiere Chrome o Edge.`)}
+       ${op('supabase', 'En Supabase', 'Base de datos y almacenamiento en la nube, con usuario y contraseña.')}
+      </div>
+      ${m === 'carpeta' ? `<div class="card sub"><div class="bar"><button class="btn p" id="alElegir" ${AL.soportaCarpeta() ? '' : 'disabled'}>Elegir carpeta…</button><button class="btn" id="alReconectar">Reconectar</button>
+         <span class="muted">${c.carpeta ? `Carpeta elegida: <b>${esc(c.carpeta)}</b>` : 'Ninguna carpeta elegida'}</span></div>
+         <div class="muted">${AL.soportaCarpeta() ? `Al pulsar «Elegir carpeta…» selecciona <b>${esc(AL.RUTA_ONEDRIVE)}</b>. Cada vez que abras la aplicación hay que pulsar «Reconectar» para dar permiso otra vez (lo exige el navegador).` : 'Este navegador no permite elegir carpetas: usa Chrome o Edge.'}</div></div>` : ''}
+      ${m === 'supabase' ? `<div class="card sub"><div class="fich">
+         <label class="fld"><span>URL del proyecto</span><input data-al="url" value="${esc(sb.url)}" placeholder="https://xxxx.supabase.co"></label>
+         <label class="fld"><span>Clave pública (anon / publishable)</span><input data-al="key" value="${esc(sb.key)}" placeholder="eyJ… o sb_publishable_…"></label>
+         <label class="fld"><span>Bucket de documentos</span><input data-al="bucket" value="${esc(sb.bucket)}"></label>
+         <label class="fld"><span>Usuario (correo)</span><input data-al="email" value="${esc(sb.email)}" placeholder="tu@correo.com"></label>
+         <label class="fld"><span>Contraseña (no se guarda)</span><input data-al="pass" type="password" id="alPass"></label></div>
+         <div class="bar"><button class="btn" id="alLogin">Iniciar sesión</button><button class="btn" id="alSql">Copiar el SQL de preparación</button></div>
+         <details><summary>Ver el SQL que hay que ejecutar una vez en Supabase</summary><pre class="arbol">${esc(AL.SQL_SUPABASE)}</pre></details></div>` : ''}
+      <div class="bar"><button class="btn p" id="alProbar">Probar</button>
+        ${m !== 'navegador' ? '<button class="btn" id="alSubir">Guardar todo ahora en el destino</button><button class="btn" id="alBajar">Cargar los datos desde el destino</button>' : ''}</div>
+      ${S.alMsg ? `<div class="${/^✗/.test(S.alMsg) ? 'warn' : 'ok'}">${esc(S.alMsg)}</div>` : ''}</div>`;
+  return `<h2>Almacenamiento</h2>${pestañas('almacen', AL_TABS, S.alTab, 'data-al-tab')}${tab}`;
+}
 // Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
 const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales']];
 // Nóminas: resumen contable de nómina por empresa, centros y mes (del Excel de costes salariales)
@@ -562,6 +616,7 @@ function render() {
   else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
   else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else if (S.vista === 'ss') cuerpo = vSeguridadSocial();
+  else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
@@ -593,6 +648,36 @@ function enlazar() {
   A.querySelectorAll('[data-ccdel]').forEach((b) => (b.onclick = async () => { const l = ccLista(); if (!l) return; l.splice(+b.dataset.ccdel, 1); await guardar(); render(); }));
   on('#ccAdd', 'onclick', async () => { const l = ccLista(); if (!l) return; l.push({ n: '', cod: '' }); await guardar(); render(); });
   on('#ccReset', 'onclick', async () => { const e = emp(); if (!e || !confirm('¿Volver a la lista original de centros de coste de esta empresa?')) return; delete e.centros; await guardar(); render(); });
+  // Almacenamiento: destino de los datos y documentos
+  A.querySelectorAll('[data-al-tab]').forEach((e) => (e.onclick = () => { S.alTab = e.dataset.alTab; render(); }));
+  A.querySelectorAll('[data-almodo]').forEach((r) => (r.onchange = () => { AL.cfg.modo = r.dataset.almodo; AL.guardarCfg(); S.alMsg = ''; render(); }));
+  A.querySelectorAll('[data-al]').forEach((i) => (i.onchange = () => { if (i.dataset.al !== 'pass') { AL.cfg.supabase[i.dataset.al] = i.value.trim(); AL.guardarCfg(); } }));
+  const aviso = (m) => { S.alMsg = m; render(); };
+  on('#alElegir', 'onclick', async () => { try { await AL.elegirCarpeta(); aviso('Carpeta elegida: ' + AL.cfg.carpeta); } catch (e) { if (e.name !== 'AbortError') aviso('✗ ' + e.message); } });
+  on('#alReconectar', 'onclick', async () => { try { aviso((await AL.reconectarCarpeta(true)) ? 'Carpeta conectada' : '✗ No hay carpeta o no se dio el permiso'); } catch (e) { aviso('✗ ' + e.message); } });
+  on('#alLogin', 'onclick', async () => { try { aviso(await AL.loginSupabase($('#alPass').value)); } catch (e) { aviso('✗ ' + e.message); } });
+  on('#alSql', 'onclick', async () => { try { await navigator.clipboard.writeText(AL.SQL_SUPABASE); toast('SQL copiado'); } catch { toast('No se pudo copiar: ábrelo y cópialo a mano'); } });
+  on('#alProbar', 'onclick', async () => { try { aviso('✓ ' + await AL.probar()); } catch (e) { aviso('✗ ' + e.message); } });
+  on('#alSubir', 'onclick', async () => {
+    try {
+      let n = 0; await AL.guardarEstadoRemoto(estado);
+      for (const [k, e] of Object.entries(estado.empresas)) for (const p of e.presentadas || []) {
+        if (!p.pdf) continue; const b = await leerPdf(p.pdf); if (!b) continue;
+        await AL.guardarDoc(AL.rutaDoc({ empresa: k, ej: p.ej || (p.periodo || '').slice(-4), tipo: 'PRESENTADAS', nombre: p.pdfNombre || `${p.modelo}_${p.periodo}.pdf`.replace('/', '-') }), b); n++;
+      }
+      aviso(`✓ Datos y ${n} PDF guardados en el destino`);
+    } catch (e) { aviso('✗ ' + e.message); }
+  });
+  on('#alBajar', 'onclick', async () => {
+    try {
+      const o = await AL.cargarEstadoRemoto();
+      if (!o) { aviso('✗ En el destino todavía no hay datos'); return; }
+      if (!confirm('Se sustituirán los datos de este navegador por los del destino. ¿Continuar?')) return;
+      for (const k of Object.keys(estado)) delete estado[k];
+      Object.assign(estado, { empresas: {}, lotes: {}, terceros: {}, extras: {}, nominas: {} }, o);
+      await guardar(); S.empresa = ''; S.sel = ''; aviso('✓ Datos cargados desde el destino');
+    } catch (e) { aviso('✗ ' + e.message); }
+  });
   // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
   on('#nomElegir', 'onclick', () => $('#nomFile').click());
   on('#nomFile', 'onchange', async (ev) => {
@@ -601,6 +686,7 @@ function enlazar() {
       try {
         const rs = leerNominas(await leerXlsxHojas(await f.arrayBuffer()), f.name);
         for (const x of rs) { (estado.nominas ||= {})[clave(x)] = x; hojas++; ult = x; }
+        if (rs.length) copiaDoc({ empresa: 'GRUPO', ej: rs[0].ej, tipo: 'NOMINAS', nombre: f.name }, f);
         archivos++;
       } catch (err) { toast(`No se pudo leer ${f.name}: ${err.message}`); }
     }
@@ -711,10 +797,11 @@ function enlazar() {
       // si ya está registrada (p. ej. importada desde el .json) solo se le vincula el PDF
       const previo = L && L.registro.justificante ? (ed.presentadas || []).find((p) => p.just === L.registro.justificante) : null;
       if (previo) {
-        if (previo.pdf) dup++; else { await guardarPdf(id, f); previo.pdf = id; previo.pdfNombre = f.name; vinc++; }
+        if (previo.pdf) dup++; else { await guardarPdf(id, f); previo.pdf = id; previo.pdfNombre = f.name; vinc++; copiaDoc({ empresa: destino, ej: previo.ej || (L && L.devengo.ejercicio), tipo: 'PRESENTADAS', nombre: f.name }, f); }
         continue;
       }
       await guardarPdf(id, f);
+      copiaDoc({ empresa: destino, ej: L && L.devengo.ejercicio, tipo: 'PRESENTADAS', nombre: f.name }, f);
       const modelo = (L && L.registro.modelo) || (MODELOS_PRES.find((m) => new RegExp(`(^|[^0-9])${m}([^0-9]|$)`, 'i').test(f.name)) || '');
       const per = L ? [L.devengo.periodo, L.devengo.ejercicio].filter(Boolean).join('/') : '';
       const tipo = (L && L.registro.tipo) || '';
@@ -758,8 +845,10 @@ function enlazar() {
   // Resúmenes: al pulsar un importe se abre el PDF de la presentación (o se vincula si aún no lo tengo)
   const abrirPdf = async (p) => {
     const w = window.open('', '_blank');
-    const b = await leerPdf(p.pdf);
-    if (!b) { if (w) w.close(); toast('No se encuentra el PDF en este navegador'); return; }
+    let b = await leerPdf(p.pdf);
+    // si no está en este navegador pero hay un destino (OneDrive / Supabase), se busca allí
+    if (!b && AL.activo()) { try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: p.ej, tipo: 'PRESENTADAS', nombre: p.pdfNombre || '' })); } catch {} }
+    if (!b) { if (w) w.close(); toast('No se encuentra el PDF en este navegador ni en el destino'); return; }
     const url = URL.createObjectURL(b);
     if (w) w.location = url; else window.open(url, '_blank');
   };
@@ -770,7 +859,7 @@ function enlazar() {
       let L = null; try { L = await leerPdfAEAT(f); } catch {}
       if (L && L.registro.justificante && p.just && L.registro.justificante !== p.just) { toast(`Ese PDF no es esta presentación (justificante ${L.registro.justificante}, se esperaba ${p.just})`); return; }
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      await guardarPdf(id, f); p.pdf = id; p.pdfNombre = f.name; await guardar(); toast('PDF vinculado'); abrirPdf(p);
+      await guardarPdf(id, f); p.pdf = id; p.pdfNombre = f.name; await guardar(); copiaDoc({ empresa: S.empresa, ej: p.ej, tipo: 'PRESENTADAS', nombre: f.name }, f); toast('PDF vinculado'); abrirPdf(p);
     };
     inp.click();
   };

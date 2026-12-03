@@ -22,7 +22,9 @@ export async function cargar() {
   const e = await op('readonly', (s) => s.get('estado'));
   Object.assign(estado, VACIO(), e || {});
 }
-export const guardar = () => op('readwrite', (s) => s.put(JSON.parse(JSON.stringify(estado)), 'estado'));
+// hooks.alGuardar: lo rellena la aplicación para copiar los datos al destino elegido (carpeta o Supabase)
+export const hooks = { alGuardar: null };
+export const guardar = async () => { const r = await op('readwrite', (s) => s.put(JSON.parse(JSON.stringify(estado)), 'estado')); if (hooks.alGuardar) hooks.alGuardar(); return r; };
 export async function borrarTodo() {
   Object.assign(estado, VACIO());
   await op('readwrite', (s) => s.delete('estado'));
