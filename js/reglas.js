@@ -35,16 +35,28 @@ export const DESCRIPCION = {
 };
 
 // Causas de exención del SII (art. de la Ley del IVA)
-export const CAUSAS_EXENCION = { E1: 'Art. 20 (exenta por el artículo 20)', E2: 'Art. 21 (exportaciones)', E3: 'Art. 22 (operaciones asimiladas a exportaciones)', E4: 'Arts. 23 y 24 (zonas francas, depósitos…)', E5: 'Art. 25 (entregas intracomunitarias)', E6: 'Otros' };
-// causa de exención que se espera según el código (la línea puede sobrescribirla a mano)
+export const CAUSAS_EXENCION = {
+  'E1': 'Exenta por el art. 20 (operaciones interiores exentas: sanitarias, educativas, sociales…)',
+  'E2': 'Exenta por el art. 21 (exportaciones de bienes fuera de la UE)',
+  'E3': 'Exenta por el art. 22 (operaciones asimiladas a la exportación: buques, aeronaves, tráfico internacional)',
+  'E4': 'Exenta por los arts. 23 y 24 (zonas francas, depósitos temporales y regímenes aduaneros)',
+  'E5': 'Exenta por el art. 25 (entregas intracomunitarias de bienes)',
+  'E6': 'Exenta por otras causas / exenciones diversas',
+  'Art. 84.1.2º.c': 'Inversión del sujeto pasivo (art. 84.Uno.2º.c LIVA): casilla 122 del 303',
+  'N.S.R.L.': 'No sujeta por reglas de localización',
+  'Art. 7-14': 'No sujeta (arts. 7 y 14 de la Ley del IVA): no se declara en el 303',
+};
+// exención que se espera según el código (la línea puede sobrescribirla a mano) — misma regla que ContaGestión
 export function causaExencion(cod) {
   const c = String(cod || '').toUpperCase();
+  if (/^R\.(NC|RC)\.EX/.test(c)) return 'E1';
   if (c === 'R.EX' || c.startsWith('R.EX.')) return 'E2';
+  if (c === 'R.ISP') return 'Art. 84.1.2º.c';
   if (c === 'R.UE') return 'E5';
-  if (c === 'R.NC.EX' || c === 'R.RC.EX') return 'E1';
+  if (c === 'R.UE.S') return 'N.S.R.L.';
+  if (/^R\.NAC\.NS/.test(c)) return 'Art. 7-14';
   return '';
-}
-// cómo se declara la operación según su código (criterio de ContaGestión)
+}// cómo se declara la operación según su código (criterio de ContaGestión)
 export function tratamiento(libro, cod) {
   const c = String(cod || '').toUpperCase(), tp = c.match(/\.(NR|RD|SR|RDN|SRN)(\.SR)?$/), iva = tp ? { NR: 21, RD: 10, SR: 4, RDN: 5, SRN: 2 }[tp[1]] : null;
   if (libro === 'R') {

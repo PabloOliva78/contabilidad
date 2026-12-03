@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.93', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.94', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -33,7 +33,7 @@ const PERIODOS_RC = {
   'Años': 'Ejercicio completo (0A)',
   'Periodos del 202': '1P (abril) · 2P (octubre) · 3P (diciembre)',
 };
-const CW =[50, 80, 130, 90, 90, 110, 50, 230, 110, 60, 100, 120, 190, 80, 140];
+const CW =[50, 80, 130, 90, 90, 110, 50, 230, 110, 60, 100, 120, 190, 150, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', alTab: 'des', alMsg: '', ssTab: 'nom', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
@@ -197,7 +197,7 @@ function vLibros(d) {
   <div class="scroll"><table class="t rsz libro"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
   <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'F. factura', 'NIF', 'País', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Tratamiento', 'Exención', 'Estado'].map((t, i) => `<th class="${[8, 9, 10].includes(i) ? 'r' : ''}"${i === 13 ? ` title="${esc(Object.entries(CAUSAS_EXENCION).map(([k, v]) => k + ' ' + v).join(' · '))}"` : ''}>${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
   ${datalists}<tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('fechaFac', 'F. fact.')}${fi('nif', 'NIF')}${fi('pais', 'País')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}${fi('trat', 'Tratamiento')}${fi('exen', 'E1…E6')}<th></th></tr>
-  ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'fechaFac', fechaES(l.fechaFac))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'pais', esc(paisDe(l)))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}<td class="muted">${esc(tratamiento(l.libro, l.cod))}</td>${ced(l, 'exen', esc(exenDe(l)))}
+  ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'fechaFac', fechaES(l.fechaFac))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'pais', esc(paisDe(l)))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}<td class="muted">${esc(tratamiento(l.libro, l.cod))}</td><td class="${l.ed && l.ed.exen ? 'edit' : ''}"><select class="exsel" data-exen title="${esc(CAUSAS_EXENCION[exenDe(l)] || '')}"><option value=""></option>${Object.entries(CAUSAS_EXENCION).map(([k, v]) => `<option value="${esc(k)}" title="${esc(v)}"${k === exenDe(l) ? ' selected' : ''}>${esc(k)} · ${esc(v)}</option>`).join('')}</select></td>
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
   ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
@@ -1035,6 +1035,17 @@ function enlazar() {
       const td = ev.target.closest && ev.target.closest('td[data-c]'); if (!td) return;
       if (ev.key === 'Enter') { ev.preventDefault(); td.blur(); }
       else if (ev.key === 'Escape') { td.textContent = td.dataset.orig ?? td.textContent; td.blur(); }
+    });
+    tl.addEventListener('change', async (ev) => {
+      const se = ev.target.closest && ev.target.closest('select[data-exen]'); if (!se) return;
+      const tr = se.closest('tr'), ln = ((estado.lotes[tr.dataset.k] || {}).lineas || []).find((x) => String(x.reg) === tr.dataset.reg);
+      if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); render(); return; }
+      if (!ln) { toast('No se encuentra la línea'); render(); return; }
+      ln.exen = se.value; ln.ed = { ...(ln.ed || {}), exen: true };
+      const sc = A.querySelector('.scroll'), top = sc ? sc.scrollTop : 0, izq = sc ? sc.scrollLeft : 0;
+      await guardar(); render();
+      const nuevo = $('#app .scroll'); if (nuevo) { nuevo.scrollTop = top; nuevo.scrollLeft = izq; }
+      toast('Guardado');
     });
     tl.addEventListener('focusin', (ev) => { const td = ev.target.closest && ev.target.closest('td[data-c]'); if (td) td.dataset.orig = td.textContent; });
     tl.addEventListener('focusout', async (ev) => {
