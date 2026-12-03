@@ -20,28 +20,43 @@ export function mesDeNombre(nombre) {
   return { mes: i >= 0 ? i + 1 : 0, ej: y ? +y : 0 };
 }
 
+// siglas de la empresa a partir del nombre de la hoja y del título (las hojas se llaman HER, ESP… o «H FERTILIZANTES», «GESUFER»…)
+const SIGLAS = [['HER', /herogra fertilizantes|^h fertilizantes/], ['ESP', /herogra especiales|^h especiales/], ['HIS', /hispalense/], ['MAX', /maxlogtrans/], ['GRU', /gesufer|gestion unificada/], ['LYS', /\blys\b/], ['FER', /fertinova/], ['PDF', /produfer|produccion unificada/], ['FTC', /ferticronos/], ['TCP', /tecnoplus/], ['BSR', /bisari/]];
+export function siglasDe(hoja, empresa) {
+  const n = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const h = n(hoja), e = n(empresa);
+  const dir = SIGLAS.find(([k]) => k.toLowerCase() === h);
+  if (dir) return dir[0];
+  const por = SIGLAS.find(([, re]) => re.test(h)) || SIGLAS.find(([, re]) => re.test(e));
+  return por ? por[0] : String(hoja).trim();
+}
+
 export function leerNominas(hojas, archivo) {
   const fn = mesDeNombre(archivo), out = [];
   for (const h of hojas) {
     const R = (n) => h.filas[n - 1] || [];
-    const empresa = txt(R(1)[0]);
+    // nombre de la empresa: la primera celda con texto de las filas 1-3 que no sea el título «RESUMEN CONTABLE…»
+    let empresa = '';
+    for (let n = 1; n <= 3 && !empresa; n++) for (const c of R(n)) { const t = txt(c); if (t && typeof c === 'string' && !/RESUMEN|CORRESPONDIENTE|^\d+$/i.test(t)) { empresa = t; break; } }
     if (!empresa) continue;
     // mes y ejercicio: del nombre del archivo; si no, de la fila 3 de la hoja
-    const f3 = R(3), mesHoja = MESES_N.findIndex((m) => txt(f3[0]).toUpperCase() === m) + 1;
-    const mes = fn.mes || mesHoja, ej = fn.ej || num(f3[1]);
+    const filaMes = [R(3), R(4), R(5)].find((f) => f.some((c) => MESES_N.includes(txt(c).replace(/\s+/g, '').toUpperCase()))) || [];
+    const mesHoja = MESES_N.findIndex((m) => filaMes.some((c) => txt(c).replace(/\s+/g, '').toUpperCase() === m)) + 1;
+    const mes = fn.mes || mesHoja, ej = fn.ej || num(filaMes.find((c) => typeof c === 'number'));
     // fila de cabecera de centros: la primera (filas 4-8) cuya columna B empieza por CENTRO
     let L = 0; for (let n = 4; n <= 8; n++) if (R(n).some((c, j) => j > 0 && /^CENTRO/i.test(txt(c)))) { L = n; break; }
     if (!L || !mes || !ej) continue;
-    const cab = [R(L), R(L + 1), R(L + 2)];
+    // columna de los conceptos (normalmente A; en alguna hoja es la B)
+    let lc = 0; busca: for (let n = L + 1; n <= L + 14; n++) for (let j = 0; j < 4; j++) if (/DEVENGADO/i.test(txt(R(n)[j]))) { lc = j; break busca; }
     // columna de totales: la que diga TOTALES en la cabecera
-    let colT = -1; R(L).forEach((c, j) => { if (j > 0 && /^TOTALES$/i.test(txt(c)) && colT < 0) colT = j; });
+    let colT = -1; R(L).forEach((c, j) => { if (j > lc && /^TOTALES$/i.test(txt(c)) && colT < 0) colT = j; });
     const centros = [];
-    R(L).forEach((c, j) => { if (j > 0 && txt(c) && j !== colT) centros.push({ j, c: txt(c), n: txt(R(L + 1)[j]).replace(/^TOTALES$/i, ''), cod: txt(R(L + 2)[j]) }); });
+    R(L).forEach((c, j) => { if (j > lc && txt(c) && j !== colT) centros.push({ j, c: txt(c), n: txt(R(L + 1)[j]).replace(/^TOTALES$/i, ''), cod: txt(R(L + 2)[j]) }); });
     // filas de datos: desde la primera con concepto hasta TOTAL S.S.
     const filas = [];
-    let ini = L + 1; while (ini <= h.filas.length && !(txt(R(ini)[0]))) ini++;
+    let ini = L + 1; while (ini <= h.filas.length && !(txt(R(ini)[lc]))) ini++;
     for (let n = ini; n <= h.filas.length; n++) {
-      const etq = txt(R(n)[0]); if (!etq) continue;
+      const etq = txt(R(n)[lc]); if (!etq) continue;
       const v = centros.map((c) => num(R(n)[c.j]));
       const t = colT >= 0 && R(n)[colT] !== null && R(n)[colT] !== undefined ? num(R(n)[colT]) : r2(v.reduce((a, x) => a + x, 0));
       const clave = (CLAVES.find(([re]) => re.test(etq)) || [])[1] || '';
@@ -49,7 +64,7 @@ export function leerNominas(hojas, archivo) {
       if (clave === 'totss') break;
     }
     if (!filas.some((f) => f.id === 'base')) continue;
-    out.push({ siglas: txt(h.nombre), empresa: empresa.replace(/\s+/g, ' '), ej, mes, archivo, centros: centros.map(({ c, n, cod }) => ({ c, n, cod })), filas });
+    out.push({ siglas: siglasDe(h.nombre, empresa), empresa: empresa.replace(/\s+/g, ' '), ej, mes, archivo, centros: centros.map(({ c, n, cod }) => ({ c, n, cod })), filas });
   }
   return out;
 }
