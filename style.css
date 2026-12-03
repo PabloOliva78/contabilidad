@@ -372,3 +372,9 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 .fld small { font-size: 12.5px; } .ck { font-size: 14px; } .g2 .lb { font-size: 14px; } .g2 .hh { font-size: 12px; }
 .cs i { font-size: 12.5px; min-width: 34px; } .cs b, .cs input { font-size: 14.5px; padding: 3px 8px; min-height: 24px; }
 .vv, .tx { font-size: 14.5px; }
+
+/* misma letra en toda la aplicación (Alegreya Sans), también en las réplicas de los modelos; Alegreya es algo más pequeña, se compensa */
+.aeat, .aeat .ahd .ag b { font-family: 'Alegreya Sans', 'Poppins', sans-serif; }
+.aeat { font-size: 16px; }
+.cs i, .cs b, .cs input, .vv, .tx, .g2 .lb, .ck { font-size: 16px; }
+.fld small, .g2 .hh { font-size: 13.5px; }
