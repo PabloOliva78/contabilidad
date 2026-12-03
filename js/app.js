@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.10', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.12', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -795,6 +795,17 @@ function ponAncho(el, w) {
   if (el.matches('th')) { fijarTabla(el.closest('table')); el.style.width = w + 'px'; }
   else { el.style.width = w + 'px'; el.style.maxWidth = 'none'; el.style.flex = 'none'; }
 }
+// los títulos de columna de los modelos (N.º de perceptores, Importe…) miden lo mismo que la casilla que tienen debajo y quedan alineados con ella
+function alinearTitulos() {
+  document.querySelectorAll('.aeat .g2').forEach((g) => {
+    const hh = [...g.querySelectorAll('.hh')], cs = [...g.querySelectorAll('.cs')];
+    hh.forEach((h) => { h.style.width = ''; h.style.justifySelf = ''; });
+    hh.forEach((h) => {
+      const r = h.getBoundingClientRect(), c = cs.find((x) => { const q = x.getBoundingClientRect(); return Math.abs(q.left - r.left) < 4 && q.top > r.top; });
+      if (c) { h.style.justifySelf = 'start'; h.style.width = c.getBoundingClientRect().width + 'px'; }
+    });
+  });
+}
 function aplicarAnchos() {
   const done = new Set();
   $('#app').querySelectorAll(OBJ).forEach((el) => { const w = anchos[claveAncho(el)]; if (w) { if (el.matches('th')) { const t = el.closest('table'); if (!done.has(t)) { fijarTabla(t); done.add(t); } } ponAncho(el, w); } });
@@ -802,13 +813,14 @@ function aplicarAnchos() {
 (function activarAnchos() {
   let arr = null;
   const borde = (e) => {
-    const el = e.target.closest && e.target.closest(OBJ);
+    let el = e.target.closest && e.target.closest(OBJ);
+    if (el && el.matches('input') && el.closest('.aeat .cs')) el = el.closest('.cs'); // el campo de una casilla se ensancha con su casilla entera
     if (!el || !$('#app').contains(el) || el.matches('.scroll')) return null; // las cajas con scroll se ensanchan con su esquina inferior derecha
     const r = el.getBoundingClientRect();
     return e.clientX >= r.right - 6 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom ? el : null;
   };
   document.addEventListener('pointermove', (e) => {
-    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); (arr.mates || []).forEach((m) => ponAncho(m, arr.w)); return; }
+    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); (arr.mates || []).forEach((m) => ponAncho(m, arr.w)); alinearTitulos(); return; }
     document.body.classList.toggle('ew', !!borde(e));
   });
   document.addEventListener('pointerdown', (e) => {
@@ -871,6 +883,7 @@ function render() {
   document.querySelectorAll('table.libro').forEach((t) => t.style.setProperty('--hl', t.rows[0].offsetHeight + 'px'));
   enlazar();
   aplicarAnchos();
+  alinearTitulos();
   postRender();
   aplicarRol();
 }
