@@ -1,9 +1,10 @@
-﻿import { leerXlsx } from './xlsx.js';
+import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
-import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo } from './store.js';
+import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf } from './store.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
+import { datosMeses, htmlResumenes } from './resumenes.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,7 +15,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.40', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.43', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -317,12 +318,25 @@ function tabsLibros(nAv) {
   const act = S.vista === 'importar' ? 'I' : S.libro;
   return `<h2>Libros de IVA</h2>${pestañas('libros', [['I', 'Importar'], ['R', 'Repercutidos'], ['S', 'Soportados'], ['A', 'Avisos', nAv || '']], act, 'data-lib')}`;
 }
+// Resumen anual por meses de cada modelo
+function vResumenes() {
+  const años = [...new Set(periodosDe(S.empresa).map((p) => p.slice(0, 4)))];
+  if (!años.length) años.push(String(new Date().getFullYear()));
+  const año = años.includes(S.anio) ? S.anio : (años.includes((S.sel || '').slice(0, 4)) ? S.sel.slice(0, 4) : años[años.length - 1]);
+  S.anio = año;
+  const meses = datosMeses(año, { estado, empresa: S.empresa, periodosDe, lineasDe, procesar, calcular303, calcular349 });
+  return `<div class="bar noprint">Ejercicio: <select id="resAnio">${años.map((a) => `<option ${a === año ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    <span class="muted">Importes por mes a partir de los libros cargados; el 111 usa además las casillas manuales de nóminas de cada mes.</span></div>
+   <div class="resg">${htmlResumenes(meses, año, fmt, esc)}</div>`;
+}
 // Registro de autoliquidaciones presentadas (por empresa)
 const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'Intrastat'];
 function vPresentadas() {
   const e = estado.empresas[S.empresa], lista = (e && e.presentadas) || [];
   const ord = [...lista.keys()].sort((a, b) => (lista[b].fecha || '').localeCompare(lista[a].fecha || ''));
-  return `<div class="card noprint"><b>Registrar una presentación</b>
+  return `<div class="drop noprint" id="dropPdf">Arrastra aquí los <b>PDF</b> de las autoliquidaciones presentadas o <button class="btn p" id="pdfElegir">Elegir PDF</button><input id="pdfFile" type="file" accept="application/pdf" multiple hidden>
+    <div class="muted">Se guardan en este navegador y se abren desde la tabla. Si el nombre del archivo trae el modelo (p. ej. 303) y el periodo, se rellenan solos; lo demás se completa a mano.</div></div>
+  <div class="card noprint"><b>Registrar una presentación</b>
    <div class="fich" style="margin-top:8px">
     <label class="fld"><span>Modelo</span><select id="pModelo">${MODELOS_PRES.map((m) => `<option>${m}</option>`).join('')}</select></label>
     <label class="fld"><span>Periodo</span><input id="pPeriodo" placeholder="p. ej. 10/2026, 3T/2026, 0A/2025, 1P/2026"></label>
@@ -332,13 +346,14 @@ function vPresentadas() {
     <label class="fld"><span>Nº justificante / NRC</span><input id="pJust"></label>
    </div><button class="btn p" id="pAdd">Añadir</button></div>
   <h3>Presentadas${S.empresa ? ' · ' + esc(S.empresa) : ''}</h3>
-  ${lista.length ? `<div class="scroll"><table class="t"><tr><th>Modelo</th><th>Periodo</th><th>Fecha</th><th>Resultado</th><th class="r">Importe</th><th>Justificante / NRC</th><th class="noprint"></th></tr>
-   ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="r">${fmt(p.importe || 0)}</td><td>${esc(p.just || '')}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</table></div>`
+  ${lista.length ? `<div class="scroll"><table class="t"><tr><th>Modelo</th><th>Periodo</th><th>Fecha</th><th>Resultado</th><th class="r">Importe</th><th>Justificante / NRC</th><th>PDF</th><th class="noprint"></th></tr>
+   ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="r">${fmt(p.importe || 0)}</td><td>${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</table></div>`
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
 function vAutoliqPag(d) {
-  const tabs = pestañas('autoliq', [...MODELOS, ['PRES', 'Presentadas']], S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['RES', 'Resúmenes'], ['PRES', 'Presentadas']], S.modelo, 'data-mod');
   if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
+  if (S.modelo === 'RES') return `<h2>Autoliquidaciones</h2>${tabs}${vResumenes()}`;
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
   return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" onclick="print()">Imprimir / PDF</button></div>${forma}`;
 }
@@ -542,6 +557,7 @@ function enlazar() {
     const q = ev.target.value.toLowerCase().trim();
     A.querySelectorAll('.ctaBlk').forEach((l) => (l.style.display = !q || l.dataset.txt.includes(q) ? '' : 'none'));
   });
+  on('#resAnio', 'onchange', (ev) => { S.anio = ev.target.value; render(); });
   on('#pAdd', 'onclick', async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
     const periodo = $('#pPeriodo').value.trim(), fecha = $('#pFecha').value;
@@ -552,7 +568,37 @@ function enlazar() {
   });
   A.querySelectorAll('[data-pdel]').forEach((b) => (b.onclick = async () => {
     const e = emp(); if (!e || !confirm('¿Quitar esta presentación del registro?')) return;
-    e.presentadas.splice(+b.dataset.pdel, 1); await guardar(); render();
+    const [quitada] = e.presentadas.splice(+b.dataset.pdel, 1);
+    if (quitada && quitada.pdf) await borrarPdf(quitada.pdf);
+    await guardar(); render();
+  }));
+  // PDFs: guardar y abrir
+  const pdfEntrada = async (files) => {
+    const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
+    let n = 0;
+    for (const f of files) {
+      if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      await guardarPdf(id, f);
+      const modelo = (MODELOS_PRES.find((m) => new RegExp(`(^|[^0-9])${m}([^0-9]|$)`, 'i').test(f.name)) || '');
+      const per = (/(\d{1,2}[T]|0A|[123]P|\d{2})[-_ /]?(20\d{2})/i.exec(f.name) || []);
+      (e.presentadas ||= []).push({ modelo: modelo || '303', periodo: per[0] ? per[0].replace(/[_ ]/, '/') : '', fecha: new Date(f.lastModified || Date.now()).toISOString().slice(0, 10), resultado: 'A ingresar', importe: 0, just: '', pdf: id, pdfNombre: f.name });
+      n++;
+    }
+    await guardar(); render(); toast(n ? `${n} PDF guardado${n > 1 ? 's' : ''}` : 'Solo se admiten archivos PDF');
+  };
+  on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
+  on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
+  const dp = $('#dropPdf');
+  if (dp) {
+    dp.ondragover = (ev) => { ev.preventDefault(); dp.classList.add('over'); };
+    dp.ondragleave = () => dp.classList.remove('over');
+    dp.ondrop = (ev) => { ev.preventDefault(); dp.classList.remove('over'); pdfEntrada([...ev.dataTransfer.files]); };
+  }
+  A.querySelectorAll('[data-pdfabrir]').forEach((a) => (a.onclick = async () => {
+    const b = await leerPdf(a.dataset.pdfabrir);
+    if (!b) { toast('No se encuentra el PDF en este navegador'); return; }
+    window.open(URL.createObjectURL(b), '_blank');
   }));
   A.querySelectorAll('[data-rp]').forEach((s) => (s.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); s.value = ''; return; }
@@ -627,6 +673,8 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
+
 
 
 

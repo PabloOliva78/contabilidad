@@ -241,3 +241,26 @@ details.rc > summary { cursor: pointer; font-size: 12px; color: #2f84c0; }
 .rcper { font-size: 11px; color: #2f84c0; padding: 2px 0 4px; }
 .rcg input.calc { border-color: #4aa3df; background: #e6f3fc; font-weight: 600; }
 .rcg input.bad { border-color: #d13438; background: #fdecea; }
+
+/* resúmenes anuales por meses */
+.resg { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
+.resm { border: 2px solid #4aa3df; border-radius: 14px; overflow: hidden; background: #fff; }
+.resm table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.resm th, .resm td { padding: 5px 10px; border-bottom: 1px solid #eef3f7; }
+.resm td { text-align: right; font-variant-numeric: tabular-nums; color: #234; }
+.resm th.rl { background: #fdf1c4; color: #6b4e00; text-align: left; font-weight: 700; width: 90px; }
+.resm th.rt { background: #fdf1c4; color: #3a2d00; text-align: center; letter-spacing: .5px; }
+.resm th.rc2 { background: #fdf1c4; color: #6b4e00; font-weight: 600; text-align: center; }
+.resm th.rc2 small { display: block; font-weight: 400; font-size: 10px; color: #a07a00; }
+.resm tr.tt th, .resm tr.tt td { background: #f3f2f1; font-weight: 700; border-top: 2px solid #cfe6f5; }
+.resm .rz0 { color: #bbb; }
+
+/* resúmenes: mismo estilo azul de la app (sustituye a los colores crema) */
+.resg { grid-template-columns: 1fr; }
+.resm { border: 1px solid #cfe6f5; border-radius: 14px; box-shadow: 0 2px 10px rgba(74,163,223,.12); }
+.resm th.rl, .resm th.rt, .resm th.rc2 { background: #e6f3fc; color: #2f84c0; }
+.resm th.rt { font-size: 13px; }
+.resm th.rc2 small { color: #6aa8d3; }
+.resm th.rl { width: 130px; }
+.resm tr.tt th, .resm tr.tt td { background: #e6f3fc; color: #2f84c0; border-top: 2px solid #4aa3df; }
+.resm tr:hover td { background: #f0f8fe; }

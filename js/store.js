@@ -28,6 +28,11 @@ export async function borrarTodo() {
   await op('readwrite', (s) => s.delete('estado'));
 }
 
+// PDFs de autoliquidaciones presentadas: se guardan como Blob en el mismo almacén, aparte del estado
+export const guardarPdf = (id, blob) => op('readwrite', (s) => s.put(blob, 'pdf:' + id));
+export const leerPdf = (id) => op('readonly', (s) => s.get('pdf:' + id));
+export const borrarPdf = (id) => op('readwrite', (s) => s.delete('pdf:' + id));
+
 export function ponerLote(empresa, origen, periodo, archivo, lineas) {
   if (!estado.empresas[empresa]) estado.empresas[empresa] = { nombre: empresa };
   estado.lotes[`${empresa}|${origen}|${periodo}`] = { empresa, origen, periodo, archivo, lineas, importado: new Date().toISOString() };
