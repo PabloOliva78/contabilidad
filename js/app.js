@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.28', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.29', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -200,7 +200,8 @@ function vEmpresaPag() {
   if (S.empTab === 'con') return `${cab}<div class="card"><h3 style="margin-top:0">Datos contables</h3><div class="fich">
     ${lista('plan', 'Plan contable', ['PGC general', 'PGC PYMES', 'PGC abreviado'])}${lista('erp', 'ERP', ['Dynamics 365 Finance & Operations (D365 FO)', 'Dynamics 365 Business Central (D365 BC)', 'Otro'])}
     ${campo('ejIni', 'Inicio del ejercicio', '', 'date')}${campo('ejFin', 'Fin del ejercicio', '', 'date')}
-    ${campo('longCuenta', 'Longitud de las cuentas', 'p. ej. 8')}${campo('moneda', 'Moneda', 'EUR')}
+    ${lista('nivelCuentas', 'Nivel de desglose de las cuentas', ['Grupo (1 dígito)', 'Subgrupo (2 dígitos)', 'Cuenta (3 dígitos)', 'Subcuenta (4 dígitos)', '5 dígitos', '6 dígitos', '7 dígitos', '8 dígitos', '9 dígitos', '10 dígitos'])}${campo('longCuenta', 'Longitud total de la cuenta', 'p. ej. 8')}
+    ${campo('estructuraCuenta', 'Estructura por niveles', 'p. ej. 4 + 4 (subcuenta + auxiliar)')}${campo('moneda', 'Moneda', 'EUR')}
     ${campo('diario', 'Diario de IVA / asientos', 'p. ej. VENTAS, COMPRAS')}${campo('numAsiento', 'Formato de nº de asiento', 'p. ej. HER-0000001')}
    </div></div>
    <div class="card"><h3 style="margin-top:0">Cuentas habituales</h3><div class="fich">
@@ -494,6 +495,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
