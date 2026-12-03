@@ -20,7 +20,9 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.64', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.65', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+// IBAN: formato y dígitos de control (módulo 97)
+const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -361,9 +363,7 @@ function vEmpresaPag() {
   const campo = (k, t, ph, tipo) => `<label class="fld"><span>${t}</span><input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}"></label>`;
   const lista = (k, t, ops) => `<label class="fld"><span>${t}</span><select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
-  // IBAN: formato y dígitos de control (módulo 97)
-const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
-// Crear empresa: botón siempre visible; el formulario se abre solo si aún no hay ninguna empresa
+  // Crear empresa: botón siempre visible; el formulario se abre solo si aún no hay ninguna empresa
   const formNueva = `<div class="card noprint"><h3 style="margin-top:0">Crear empresa</h3><div class="fich">
       <label class="fld"><span>Código (siglas, p. ej. HER; el de los archivos D365)</span><input id="neCodigo" maxlength="8" placeholder="HER" style="text-transform:uppercase"></label>
       <label class="fld"><span>Razón social</span><input id="neNombre" placeholder="HEROGRA FERTILIZANTES S.A."></label>
