@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.09', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.10', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -670,7 +670,7 @@ function vResumenes() {
   S.anio = año;
   const tipo = e.tipo || '';
   const ASP = [['clasico', 'Clásico'], ['barras', 'Barras en la celda'], ['calor', 'Mapa de calor'], ['pildoras', 'Píldoras'], ['limpio', 'Limpio, sin colores']];
-  const asp = ASP.some((x) => x[0] === S.resAsp) ? S.resAsp : (localStorage.getItem('res-aspecto') || 'clasico');
+  const asp = ASP.some((x) => x[0] === S.resAsp) ? S.resAsp : (localStorage.getItem('res-aspecto') || 'pildoras');
   return `<div class="bar noprint">Ejercicio: <select id="resAnio">${años.map((a) => `<option ${a === año ? 'selected' : ''}>${a}</option>`).join('')}</select>
     Aspecto: <select id="resAsp">${ASP.map(([k, n]) => `<option value="${k}" ${k === asp ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <span class="muted">${tipo ? `${esc(tipo)}: ${tipo === 'PYME' ? 'filas por trimestres' : 'filas por meses'}` : 'Sin tipo de empresa (Empresa › Datos generales): filas por meses o trimestres según lo presentado'} · casillas leídas de las autoliquidaciones presentadas${pres.length ? ` (${pres.length})` : ''}.</span></div>
