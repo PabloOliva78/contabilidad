@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.65', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.67', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -374,7 +374,7 @@ function vEmpresaPag() {
        <div><label class="btn" for="neLogo">Subir logo</label><input id="neLogo" type="file" accept="image/*" hidden></div></div></div>
       <div class="bar"><button class="btn p" id="neCrear">Crear</button>${Object.keys(estado.empresas).length ? '<button class="btn" id="neCancelar">Cancelar</button>' : ''}<span class="muted" id="neMsg"></span></div></div>`;
   const nueva = (S.crearEmpresa || !Object.keys(estado.empresas).length) ? formNueva : '';
-  const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button></div>${nueva}`;
+  const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button>${S.empresa ? `<button class="btn peligro" id="neBorrar">Borrar empresa ${esc(S.empresa)}</button>` : ''}</div>${nueva}`;
   if (S.empTab === 'usr') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vUsuarios()}`;
   // Almacenamiento: dónde se guardan los datos y documentos de toda la aplicación (no depende de la empresa elegida)
   if (S.empTab === 'alm') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vAlmacenamiento()}`;
@@ -435,10 +435,16 @@ function vEmpresaPag() {
   if (S.empTab === 'liq') {
     const ej = +(/^(\d{4})/.exec(S.sel) || [])[1] || new Date().getFullYear();
     const sel = (k, ops, def) => `<select data-st="emp" data-k="liq_${k}">${ops.map((o) => `<option ${(e['liq_' + k] || def) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-    const fila = (id, t, ops, def) => `<tr><td><b>Modelo ${id}</b></td><td>${t}</td><td>${sel(id, ops, def)}</td></tr>`;
+    const fila = (id, t, ops, def, extra = '') => `<tr><td><b>Modelo ${id}</b></td><td>${t}</td><td>${sel(id, ops, def)}${extra}</td></tr>`;
+    // «Solo si hay datos»: el modelo 123 se presenta únicamente en los periodos en que haya rentas (dividendos, intereses…)
+    let estado123 = '';
+    if (e.liq_123 === 'Solo si hay datos') {
+      let r = null; try { if (S.empresa && S.sel) r = calcular123(datos().lineas); } catch { r = null; }
+      estado123 = `<div class="muted">${r === null ? 'Carga los libros del periodo para comprobarlo.' : r.n > 0 ? `<b>${esc(periodoES(S.sel))}: hay datos</b> (${r.n} perceptor${r.n === 1 ? '' : 'es'}, retenciones ${fmt(r.ret)}) → <b>se presenta</b>.` : `<b>${esc(periodoES(S.sel))}: no hay datos</b> → no se presenta.`}</div>`;
+    }
     return `${cab}
     <div class="card"><h3 style="margin-top:0">Periódicas · mensual o trimestral</h3><table class="t"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
-     ${LIQ_PERIODICAS.map(([i, t]) => fila(i, t, ['No presenta', 'Mensual', 'Trimestral'], 'No presenta')).join('')}</table></div>
+     ${LIQ_PERIODICAS.map(([i, t]) => (i === '123' ? fila(i, t, ['No presenta', 'Mensual', 'Trimestral', 'Solo si hay datos'], 'No presenta', estado123) : fila(i, t, ['No presenta', 'Mensual', 'Trimestral'], 'No presenta'))).join('')}</table></div>
     <div class="card"><h3 style="margin-top:0">Anuales</h3><table class="t"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
      ${LIQ_ANUALES.map(([i, t]) => fila(i, t, ['No presenta', 'Anual'], 'No presenta')).join('')}</table></div>
     <div class="card"><h3 style="margin-top:0">Modelo 202 · pagos fraccionados</h3><table class="t"><tr><th>Pago</th><th>Periodo</th><th>Se presenta</th></tr>
@@ -1039,6 +1045,22 @@ function enlazar() {
   // Crear empresa
   on('#neAbrir', 'onclick', () => { S.crearEmpresa = true; render(); const i = $('#neCodigo'); if (i) i.focus(); });
   on('#neCancelar', 'onclick', () => { S.crearEmpresa = false; S.neLogo = ''; render(); });
+  // Borrar empresa: pide escribir su código y quita todos sus datos (libros, presentaciones, nóminas…)
+  on('#neBorrar', 'onclick', async () => {
+    const c = S.empresa, e = estado.empresas[c]; if (!e) return;
+    if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
+    const nL = Object.values(estado.lotes).filter((l) => l.empresa === c).length, nP = (e.presentadas || []).length, nN = Object.keys(estado.nominas || {}).filter((k) => k.startsWith(c + '|')).length;
+    const t = prompt(`Vas a BORRAR la empresa ${c} (${e.nombre || ''}) con todos sus datos:\n · ${nL} libros de IVA importados\n · ${nP} autoliquidaciones presentadas\n · ${nN} nóminas\n · su ficha, centros de coste y cuentas\n\nNo se puede deshacer. Los documentos que ya estén en OneDrive/Supabase no se borran.\n\nEscribe el código ${c} para confirmar:`);
+    if (t === null) return;
+    if (t.trim().toUpperCase() !== c) { toast('El código no coincide: no se ha borrado nada'); return; }
+    for (const p of e.presentadas || []) if (p.pdf) { try { await borrarPdf(p.pdf); } catch { /* sin PDF local */ } }
+    for (const k of Object.keys(estado.lotes)) if (estado.lotes[k].empresa === c) delete estado.lotes[k];
+    for (const k of Object.keys(estado.extras || {})) if (k.startsWith(c + '|')) delete estado.extras[k];
+    for (const k of Object.keys(estado.nominas || {})) if (k.startsWith(c + '|')) delete estado.nominas[k];
+    delete estado.empresas[c];
+    S.empresa = ''; S.sel = ''; S.empTab = 'gen';
+    await guardar(); render(); toast(`Empresa ${c} borrada`);
+  });
   on('#neLogo', 'onchange', async (ev) => { // el logo se reduce y se guarda al crear la empresa
     const f = ev.target.files[0]; if (!f) return;
     const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
