@@ -329,3 +329,6 @@ h2 { font-size: 30px; } h3 { font-size: 22px; }
 .fich { grid-template-columns: repeat(3, minmax(150px, 260px)); }
 @media (max-width: 900px) { .fich { grid-template-columns: repeat(2, minmax(150px, 260px)); } }
 .main .card[style*="width"], .main .warn[style*="width"], .main .ok[style*="width"], .main .drop[style*="width"], .main .bar[style*="width"], .main details.grp[style*="width"], .main details.rcalc[style*="width"], .main .resm[style*="width"], .main pre.arbol[style*="width"] { max-width: none; }
+
+/* las tablas dentro de un globo miden lo que ocupa su contenido y no se salen de él */
+.main .card table.t:not(.rsz), .main > table.t:not(.rsz) { width: auto; }
