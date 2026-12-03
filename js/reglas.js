@@ -8,7 +8,7 @@ export const OK_REPERCUTIDOS = new Set([
 ]);
 export const OK_SOPORTADOS = L(`S.NC.NR S.NC.RD S.NC.RDN S.NC.SR S.NC.SRN S.NC.EX S.NC.ISP S.ISP.NR S.ISP.RD IN.NR IN.RD
   DUA DUARED DUALCNR DUALCRED S.UE.NR S.UE.NR.SR S.UE.RD S.UE.RD.SR S.UE.SR S.EX.NR S.EX.NR.SR S.EX.RD S.EX.RD.SR S.EX.SR
-  S.NAC.NS I.PR.GN I.PR.PRA I.ALQ I.INT I.DV I.DV.E`);
+  S.NAC.NS I.PR.GN I.PR.PRA I.PR.SR I.ALQ I.INT I.DV I.DV.E`);
 
 // Erratas habituales al escribir los códigos
 const ALIAS = { 'I.DVE': 'I.DV.E', 'S.N.ISCP': 'S.NC.ISP', 'R.I.IALQ': 'R.I.ALQ' };
@@ -30,7 +30,7 @@ export const DESCRIPCION = {
   'S.UE.NR.SR': 'Adq. UE servicios 21 %', 'S.UE.RD.SR': 'Adq. UE servicios 10 %',
   'S.EX.NR': 'Importación 21 %', 'S.EX.RD': 'Importación 10 %', 'S.EX.SR': 'Importación 4 %',
   'S.EX.NR.SR': 'Servicios importación no sujetos (localización)', 'S.EX.RD.SR': 'Servicios importación no sujetos (localización)',
-  'S.NAC.NS': 'No sujeto', 'I.PR.GN': 'Retención profesionales 15 %', 'I.PR.PRA': 'Retención profesionales 7 %',
+  'S.NAC.NS': 'No sujeto', 'I.PR.GN': 'Retención profesionales 15 %', 'I.PR.PRA': 'Retención profesionales 7 %', 'I.PR.SR': 'Retención profesionales (I.PR.SR)',
   'I.ALQ': 'Retención alquiler 19 %', 'I.INT': 'Retención intereses 19 %', 'I.DV': 'Retención dividendos 19 %', 'I.DV.E': 'Dividendos exentos',
 };
 
