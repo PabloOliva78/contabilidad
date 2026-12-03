@@ -7,6 +7,7 @@ import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe } from './resumenes.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
+import { centrosPorDefecto, codigoCentro } from './centros.js';
 import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -18,7 +19,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.50', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.52', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -199,9 +200,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', '']];
 // Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
-const SS_TABS = [['nom', 'Nóminas']];
+const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales']];
 // Nóminas: resumen contable de nómina por empresa, centros y mes (del Excel de costes salariales)
-function vNominas() {
+function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos': costes salariales por meses y por empresa
   const N = Object.values(estado.nominas || {});
   const años = [...new Set(N.map((r) => r.ej))].sort();
   const ej = años.includes(+S.nomEj) ? +S.nomEj : años[años.length - 1];
@@ -217,10 +218,12 @@ function vNominas() {
     const CONC = ['KILOMET.EXENT', 'DIETAS MANUT', 'INDEMNIZAC', 'T.DEVENGADO', 'DTO. S.S.', 'I.R.P.F.', 'SEG.MEDICO', 'ANTICIPOS', 'EMBARGOS', 'LIQUIDO', 'BASE IRPF', 'TOTAL S.S.'];
     const guion = '<td class="r"><span class="rz0">–</span></td>';
     const cab = COLS_RESUMEN.map(([, t]) => `<th class="r">${t}</th>`).join('');
-    return `${barra}<div class="warn noprint">Todavía no hay nóminas: importa el Excel de costes salariales del mes y se rellenarán estas tablas.</div>
-      <h3>${esc(S.empresa || 'Empresa')} · resumen contable de nómina · mes</h3>
+    const aviso = '<div class="warn noprint">Todavía no hay nóminas: importa el Excel de costes salariales del mes y se rellenarán estas tablas.</div>';
+    const hoja = `<h3>${esc(S.empresa || 'Empresa')} · resumen contable de nómina · mes</h3>
       <div class="scroll"><table class="t"><tr><th>Concepto</th><th class="r">CENTRO<small class="sub">nombre del centro · código</small></th><th class="r">CENTRO<small class="sub">nombre del centro · código</small></th><th class="r">TOTALES</th></tr>
-      ${CONC.map((c) => `<tr><td>${c}</td>${guion}${guion}${guion}</tr>`).join('')}</table></div>
+      ${CONC.map((c) => `<tr><td>${c}</td>${guion}${guion}${guion}</tr>`).join('')}</table></div>`;
+    if (modo !== 'cos') return `${barra}${aviso}${hoja}`;
+    return `${barra}${aviso}
       <h3>${esc(S.empresa || 'Empresa')} · ejercicio por meses</h3>
       <div class="scroll"><table class="t"><tr><th>Mes</th>${cab}</tr>${MESES.map((n) => `<tr><td>${n}</td>${COLS_RESUMEN.map(() => guion).join('')}</tr>`).join('')}<tr class="nb"><td><b>Total ejercicio</b></td>${COLS_RESUMEN.map(() => guion).join('')}</tr></table></div>
       <h3>Todas las empresas · mes</h3>
@@ -228,13 +231,14 @@ function vNominas() {
   }
   const r = delAño.find((x) => x.mes === mes && x.siglas === S.empresa);
   const mesTxt = `${MESES[mes - 1]} ${ej}`;
+  const listaCC = (estado.empresas[S.empresa] || {}).centros || centrosPorDefecto(S.empresa); // centros de coste de la empresa
   // 1) la hoja de la empresa seleccionada, tal cual el Excel
   let t1;
   if (!r) {
     const hay = delAño.filter((x) => x.mes === mes).map((x) => x.siglas).join(', ');
     t1 = `<div class="warn">No hay hoja de <b>${esc(S.empresa || '—')}</b> en ${mesTxt}. Hojas de ese mes: ${esc(hay || 'ninguna')}. La hoja se asigna a la empresa por sus siglas (código de empresa).</div>`;
   } else {
-    t1 = `<h3>${esc(r.empresa)} · resumen contable de nómina · ${mesTxt}</h3><div class="scroll"><table class="t"><tr><th>Concepto</th>${r.centros.map((c) => `<th class="r">${esc(c.c)}<small class="sub">${esc(c.n)}${c.cod ? ' · ' + esc(c.cod) : ''}</small></th>`).join('')}<th class="r">TOTALES</th></tr>
+    t1 = `<h3>${esc(r.empresa)} · resumen contable de nómina · ${mesTxt}</h3><div class="scroll"><table class="t"><tr><th>Concepto</th>${r.centros.map((c) => `<th class="r">${esc(c.c)}<small class="sub">${esc(c.n)}${(c.cod || codigoCentro(listaCC, c.n)) ? ' · ' + esc(c.cod || codigoCentro(listaCC, c.n)) : ''}</small></th>`).join('')}<th class="r">TOTALES</th></tr>
       ${r.filas.map((f) => `<tr class="${['base', 'irpf', 'totss', 'liq', 'dev'].includes(f.id) ? 'nb' : ''}"><td>${esc(f.k)}</td>${f.v.map((v) => `<td class="r">${v ? fmt(v) : '<span class="rz0">–</span>'}</td>`).join('')}<td class="r"><b>${f.t ? fmt(f.t) : '<span class="rz0">–</span>'}</b></td></tr>`).join('')}</table></div>
       <div class="bar noprint" style="margin-top:8px"><span class="muted">Para el modelo 111 de ${mesTxt}: base imponible (casillas 02+05) <b>${fmt(tot(r, 'base') || 0)}</b> · retenciones nóminas (03+06) <b>${fmt(tot(r, 'irpf') || 0)}</b></span><span class="sp"></span><button class="btn" id="nom111" data-nclave="${esc(clave(r))}">Copiar al 111 de este mes</button></div>`;
   }
@@ -249,14 +253,14 @@ function vNominas() {
   // 3) todas las empresas del mes
   const delMes = delAño.filter((x) => x.mes === mes);
   const t3 = `<h3>Todas las empresas · ${mesTxt}</h3><div class="scroll">${tabla2(delMes.map((x) => [`${x.siglas} · ${x.empresa}`, x]), 'Empresa')}</div>`;
-  return `${barra}${t1}${t2}${t3}`;
+  return modo === 'cos' ? `${barra}${t2}${t3}` : `${barra}${t1}`;
 }
 const r2n = (x) => Math.round(x * 100) / 100;
 function vSeguridadSocial() {
-  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas() : ''}`;
+  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste']];
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
 const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
@@ -267,6 +271,15 @@ function vEmpresaPag() {
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
   const nueva = S.empresa ? '' : `<div class="card noprint"><label class="fld"><span>Código de empresa (el de los archivos D365, p. ej. HER) · indícalo primero para crearla</span><input id="nuevaEmp" placeholder="HER" size="10" style="max-width:160px;text-transform:uppercase"></label></div>`;
   const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
+  if (S.empTab === 'cc') {
+    const lista = e.centros || centrosPorDefecto(S.empresa);
+    return `${cab}<div class="card"><h3 style="margin-top:0">Centros de coste de las nóminas</h3>
+      <div class="muted noprint">Cada centro de trabajo de la empresa y su centro de coste (dimensión) en D365. Es la lista de «CENTRO COSTES POR EMPRESA»; las nóminas la usan para poner el código a cada columna del Excel.</div>
+      <table class="t" style="margin-top:8px"><tr><th>Centro de trabajo</th><th>Centro de coste (código)</th><th class="noprint"></th></tr>
+      ${lista.map((c, i) => `<tr><td><input data-cc="${i}|n" value="${esc(c.n)}" size="36"></td><td><input data-cc="${i}|cod" value="${esc(c.cod)}" size="14"></td><td class="noprint"><button class="btn" data-ccdel="${i}">Quitar</button></td></tr>`).join('')}
+      ${lista.length ? '' : '<tr><td colspan="3" class="muted">Esta empresa no tiene centros de coste en la lista. Añade el primero.</td></tr>'}</table>
+      <div class="bar noprint" style="margin-top:8px"><button class="btn p" id="ccAdd">Añadir centro</button>${e.centros ? '<button class="btn" id="ccReset">Volver a la lista original</button>' : '<span class="muted">Lista original sin modificar.</span>'}</div></div>`;
+  }
   if (S.empTab === 'cta') {
     const sel = e.ctas || {}, extra_ = e.ctasExtra || [];
     // Solo las cuentas indicadas por el usuario (D365 FO) más las que añada a mano
@@ -571,6 +584,15 @@ function enlazar() {
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
+  // Centros de coste de la empresa
+  const ccLista = () => { const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return null; } return (e.centros ||= centrosPorDefecto(S.empresa)); };
+  A.querySelectorAll('[data-cc]').forEach((i) => (i.onchange = async () => {
+    const l = ccLista(); if (!l) { i.value = ''; return; }
+    const [n, campo] = i.dataset.cc.split('|'); l[+n][campo] = campo === 'cod' ? i.value.trim().toUpperCase() : i.value.trim(); await guardar(); toast('Guardado');
+  }));
+  A.querySelectorAll('[data-ccdel]').forEach((b) => (b.onclick = async () => { const l = ccLista(); if (!l) return; l.splice(+b.dataset.ccdel, 1); await guardar(); render(); }));
+  on('#ccAdd', 'onclick', async () => { const l = ccLista(); if (!l) return; l.push({ n: '', cod: '' }); await guardar(); render(); });
+  on('#ccReset', 'onclick', async () => { const e = emp(); if (!e || !confirm('¿Volver a la lista original de centros de coste de esta empresa?')) return; delete e.centros; await guardar(); render(); });
   // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
   on('#nomElegir', 'onclick', () => $('#nomFile').click());
   on('#nomFile', 'onchange', async (ev) => {
