@@ -378,3 +378,16 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 .aeat { font-size: 16px; }
 .cs i, .cs b, .cs input, .vv, .tx, .g2 .lb, .ck { font-size: 16px; }
 .fld small, .g2 .hh { font-size: 13.5px; }
+
+/* modelos AEAT: esquinas redondeadas, como el resto de la aplicación */
+.aeat { border-radius: 18px; overflow: hidden; border-color: #cfe6f5; }
+.ahd { border-radius: 18px 18px 0 0; }
+.ahd .tt { border-radius: 0; }
+.nj { border-radius: 14px; }
+.asec { border-radius: 16px; }
+.asec .stab { border-radius: 10px; top: -12px; padding: 1px 16px; }
+.cs { border-radius: 10px; overflow: hidden; border-color: #9fc4de; }
+.cs i { border-right-color: #9fc4de; }
+.vv, .tx { border-radius: 10px; border-color: #9fc4de; }
+.cs.k:hover, .cs.sel { outline-offset: -1px; }
+.chks input[type=checkbox], .ck input[type=checkbox] { border-radius: 4px; }
