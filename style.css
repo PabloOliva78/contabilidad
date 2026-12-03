@@ -339,3 +339,7 @@ table.libro td[contenteditable] { cursor: text; }
 table.libro td[contenteditable]:hover { background: #f0f8fe; }
 table.libro td[contenteditable]:focus { outline: 2px solid #4aa3df; outline-offset: -2px; background: #fff; white-space: normal; }
 table.libro td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
+
+/* cabecera y fila de filtros fijas al desplazarse por el libro */
+table.libro tr:first-child th { position: sticky; top: 0; z-index: 3; }
+table.libro tr.frow th { position: sticky; top: var(--hl, 36px); z-index: 2; background: #f5fafd; }

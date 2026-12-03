@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.89', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.90', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -801,6 +801,8 @@ function render() {
   }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>
   <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA} · <a class="lnk" id="resetAnchos">Restablecer anchos</a></div>`;
   ultimaVista = S.vista;
+  // alto de la cabecera del libro, para que la fila de filtros quede pegada justo debajo al desplazarse
+  document.querySelectorAll('table.libro').forEach((t) => t.style.setProperty('--hl', t.rows[0].offsetHeight + 'px'));
   enlazar();
   aplicarAnchos();
   postRender();
