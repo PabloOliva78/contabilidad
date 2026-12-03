@@ -5,6 +5,7 @@ import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, g
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
 import { datosMeses, htmlResumenes } from './resumenes.js';
+import { leerPdf as leerPdfLib } from './leerpdf.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,7 +16,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.43', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.44', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -329,6 +330,18 @@ function vResumenes() {
     <span class="muted">Importes por mes a partir de los libros cargados; el 111 usa además las casillas manuales de nóminas de cada mes.</span></div>
    <div class="resg">${htmlResumenes(meses, año, fmt, esc)}</div>`;
 }
+// Casilla del resultado de cada modelo (el importe que se registra)
+const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 303: '71', 349: '02' };
+// Lector de PDF: pdf.js se descarga la primera vez que hace falta
+let _pdfjs = null;
+async function leerPdfAEAT(file) {
+  if (!_pdfjs) {
+    _pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs');
+    _pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs';
+  }
+  const doc = await _pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  return leerPdfLib(doc);
+}
 // Registro de autoliquidaciones presentadas (por empresa)
 const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'Intrastat'];
 function vPresentadas() {
@@ -575,17 +588,29 @@ function enlazar() {
   // PDFs: guardar y abrir
   const pdfEntrada = async (files) => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
-    let n = 0;
+    let n = 0, dup = 0;
     for (const f of files) {
       if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      // 1) leer el justificante (modelo, periodo, fecha, nº de justificante) y las casillas
+      let L = null;
+      try { L = await leerPdfAEAT(f); } catch (err) { console.warn('No se pudo leer', f.name, err); }
+      // 2) a qué empresa pertenece: por el NIF del declarante
+      const nifPdf = (L && L.devengo.nif) || '';
+      const destino = Object.keys(estado.empresas).find((k) => nifPdf && (estado.empresas[k].nif || '').toUpperCase().replace(/^ES/, '') === nifPdf) || S.empresa;
+      const ed = estado.empresas[destino] || e;
+      if (L && L.registro.justificante && (ed.presentadas || []).some((p) => p.just === L.registro.justificante)) { dup++; continue; }
       await guardarPdf(id, f);
-      const modelo = (MODELOS_PRES.find((m) => new RegExp(`(^|[^0-9])${m}([^0-9]|$)`, 'i').test(f.name)) || '');
-      const per = (/(\d{1,2}[T]|0A|[123]P|\d{2})[-_ /]?(20\d{2})/i.exec(f.name) || []);
-      (e.presentadas ||= []).push({ modelo: modelo || '303', periodo: per[0] ? per[0].replace(/[_ ]/, '/') : '', fecha: new Date(f.lastModified || Date.now()).toISOString().slice(0, 10), resultado: 'A ingresar', importe: 0, just: '', pdf: id, pdfNombre: f.name });
+      const modelo = (L && L.registro.modelo) || (MODELOS_PRES.find((m) => new RegExp(`(^|[^0-9])${m}([^0-9]|$)`, 'i').test(f.name)) || '');
+      const per = L ? [L.devengo.periodo, L.devengo.ejercicio].filter(Boolean).join('/') : '';
+      const tipo = (L && L.registro.tipo) || '';
+      const res = /DEVOLUCI/i.test(tipo) ? 'A devolver' : /NEGATIVA|SIN ACTIVIDAD|CERO/i.test(tipo) ? 'Negativa' : /COMPENSA/i.test(tipo) ? 'A compensar' : 'A ingresar';
+      const cs = (L && L.casillas) || {};
+      const importe = cs[CASILLA_IMPORTE[modelo]] ?? 0;
+      (ed.presentadas ||= []).push({ modelo: modelo || '303', periodo: per, fecha: (L && L.registro.fecha) || new Date(f.lastModified || Date.now()).toISOString().slice(0, 10), resultado: res, importe, just: (L && L.registro.justificante) || '', pdf: id, pdfNombre: f.name, leido: !!L, casillas: cs, expediente: L ? L.registro.expediente : '', csv: L ? L.registro.csv : '', presentador: L ? L.registro.presentador : '', nif: nifPdf });
       n++;
     }
-    await guardar(); render(); toast(n ? `${n} PDF guardado${n > 1 ? 's' : ''}` : 'Solo se admiten archivos PDF');
+    await guardar(); render(); toast(n ? `${n} PDF guardado${n > 1 ? 's' : ''} y leído${n > 1 ? 's' : ''}${dup ? ` · ${dup} repetido${dup > 1 ? 's' : ''}` : ''}` : dup ? `${dup} PDF ya registrado${dup > 1 ? 's' : ''}` : 'Solo se admiten archivos PDF');
   };
   on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
   on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
