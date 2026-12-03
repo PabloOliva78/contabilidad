@@ -305,3 +305,6 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14
 .rcdes select { font-size: 12px; padding: 2px 8px; }
 
 details.rcalc { margin: 4px 0 8px 0; } details.rcalc > summary { cursor: pointer; font-size: 12px; color: #2f84c0; font-weight: 600; }
+
+/* tipografía del programa: Soria si el archivo está en fuentes/, y si no Poppins */
+body, input, select, button, textarea { font-family: 'Soria', 'Poppins', sans-serif; }

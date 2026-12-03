@@ -8,7 +8,11 @@ const r2 = (x) => Math.round(x * 100) / 100;
 const partes = (s) => String(s || '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
 export const FORMULA_OK = /^[+-]?C(?:[1-9]|1[0-2])(?:[+-]C(?:[1-9]|1[0-2]))*$/;
 const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const FLUJO = ['Debe', 'Haber', 'Suma', 'Resta', 'Importe de nómina', 'Importe de impuesto'];
+const FLUJO = ['Debe', 'Haber', 'Suma', 'Resta', 'Importe de nómina', 'Importe de impuesto', 'Fórmula del mes'];
+// columnas «Fórmula del mes»: se calculan con los valores de las demás columnas del mismo mes (sin acumular); dos pasadas por si unas dependen de otras
+function aplicarFormulas(cols, vals) {
+  for (let pasada = 0; pasada < 2; pasada++) cols.forEach((c, i) => { if (c.tipo === 'Fórmula del mes' && c.form) { const v = evaluar(c.form, vals); if (v !== null) vals[i] = v; } });
+}
 
 // valor de una fórmula del tipo C1+C2-C3 con los valores de la fila (los vacíos cuentan como 0)
 export function evaluar(form, vals) {
@@ -39,7 +43,8 @@ export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen }) {
   const conPref = movs.map((m) => ({ m, pref: prefijoAsiento(m, sigla).toUpperCase() }));
   // apertura: lo ocurrido en ejercicios anteriores, calculado con las mismas columnas y fórmulas
   const previo = conPref.filter((x) => +String(x.m.fecha).slice(0, 4) < +ej);
-  const vPrev = valoresAsientos(cols, previo), netoPrev = r2(previo.reduce((a, x) => a + x.m.debe - x.m.haber, 0));
+  const vPrev = valoresAsientos(cols, previo); aplicarFormulas(cols, vPrev);
+  const netoPrev = r2(previo.reduce((a, x) => a + x.m.debe - x.m.haber, 0));
   const acum = cols.map((c, i) => (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado' ? (c.form ? (evaluar(c.form, vPrev.map((v) => v || 0)) ?? netoPrev) : netoPrev) : 0));
   const apertura = acum.slice();
   const filas = [];
@@ -52,6 +57,7 @@ export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen }) {
       if (t === 'Importe de nómina' && c.nomi && origen && origen.nomina) vals[i] = origen.nomina(mes + desfase, c.nomi);
       else if (t === 'Importe de impuesto' && c.imp && origen && origen.impuesto) vals[i] = origen.impuesto(c.imp, mes + desfase);
     });
+    aplicarFormulas(cols, vals);
     // saldo y acumulado: movimiento del mes (con su fórmula) sumado al saldo anterior
     cols.forEach((c, i) => {
       if (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') {

@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.78', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.79', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -479,7 +479,7 @@ function vEmpresaPag() {
     // Solo las cuentas indicadas por el usuario (D365 FO) más las que añada a mano
     const todas = [...CUENTAS_D365, ...extra_.map((x) => ({ ...x, propia: true }))];
     const nSel = todas.filter((x) => sel[x.c]).length;
-    const TIPOS =['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado', 'Importe de impuesto', 'Importe de nómina'];
+    const TIPOS =['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado', 'Importe de impuesto', 'Importe de nómina', 'Fórmula del mes'];
     const IMPUESTOS = [...new Set([...IMPUESTOS_BASE, ...(e.impuestos || []).map((t) => t.nombre || t)])];
     // Resumen contable de la cuenta: hasta 12 columnas (siglas de los asientos, tipo y cómo se forma)
     const resumen = (x) => {
@@ -495,7 +495,7 @@ function vEmpresaPag() {
         ${fila('nomi', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nomi"><option value="">— elegir concepto —</option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
         <div class="rcl">Importe de la nómina (mes de la liquidación)</div>${Array.from({ length: 12 }, (_, i) => `<div class="rcv" data-rcv="${esc(x.c)}|${i}">${valorNominaTxt(col(i).nomi, desf)}</div>`).join('')}
         ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value="">— elegir impuesto —</option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}
-        ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
+        ${fila('form', 'Cómo se calcula (fórmula del mes / saldo / acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div>
       <div class="rcdes">Mes del importe: <select data-rd="${esc(x.c)}"><option value="0" ${desf === 0 ? 'selected' : ''}>el de la liquidación del mismo mes</option><option value="-1" ${desf === -1 ? 'selected' : ''}>el de la liquidación del mes anterior (el pago se hace al mes siguiente)</option></select>
        <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf) : ''}</details>`;
@@ -1200,7 +1200,7 @@ function enlazar() {
     if (campo === 'nomi') { const cel = A.querySelector(`[data-rcv="${c}|${n}"]`); if (cel) cel.innerHTML = valorNominaTxt(v, desfaseDe(e, c)); }
     await guardar();
     if (campo === 'tipo') {
-      const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v));
+      const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(v));
     }
     toast('Guardado');
   }));
