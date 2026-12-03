@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.71', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.72', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -326,6 +326,8 @@ function vSeguridadSocial() {
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
 const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
+// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
+const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador'];
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
 // Usuarios y roles: los gestiona el servidor (modo «Otro servidor»); aquí solo se administran si eres administrador
 async function cargarUsuarios() {
@@ -407,7 +409,7 @@ function vEmpresaPag() {
     const todas = [...CUENTAS_D365, ...extra_.map((x) => ({ ...x, propia: true }))];
     const nSel = todas.filter((x) => sel[x.c]).length;
     const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado', 'Importe de impuesto'];
-    const IMPUESTOS = (e.impuestos || []).map((t) => t.nombre || t); // se crearán en una pestaña más adelante
+    const IMPUESTOS = [...new Set([...IMPUESTOS_BASE, ...(e.impuestos || []).map((t) => t.nombre || t)])];
     // Resumen contable de la cuenta: hasta 12 columnas (siglas de los asientos, tipo y cómo se forma)
     const resumen = (x) => {
       const rc = (e.resumen || {})[x.c] || [];
@@ -418,7 +420,7 @@ function vEmpresaPag() {
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
-        ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp" ${col(i).tipo === 'Importe de impuesto' && IMPUESTOS.length ? '' : 'disabled'} title="${IMPUESTOS.length ? '' : 'Todavía no hay impuestos: se crearán en la pestaña de impuestos'}">${IMPUESTOS.length ? '<option value="">—</option>' : '<option value="">(sin impuestos creados)</option>'}${IMPUESTOS.map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
+        ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value="">— elegir impuesto —</option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}
         ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div></details>`;
     };
@@ -1059,6 +1061,13 @@ function enlazar() {
     const [c, n, campo] = i.dataset.rc.split('|');
     const arr = ((e.resumen ||= {})[c] ||= Array.from({ length: 12 }, () => ({})));
     let v = i.value.trim();
+    if (campo === 'imp' && v === '__nuevo__') { // alta de un impuesto propio
+      const nom = (prompt('Nombre del nuevo impuesto:') || '').trim();
+      if (!nom) { render(); return; }
+      if (![...IMPUESTOS_BASE, ...(e.impuestos || []).map((t) => t.nombre || t)].includes(nom)) (e.impuestos ||= []).push(nom);
+      v = nom; arr[+n].imp = v; if (!arr[+n].tipo) arr[+n].tipo = 'Importe de impuesto';
+      await guardar(); render(); toast('Impuesto añadido'); return;
+    }
     if (campo === 'form' && v) {
       // fórmula del tipo C1+C2-C3-C4 (solo columnas C1..C12 con + y -)
       v = v.toUpperCase().replace(/\s+/g, '').replace(/−/g, '-');
@@ -1068,11 +1077,12 @@ function enlazar() {
       if (!ok) { toast('Fórmula no válida: usa C1…C12 con + y −, p. ej. C1+C2-C3-C4'); }
       else if (propia) { toast(`La fórmula de la columna ${+n + 1} no puede usarse a sí misma`); }
     }
-    arr[+n][campo] = v; await guardar();
+    arr[+n][campo] = v;
+    // al elegir un impuesto, la columna pasa a «Importe de impuesto» si no tenía otro tipo
+    if (campo === 'imp' && v && !arr[+n].tipo) { arr[+n].tipo = 'Importe de impuesto'; const t = A.querySelector(`[data-rc="${c}|${n}|tipo"]`); if (t) t.value = 'Importe de impuesto'; }
+    await guardar();
     if (campo === 'tipo') {
       const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v));
-      const s = A.querySelector(`[data-rc="${c}|${n}|imp"]`); if (s) s.disabled = !(v === 'Importe de impuesto' && (e.impuestos || []).length);
-      if (v === 'Importe de impuesto' && !(e.impuestos || []).length) toast('Aún no hay impuestos: los crearás en una pestaña más adelante');
     }
     toast('Guardado');
   }));
