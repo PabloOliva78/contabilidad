@@ -14,7 +14,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.37', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.38', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -211,7 +211,7 @@ function vEmpresaPag() {
     // Solo las cuentas indicadas por el usuario (D365 FO) más las que añada a mano
     const todas = [...CUENTAS_D365, ...extra_.map((x) => ({ ...x, propia: true }))];
     const nSel = todas.filter((x) => sel[x.c]).length;
-    const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo'];
+    const TIPOS = ['', 'Debe', 'Haber', 'Suma', 'Resta', 'Saldo cuenta', 'Acumulado'];
     // Resumen contable de la cuenta: hasta 12 columnas (siglas de los asientos, tipo y cómo se forma)
     const resumen = (x) => {
       const rc = (e.resumen || {})[x.c] || [];
@@ -222,7 +222,7 @@ function vEmpresaPag() {
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
-        ${fila('form', 'Cómo se forma', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="p. ej. C1 − C2">`)}
+        ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div></details>`;
     };
     const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>${resumen(x)}</div>`;
@@ -530,7 +530,19 @@ function enlazar() {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); i.value = ''; return; }
     const [c, n, campo] = i.dataset.rc.split('|');
     const arr = ((e.resumen ||= {})[c] ||= Array.from({ length: 12 }, () => ({})));
-    arr[+n][campo] = i.value.trim(); await guardar(); toast('Guardado');
+    let v = i.value.trim();
+    if (campo === 'form' && v) {
+      // fórmula del tipo C1+C2-C3-C4 (solo columnas C1..C12 con + y -)
+      v = v.toUpperCase().replace(/\s+/g, '').replace(/−/g, '-');
+      const ok = /^[+-]?C(?:[1-9]|1[0-2])(?:[+-]C(?:[1-9]|1[0-2]))*$/.test(v);
+      const propia = new RegExp(`(^|[+-])C${+n + 1}(?![0-9])`).test(v);
+      i.value = v; i.classList.toggle('bad', !ok || propia);
+      if (!ok) { toast('Fórmula no válida: usa C1…C12 con + y −, p. ej. C1+C2-C3-C4'); }
+      else if (propia) { toast(`La fórmula de la columna ${+n + 1} no puede usarse a sí misma`); }
+    }
+    arr[+n][campo] = v; await guardar();
+    if (campo === 'tipo') { const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado'].includes(v)); }
+    toast('Guardado');
   }));
   const masivo = (v) => async () => {
     if (!emp()) { toast('Primero indica el código de la empresa'); return; }
@@ -577,6 +589,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
