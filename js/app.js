@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.18', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.19', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -317,10 +317,13 @@ function render() {
   const hayDatos = S.empresa && S.sel;
   const d = hayDatos ? datos() : null;
   let cuerpo;
-  if (S.vista === 'importar' || !hayDatos) cuerpo = vImportar();
-  else if (S.vista === 'libros') cuerpo = vLibrosPag(d);
-  else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
-  else cuerpo = vAutoliqPag(d);
+  // Sin datos también se pinta el armazón (pestañas y formularios vacíos) con un aviso
+  const vacio = { meses: [], ...procesar([]) };
+  const sinDatos = '<div class="warn noprint">Todavía no hay datos: <a class="lnk" data-v="importar">importa los libros de IVA</a> y esta página se rellenará.</div>';
+  if (S.vista === 'importar') cuerpo = vImportar();
+  else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
+  else if (S.vista === 'empresa') cuerpo = S.empresa ? vEmpresaPag() : `<h2>Empresa</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${sinDatos.replace('importa los libros de IVA', 'importa un libro de IVA (así se crea la empresa)')}`;
+  else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
    <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
@@ -408,6 +411,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 

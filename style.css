@@ -199,3 +199,5 @@ tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3
 .logo img { max-width: 100%; max-height: 82px; }
 .logo em { color: #999; font-size: 12px; }
 
+
+.lnk { color: #2f84c0; font-weight: 600; cursor: pointer; text-decoration: underline; }
