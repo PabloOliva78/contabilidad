@@ -10,6 +10,7 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar } from './calculo.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
+import { leerSII, leerCsv, vigente } from './sii.js';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
 import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js';
 
@@ -22,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.97', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.98', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -217,7 +218,7 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', '']];
+const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -338,6 +339,45 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
 const r2n = (x) => Math.round(x * 100) / 100;
 function vSeguridadSocial() {
   return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
+}
+// ---------- Libros agregados SII: libros registro de emitidas y recibidas descargados de la Sede de la AEAT ----------
+const SII_TABS = [['imp', 'Importar'], ['E', 'Emitidas'], ['R', 'Recibidas']];
+const siiDe = (emp, sentido) => Object.entries(estado.sii || {}).filter(([, x]) => x.empresa === emp && (!sentido || x.sentido === sentido));
+function vSii() {
+  const cab = `<h2>Libros agregados SII${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('sii', SII_TABS, S.siiTab || 'imp', 'data-sii')}`;
+  if (!S.empresa) return cab + '<div class="warn">Elige o crea una empresa para cargar sus libros del SII.</div>';
+  const tab = S.siiTab || 'imp';
+  if (tab === 'imp') {
+    const lista = siiDe(S.empresa);
+    return `${cab}<div class="bar"><span class="muted">Descarga de la Sede de la AEAT (Consulta de facturas emitidas / recibidas) en Excel o CSV. Se añade a <b>${esc(S.empresa)}</b>; el tipo (emitidas o recibidas) se reconoce por las columnas.</span></div>
+    <div id="dropSii" class="drop">Arrastra aquí los .xlsx o .csv del SII o <button class="btn p" id="siiElegir">Elegir archivos</button><input id="siiFile" type="file" accept=".xlsx,.csv" multiple hidden></div>
+    <h3>Cargado</h3>${lista.length ? `<table class="t"><tr><th>Libro</th><th>Archivo</th><th class="r">Registros</th><th class="r">Base</th><th class="r">Cuota</th><th></th></tr>
+    ${lista.map(([k, x]) => `<tr><td>${x.sentido === 'E' ? 'Emitidas' : 'Recibidas'}</td><td>${esc(x.archivo)}</td><td class="r">${x.registros.length}</td><td class="r">${fmt(r2n(x.registros.filter(vigente).reduce((a, r) => a + r.base, 0)))}</td><td class="r">${fmt(r2n(x.registros.filter(vigente).reduce((a, r) => a + r.cuota, 0)))}</td><td><button class="btn" data-siidel="${esc(k)}">Quitar</button></td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}`;
+  }
+  // un registro por factura (si un archivo repite una factura, vale la del último)
+  const mapa = new Map();
+  for (const [, x] of siiDe(S.empresa, tab)) for (const r of x.registros) mapa.set([r.ej, r.per, r.factura, r.nif].join('|'), r);
+  const todos = [...mapa.values()];
+  if (!todos.length) return `${cab}<div class="warn">No hay libro de ${tab === 'E' ? 'emitidas' : 'recibidas'} cargado: usa la pestaña Importar.</div>`;
+  const F = S.siiF || (S.siiF = { ej: '', per: '', q: '', est: '' });
+  const ejs = [...new Set(todos.map((r) => r.ej))].sort(), pers = [...new Set(todos.filter((r) => !F.ej || String(r.ej) === F.ej).map((r) => r.per))].sort();
+  const ests = [...new Set(todos.map((r) => r.estado).filter(Boolean))].sort(), q = F.q.toLowerCase().trim();
+  const vis = todos.filter((r) => (!F.ej || String(r.ej) === F.ej) && (!F.per || r.per === F.per) && (!F.est || r.estado === F.est)
+    && (!q || [r.factura, r.nif, r.nombre, r.tipo].some((s) => String(s).toLowerCase().includes(q))));
+  const agg = new Map();
+  for (const r of vis.filter(vigente)) { const k = `${r.ej}|${r.per}`; const a = agg.get(k) || { ej: r.ej, per: r.per, n: 0, base: 0, cuota: 0, ded: 0 }; a.n++; a.base += r.base; a.cuota += r.cuota; a.ded += r.deducible; agg.set(k, a); }
+  const filasAgg = [...agg.values()].sort((a, b) => a.ej - b.ej || String(a.per).localeCompare(b.per));
+  const tot = filasAgg.reduce((a, x) => ({ n: a.n + x.n, base: a.base + x.base, cuota: a.cuota + x.cuota, ded: a.ded + x.ded }), { n: 0, base: 0, cuota: 0, ded: 0 });
+  const sel = (id, v, ops, ph) => `<select id="${id}"><option value="">${ph}</option>${ops.map((o) => `<option ${String(o) === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  const conDed = tab === 'R';
+  return `${cab}<div class="bar">${sel('siiEj', F.ej, ejs, 'Todos los ejercicios')} ${sel('siiPer', F.per, pers, 'Todos los periodos')} ${sel('siiEst', F.est, ests, 'Todos los estados')}
+    <input id="siiQ" type="search" placeholder="Buscar factura, NIF, nombre, tipo" value="${esc(F.q)}" size="30"><span class="sp"></span><span class="muted">${vis.length} registros</span></div>
+  <h3>Agregado por periodo (sin anuladas)</h3><div class="scroll"><table class="t"><tr><th>Ejercicio</th><th>Periodo</th><th class="r">Facturas</th><th class="r">Base</th><th class="r">Cuota</th>${conDed ? '<th class="r">Cuota deducible</th>' : ''}</tr>
+  ${filasAgg.map((x) => `<tr><td>${x.ej}</td><td>${esc(x.per)}</td><td class="r">${x.n}</td><td class="r">${fmt(r2n(x.base))}</td><td class="r">${fmt(r2n(x.cuota))}</td>${conDed ? `<td class="r">${fmt(r2n(x.ded))}</td>` : ''}</tr>`).join('')}
+  <tr class="nb"><td><b>Total</b></td><td></td><td class="r"><b>${tot.n}</b></td><td class="r"><b>${fmt(r2n(tot.base))}</b></td><td class="r"><b>${fmt(r2n(tot.cuota))}</b></td>${conDed ? `<td class="r"><b>${fmt(r2n(tot.ded))}</b></td>` : ''}</tr></table></div>
+  <h3>Facturas</h3><div class="scroll"><table class="t rsz libro"><tr><th>Ejercicio</th><th>Periodo</th><th>Factura</th><th>Fecha</th><th>NIF</th><th>Nombre</th><th>Tipo</th><th>Estado</th><th class="r">Base</th><th class="r">Cuota</th>${conDed ? '<th class="r">Deducible</th>' : ''}</tr>
+  ${vis.slice(0, 1500).map((r) => `<tr class="${vigente(r) ? '' : 'muted'}"><td>${r.ej ?? ''}</td><td>${esc(r.per)}</td><td>${esc(r.factura)}</td><td>${fechaES(r.fecha)}</td><td>${esc(r.nif)}</td><td>${esc(r.nombre)}</td><td>${esc(r.tipo)}</td><td>${esc(r.estado)}</td><td class="r">${fmt(r.base)}</td><td class="r">${fmt(r.cuota)}</td>${conDed ? `<td class="r">${fmt(r.deducible)}</td>` : ''}</tr>`).join('')}</table></div>
+  ${vis.length > 1500 ? `<div class="muted">Mostrando 1500 de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
 const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
@@ -793,6 +833,7 @@ function render() {
   else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
   else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else if (S.vista === 'ss') cuerpo = vSeguridadSocial();
+  else if (S.vista === 'sii') cuerpo = vSii();
   else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
@@ -981,6 +1022,47 @@ function enlazar() {
     x['02'] = tot(r, 'base') || 0; x['03'] = tot(r, 'irpf') || 0;
     await guardar(); toast(`Copiado al modelo 111 de ${MESES[r.mes - 1]} ${r.ej}`);
   });
+  // Libros agregados SII
+  A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
+  const siiRe = (k, v) => { (S.siiF ||= { ej: '', per: '', q: '', est: '' })[k] = v; if (k === 'ej') S.siiF.per = ''; render(); };
+  on('#siiEj', 'onchange', (ev) => siiRe('ej', ev.target.value));
+  on('#siiPer', 'onchange', (ev) => siiRe('per', ev.target.value));
+  on('#siiEst', 'onchange', (ev) => siiRe('est', ev.target.value));
+  const bq = $('#siiQ'); if (bq) bq.oninput = (ev) => { const p = ev.target.selectionStart; (S.siiF ||= {}).q = ev.target.value; render(); const n = $('#siiQ'); n.focus(); try { n.setSelectionRange(p, p); } catch {} };
+  on('#siiElegir', 'onclick', () => $('#siiFile').click());
+  on('#siiFile', 'onchange', (ev) => importarSii([...ev.target.files]));
+  const dsi = $('#dropSii');
+  if (dsi) {
+    dsi.ondragover = (ev) => { ev.preventDefault(); dsi.classList.add('over'); };
+    dsi.ondragleave = () => dsi.classList.remove('over');
+    dsi.ondrop = (ev) => { ev.preventDefault(); dsi.classList.remove('over'); importarSii([...ev.dataTransfer.files]); };
+  }
+  A.querySelectorAll('[data-siidel]').forEach((b) => (b.onclick = async () => {
+    if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
+    if (!confirm('¿Quitar este libro del SII cargado?')) return;
+    delete estado.sii[b.dataset.siidel]; await guardar(); render();
+  }));
+  async function importarSii(files) {
+    if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
+    let ok = 0, ult = '';
+    for (const f of files) {
+      try {
+        let r = null;
+        if (/\.csv$/i.test(f.name)) {
+          const buf = await f.arrayBuffer();
+          let t = new TextDecoder('utf-8').decode(buf);
+          if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf); // la sede suele dar el CSV en ANSI
+          r = leerSII(leerCsv(t));
+        } else for (const h of await leerXlsxHojas(await f.arrayBuffer())) { r = leerSII(h.filas); if (r) break; }
+        if (!r) { toast(`${f.name}: no parece un libro del SII (faltan las columnas Nº Serie + Nº Factura, Ejercicio y Periodo)`); continue; }
+        (estado.sii ||= {})[`${S.empresa}|${r.sentido}|${f.name}`] = { empresa: S.empresa, sentido: r.sentido, archivo: f.name, registros: r.registros };
+        const ej = r.registros.find((x) => x.ej)?.ej;
+        copiaDoc({ empresa: S.empresa, ej, tipo: 'SII', nombre: f.name }, f);
+        ok++; ult = r.sentido;
+      } catch (err) { toast(`No se pudo leer ${f.name}: ${err.message}`); }
+    }
+    if (ok) { S.siiTab = ult; await guardar(); render(); toast(`${ok} libro${ok === 1 ? '' : 's'} del SII importado${ok === 1 ? '' : 's'}`); }
+  }
   A.querySelectorAll('[data-ss]').forEach((e) => (e.onclick = () => { S.ssTab = e.dataset.ss; render(); }));
   A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = async () => { S.empTab = e.dataset.emp; if (S.empTab === 'usr') await cargarUsuarios(); render(); }));
   // Usuarios y roles (solo administrador, en el servidor)
