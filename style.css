@@ -406,3 +406,11 @@ body, input, select, button, textarea, .aeat, .aeat .ahd .ag b { font-family: 'K
 /* KG Perfect Penmanship también en los textos de código; solo el árbol de carpetas conserva su letra monoespaciada */
 code, kbd, samp, pre { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
 pre.arbol, pre.arbol * { font-family: Consolas, 'Courier New', monospace; }
+
+/* texto en azul oscuro, no en negro */
+:root { --tinta: #153e66; }
+body, .nav a, .aeat, .resm td, .cb i, .tx, .vv { color: var(--tinta); }
+input, select, textarea, button { color: var(--tinta); }
+input::placeholder, textarea::placeholder { color: #7a9cbc; }
+h1, h2, h3, strong, b { color: inherit; }
+.top select option, .tb .n, .nav .n { color: var(--tinta); }
