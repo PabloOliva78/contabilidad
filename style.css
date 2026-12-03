@@ -317,3 +317,8 @@ h2 { font-size: 30px; } h3 { font-size: 22px; }
 
 /* cajas con tablas: se pueden ensanchar y estrechar arrastrando la esquina inferior derecha */
 .scroll { resize: horizontal; max-width: 100%; min-width: 240px; }
+
+/* la caja de la tabla se ajusta a su contenido (no al ancho de la pantalla); si la ensanchas a mano puede ser más grande que la pantalla */
+.scroll { width: fit-content; max-width: 100%; }
+.scroll[style*="width"] { max-width: none; }
+.scroll > table.t:not(.rsz) { width: auto; min-width: 100%; }
