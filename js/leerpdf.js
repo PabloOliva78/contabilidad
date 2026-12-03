@@ -4,7 +4,7 @@
 
 const NUM = /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/;
 const esValor = (s) => NUM.test(s);
-const ID = /^\d{1,3}$/;
+const ID = /^\d{1,5}$/;
 
 async function items(page) {
   const c = await page.getTextContent();
@@ -32,7 +32,7 @@ export function casillas(its) {
     if (!c) c = ids.filter((d) => d.y > v.y && d.y - v.y <= 16 && d.x <= v.x + v.w && d.x >= v.x - 80).sort((a, b) => (a.y - v.y) - (b.y - v.y) || b.x - a.x)[0];
     if (!c) continue;
     const n = v.s.includes(',') || v.s.includes('.') ? parseFloat(v.s.replace(/\./g, '').replace(',', '.')) : parseInt(v.s, 10);
-    const k = c.s.padStart(2, '0');
+    const k = c.s.length <= 2 ? c.s.padStart(2, '0') : c.s;
     if (!(k in out)) out[k] = n; // la primera (más cercana) manda
   }
   return out;
@@ -109,18 +109,82 @@ function leerA22(pags) {
     casillas: c,
   };
 }
+// 583 (impuesto sobre el valor de la producción de energía eléctrica): suma de las instalaciones del detalle
+function leer583(pags) {
+  const t = pags.flatMap((its) => lineas(its).map(texto)), T = t.join('\n');
+  const f = /presentada el día:\s*\|\s*(\d{2})-(\d{2})-(\d{4})\s*\|\s*a las:\s*\|\s*(\d{2}:\d{2}:\d{2})/.exec(T) || [];
+  const c = { '02': 0, '03': 0, '05': 0, '06': 0, '08': 0 };
+  let hay = false;
+  for (const l of t) {
+    if (!/^\d+\s*\|\s*[A-Z0-9]+\/[A-Z0-9]+\/\d+\s*\|\s*\d+\s*\|/.test(l)) continue;
+    const n = l.split('|').slice(3).map((x) => x.trim()).filter((x) => /\d/.test(x)).map(num);
+    if (n.length >= 6) { hay = true; c['02'] += n[0]; c['03'] += n[1]; c['05'] += n[3]; c['06'] += n[4]; c['08'] += n[5]; }
+  }
+  for (const k of Object.keys(c)) c[k] = Math.round(c[k] * 100) / 100;
+  return {
+    registro: { modelo: '583', fecha: f[1] ? `${f[3]}-${f[2]}-${f[1]}` : '', hora: f[4] || '', csv: (/Código Seguro de Verificación:\s*\|\s*(\S+)/.exec(T) || [])[1] || '', justificante: (/Número de Referencia:\s*\|\s*(\S+)/.exec(T) || [])[1] || '', expediente: '', via: '', nifPresentador: '', presentador: '', calidad: '', tipo: 'INGRESO' },
+    devengo: { ejercicio: (/Ejercicio:\s*\|\s*(\d{4})/.exec(T) || [])[1] || '', periodo: (/Periodo:\s*\|\s*(\S+)\s*\|/.exec(T) || [])[1] || '', nif: (/N\.I\.F\.:\s*\|\s*(\S+)/.exec(T) || [])[1] || '' },
+    casillas: hay ? c : {},
+  };
+}
+
+// 232: totales de ingresos (I) y pagos (P) y número de registros de operaciones vinculadas
+function totales232(pags) {
+  const out = { IN6: 0, PA6: 0, NREG: 0 };
+  for (const its of pags.slice(1)) for (const l of lineas(its).map(texto)) {
+    const m = /\|\s*([IP])\s*\|\s*\w+\s*\|\s*(-?\d[\d.]*,\d{2})\s*$/.exec(l);
+    if (m) { out[m[1] === 'I' ? 'IN6' : 'PA6'] += num(m[2]); out.NREG++; }
+  }
+  out.IN6 = Math.round(out.IN6 * 100) / 100; out.PA6 = Math.round(out.PA6 * 100) / 100;
+  return out;
+}
+// Intrastat (consulta detallada de la AEAT): suma de masa neta e importes de las partidas, según el flujo
+function leerIntrastat(pags) {
+  const t = pags.flatMap((its) => lineas(its).map(texto)), T = t.join('\n');
+  const f = /PRESENTADA EL DÍA:\s*(\d{2})-(\d{2})-(\d{4}) A LAS:\s*(\d{2}:\d{2}:\d{2})/.exec(T) || [];
+  const flujo = (/Flujo:\s*\|\s*([IE])\s*-/.exec(T) || [])[1] || '';
+  const per = /Periodo:\s*\|\s*(\d{2})\s+(\d{4})/.exec(T) || [];
+  let kg = 0, imp = 0, val = 0, n = 0;
+  for (const l of t) {
+    let m;
+    if ((m = /16\. Masa Neta:\s*\|\s*([\d.,]+)/.exec(l))) { kg += num(m[1]); n++; }
+    if ((m = /18\. \*Importe Factura:\s*\|\s*(-?[\d.,]+)/.exec(l))) imp += num(m[1]);
+    if ((m = /19\. \*Valor Estadístico:\s*\|\s*(-?[\d.,]+)/.exec(l))) val += num(m[1]);
+  }
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const csv = (/VERIFICACIÓN:\s*(\S+)/.exec(T) || [])[1] || '';
+  return {
+    registro: { modelo: 'INTRASTAT', fecha: f[1] ? `${f[3]}-${f[2]}-${f[1]}` : '', hora: f[4] || '', csv, justificante: csv, expediente: '', via: '', nifPresentador: '', presentador: '', calidad: '', tipo: flujo === 'I' ? 'INTRODUCCIONES (LLEGADAS)' : 'EXPEDICIONES' },
+    devengo: { ejercicio: per[2] || '', periodo: per[1] || '', nif: (/N\.I\.F\.:\s*\|\s*(\S+)/.exec(T) || [])[1] || '' },
+    casillas: { FLUJO: flujo, KG: r2(kg), IMPF: r2(imp), VALE: r2(val), PARTIDAS: n },
+  };
+}
+
+// 349: suma de la base de las operaciones por clave (E, A, S, I, T, H, M, C, D) de la relación de operadores
+function clavesDel349(pags) {
+  const out = {};
+  for (const its of pags.slice(1)) for (const l of lineas(its).map(texto)) {
+    const m = /\|\s*([EASICTHMD])\s*\|\s*(-?\d[\d.]*,\d{2})\s*$/.exec(l);
+    if (m) out['K' + m[1]] = Math.round(((out['K' + m[1]] || 0) + num(m[2])) * 100) / 100;
+  }
+  return out;
+}
 export async function leerPdf(doc) {
   const res = { paginas: doc.numPages, registro: {}, devengo: {}, casillas: {} };
   const pags = [];
   for (let p = 1; p <= doc.numPages; p++) pags.push(await items(await doc.getPage(p)));
   const todo = pags.flat().map((i) => i.s).join(' ');
   if (/Declaración - Liquidación\. Modelo 592/.test(todo)) return { paginas: doc.numPages, ...leer592(pags) };
-  if (/Modelo A22/.test(todo)) return { paginas: doc.numPages, ...leerA22(pags) };  for (let p = 1; p <= doc.numPages; p++) {
+  if (/Modelo A22/.test(todo)) return { paginas: doc.numPages, ...leerA22(pags) };
+  if (/Modelo 583/.test(todo) && /Pagos Fraccionados/.test(todo)) return { paginas: doc.numPages, ...leer583(pags) };
+  if (/Consulta de Intrastat/.test(todo)) return { paginas: doc.numPages, ...leerIntrastat(pags) };  for (let p = 1; p <= doc.numPages; p++) {
     const its = pags[p - 1];
     if (p === 1) { res.registro = registro(its); continue; }
     const cs = casillas(its);
     for (const k of Object.keys(cs)) if (!(k in res.casillas)) res.casillas[k] = cs[k];
     if (!res.devengo.ejercicio) res.devengo = devengo(its);
   }
+  if (res.registro.modelo === '349') Object.assign(res.casillas, clavesDel349(pags));
+  if (res.registro.modelo === '232') Object.assign(res.casillas, totales232(pags));
   return res;
 }

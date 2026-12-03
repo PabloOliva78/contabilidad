@@ -264,3 +264,5 @@ details.rc > summary { cursor: pointer; font-size: 12px; color: #2f84c0; }
 .resm th.rl { width: 130px; }
 .resm tr.tt th, .resm tr.tt td { background: #e6f3fc; color: #2f84c0; border-top: 2px solid #4aa3df; }
 .resm tr:hover td { background: #f0f8fe; }
+
+.resm.vacia { opacity: .55; }

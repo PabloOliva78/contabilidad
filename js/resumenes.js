@@ -1,86 +1,110 @@
-// Resumen anual por meses de cada modelo (una tabla por modelo: filas = meses, columnas = casillas)
+// Resúmenes por ejercicio de las autoliquidaciones presentadas (casillas leídas de los PDF).
+// Filas: meses (gran empresa) o trimestres (pyme); los modelos anuales llevan una sola fila por ejercicio.
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const r2 = (x) => Math.round(x * 100) / 100;
-const suma = (ls, f) => r2(ls.reduce((a, l) => a + f(l), 0));
-const por = (ls, cods) => ls.filter((l) => cods.includes(l.cod));
+const s = (...x) => (x.every((y) => y === null || y === undefined) ? null : r2(x.reduce((a, y) => a + (y || 0), 0)));
+const g = (c, k) => (c && c[k] !== undefined ? c[k] : null);
 
-// Definición de las tablas: cada columna es una función del mes (lineas ya procesadas + casillas manuales)
-const claveSuma = (r349, k) => r2((r349.ops || []).filter((o) => o.clave === k).reduce((a, o) => a + o.base, 0));
-// casillas de totales del 303 de un mes, igual que en el formulario (con las casillas manuales)
-function totales303(c, m) {
-  const V = (n) => r2((c[n] || 0) + (m[n] || 0));
-  const dev = ['152', '167', '03', '155', '06', '09', '11', '13', '15', '158', '170', '18', '21', '24', '26'];
-  const ded = ['29', '31', '33', '35', '37', '39', '41', '42', '43', '44'];
-  const t27 = r2(dev.reduce((a, k) => a + V(k), 0)), t45 = r2(ded.reduce((a, k) => a + V(k), 0)), t46 = r2(t27 - t45);
-  const p65 = m['65'] === undefined ? 100 : m['65'];
-  const t64 = r2(t46 + V('58') + V('76')), t66 = r2(t64 * p65 / 100);
-  const t87 = r2(V('110') - V('78')), t77 = V('33') > 0 && m['77'] === undefined ? V('33') : V('77');
-  const t69 = r2(t66 + t77 - V('78') + V('68') + V('108')), t71 = r2(t69 - V('70') + V('109') - V('112'));
-  return { t46, t77, v110: V('110'), v78: V('78'), t87, t71 };
+// Columnas de cada tabla: [título, subtítulo, función(casillas)]
+const COLS = {
+  '111': [['Base Imponible', 'casilla 02+05', (c) => s(g(c, '02'), g(c, '05'))], ['Retenciones Nóminas', 'casilla 03+06', (c) => s(g(c, '03'), g(c, '06'))], ['Bases Profesionales', 'casilla 08', (c) => g(c, '08')], ['Retenciones Profesionales', 'casilla 09', (c) => g(c, '09')]],
+  '115': [['Bases Alquileres', 'casilla 02', (c) => g(c, '02')], ['Retenciones Alquileres', 'casilla 03', (c) => g(c, '03')]],
+  '123': [['Base dividendos', 'casilla 04', (c) => g(c, '04')], ['Retenciones dividendos', 'casilla 07', (c) => g(c, '07')], ['Base resto de rentas', 'casilla 05', (c) => g(c, '05')], ['Retenciones resto de rentas', 'casilla 08', (c) => g(c, '08')], ['Base total', 'casilla 06', (c) => g(c, '06')], ['Retenciones total', 'casilla 09', (c) => g(c, '09')]],
+  '303': [['Resultado IVA', 'casilla 46', (c) => g(c, '46')], ['IVA Aduanas', 'casilla 77', (c) => g(c, '77')], ['IVA Compensar', 'casilla 110', (c) => g(c, '110')], ['Cuotas Compensar Aplicadas', 'casilla 78', (c) => g(c, '78')], ['Cuotas a compensar para periodos posteriores', 'casilla 87', (c) => g(c, '87')], ['Resultado liquidación', 'casilla 71', (c) => g(c, '71')]],
+  '349': [['Importe operaciones', 'casilla 02', (c) => g(c, '02')], ['Entregas (clave E)', 'suma clave E', (c) => g(c, 'KE')], ['Adquisiciones (clave A)', 'suma clave A', (c) => g(c, 'KA')], ['Servicios prestados (clave S)', 'suma clave S', (c) => g(c, 'KS')], ['Servicios adquiridos (clave I)', 'suma clave I', (c) => g(c, 'KI')], ['Importe rectificaciones', 'casilla 04', (c) => g(c, '04')]],
+  'INTRASTAT': [['Expediciones (distribuciones) · importe', 'casilla EXP', (c) => g(c, 'EXP')], ['Expediciones · masa neta kg', 'casilla KGE', (c) => g(c, 'KGE')], ['Introducciones (llegadas) · importe', 'casilla INT', (c) => g(c, 'INT')], ['Llegadas · masa neta kg', 'casilla KGI', (c) => g(c, 'KGI')]],
+  '592': [['Cantidad kg (2)', 'casilla 2', (c) => g(c, '02')], ['Base imponible kg (3)', 'casilla 3', (c) => g(c, '03')], ['Cuota íntegra (5)', 'casilla 5', (c) => g(c, '05')], ['Deducción (6)', 'casilla 6', (c) => g(c, '06')], ['Cuota íntegra total a ingresar (8)', 'casilla 8', (c) => g(c, '08')]],
+  'A22': [['Importe solicitado', 'casilla IMP', (c) => g(c, 'IMP')], ['Kg no reciclado vendido', 'casilla KGV', (c) => g(c, 'KGV')], ['Unidades vendidas', 'casilla UV', (c) => g(c, 'UV')], ['IIEE soportado en adquisiciones', 'casilla SDP', (c) => g(c, 'SDP')]],
+  '202': [['A devolver / A ingresar', 'casilla 34', (c) => g(c, '34')]],
+  '583': [['Base imponible', 'casilla 03', (c) => g(c, '03')], ['Cuota íntegra', 'casilla 05', (c) => g(c, '05')], ['Pagos fraccionados anteriores', 'casilla 06', (c) => g(c, '06')], ['A ingresar / A devolver', 'casilla 08', (c) => g(c, '08')]],
+  '180': [['Bases Alquileres', 'casilla 02', (c) => g(c, '02')], ['Retenciones Alquileres', 'casilla 03', (c) => g(c, '03')]],
+  '190': [['Importe total de las percepciones relacionadas', 'casilla 02', (c) => g(c, '02')], ['Importe total de las retenciones e ingresos a cuenta relacionados', 'casilla 03', (c) => g(c, '03')]],
+  '193': [['Bases Intereses + dividendos', 'casilla 02', (c) => g(c, '02')], ['Retenciones Intereses', 'casilla 03', (c) => g(c, '03')]],
+  '200': [['Cuota Íntegra', 'casilla 00562', (c) => g(c, '00562')], ['A devolver / A ingresar', 'casilla 00621', (c) => g(c, '00621')]],
+  '232': [['Total ingresos (I)', 'casilla IN6', (c) => g(c, 'IN6')], ['Total pagos (P)', 'casilla PA6', (c) => g(c, 'PA6')], ['Nº registros', 'casilla NREG', (c) => g(c, 'NREG')]],
+};
+const ENTEROS = new Set(['Nº registros', 'Unidades vendidas']);
+export const ORDEN = ['111', '115', '123', '303', '349', 'INTRASTAT', '180', '190', '193', '200', '232', '202', '583', '592', 'A22'];
+const PERIODICOS = ['111', '115', '123', '303', '349', 'INTRASTAT', '592', 'A22'];
+
+// ejercicio y periodo de una presentación guardada (admite las antiguas, con "12/2025" en un solo campo)
+export function ejPer(p) {
+  if (p.ej) return { ej: String(p.ej), per: String(p.per || '') };
+  const m = /^([^/]*)\/?(\d{4})?$/.exec(p.periodo || '');
+  return m && m[2] ? { ej: m[2], per: m[1] } : { ej: /^\d{4}$/.test(p.periodo || '') ? p.periodo : '', per: '' };
+}
+const mes2 = (i) => String(i).padStart(2, '0');
+
+// ejercicios que se pueden elegir (el 200, el 232 y el 583 anual se presentan al año siguiente)
+export function ejerciciosDe(presentadas) {
+  const a = new Set();
+  for (const p of presentadas || []) {
+    const { ej, per } = ejPer(p); if (!ej) continue;
+    a.add(ej);
+    if (['200', '232'].includes(p.modelo) || (p.modelo === '583' && per === '0A')) a.add(String(+ej + 1));
+  }
+  return [...a].sort();
 }
 
-export const TABLAS = [
-  { modelo: '111', cols: [
-    { t: 'Base Imponible', c: 'casilla 02+05', v: ({ m }) => r2((m['02'] || 0) + (m['05'] || 0)) },
-    { t: 'Retenciones Nóminas', c: 'casilla 03+06', v: ({ m }) => r2((m['03'] || 0) + (m['06'] || 0)) },
-    { t: 'Bases Profesionales', c: 'casilla 08', v: ({ ls }) => suma(por(ls, ['I.PR.GN', 'I.PR.PRA']), (l) => l.base) },
-    { t: 'Retenciones Profesionales', c: 'casilla 09', v: ({ ls }) => suma(por(ls, ['I.PR.GN', 'I.PR.PRA']), (l) => Math.abs(l.cuota)) },
-  ] },
-  { modelo: '115', cols: [
-    { t: 'Bases Alquileres', c: 'casilla 02', v: ({ ls }) => suma(por(ls, ['I.ALQ']), (l) => l.base) },
-    { t: 'Retenciones Alquileres', c: 'casilla 03', v: ({ ls }) => suma(por(ls, ['I.ALQ']), (l) => Math.abs(l.cuota)) },
-  ] },
-  { modelo: '123', cols: [
-    { t: 'Base dividendos', c: 'casilla 04', v: ({ ls }) => suma(por(ls, ['I.DV', 'I.DV.E']), (l) => l.base) },
-    { t: 'Retenciones dividendos', c: 'casilla 07', v: ({ ls }) => suma(por(ls, ['I.DV', 'I.DV.E']), (l) => Math.abs(l.cuota)) },
-    { t: 'Base resto de rentas', c: 'casilla 05', v: ({ ls }) => suma(por(ls, ['I.INT']), (l) => l.base) },
-    { t: 'Retenciones resto de rentas', c: 'casilla 08', v: ({ ls }) => suma(por(ls, ['I.INT']), (l) => Math.abs(l.cuota)) },
-    { t: 'Base total', c: 'casilla 06', v: ({ ls }) => suma(por(ls, ['I.DV', 'I.DV.E', 'I.INT']), (l) => l.base) },
-    { t: 'Retenciones total', c: 'casilla 09', v: ({ ls }) => suma(por(ls, ['I.DV', 'I.DV.E', 'I.INT']), (l) => Math.abs(l.cuota)) },
-  ] },
-  { modelo: '303', cols: [
-    { t: 'Resultado IVA', c: 'casilla 46', v: ({ t3 }) => t3.t46 },
-    { t: 'IVA Aduanas', c: 'casilla 77', v: ({ t3 }) => t3.t77 },
-    { t: 'IVA Compensar', c: 'casilla 110', v: ({ t3 }) => t3.v110 },
-    { t: 'Cuotas Compensar Aplicadas', c: 'casilla 78', v: ({ t3 }) => t3.v78 },
-    { t: 'Cuotas a compensar para periodos posteriores', c: 'casilla 87', v: ({ t3 }) => t3.t87 },
-    { t: 'Resultado liquidaci�n', c: 'casilla 71', v: ({ t3 }) => t3.t71 },
-  ] },
-  { modelo: '349', cols: [
-    { t: 'Importe operaciones', c: 'casilla 02', v: ({ r349 }) => r349.importe },
-    { t: 'Entregas (clave E)', c: 'suma clave E', v: ({ r349 }) => claveSuma(r349, 'E') },
-    { t: 'Adquisiciones (clave A)', c: 'suma clave A', v: ({ r349 }) => claveSuma(r349, 'A') },
-    { t: 'Servicios prestados (clave S)', c: 'suma clave S', v: ({ r349 }) => claveSuma(r349, 'S') },
-    { t: 'Servicios adquiridos (clave I)', c: 'suma clave I', v: ({ r349 }) => claveSuma(r349, 'I') },
-    { t: 'Importe rectificaciones', c: 'casilla 04', v: () => 0 },
-  ] },
-  { modelo: 'INTRASTAT', cols: [
-    { t: 'Expediciones (distribuciones) � importe', c: 'casilla EXP', v: () => 0 },
-    { t: 'Expediciones � masa neta kg', c: 'casilla KGE', n: true, v: () => 0 },
-    { t: 'Introducciones (llegadas) � importe', c: 'casilla INT', v: () => 0 },
-    { t: 'Llegadas � masa neta kg', c: 'casilla KGI', n: true, v: () => 0 },
-  ] },];
+// la presentación más reciente de cada (modelo, ejercicio, periodo[, flujo])
+function indice(presentadas) {
+  const m = new Map();
+  for (const p of presentadas || []) {
+    const { ej, per } = ejPer(p), cs = p.casillas || {};
+    const k = [p.modelo, ej, per, p.modelo === 'INTRASTAT' ? cs.FLUJO : ''].join('|');
+    const a = m.get(k);
+    if (!a || (p.fecha || '') >= (a.fecha || '')) m.set(k, p);
+  }
+  return m;
+}
+const casillasDe = (idx, modelo, ej, per) => {
+  if (modelo !== 'INTRASTAT') { const p = idx.get([modelo, ej, per, ''].join('|')); return p ? p.casillas || {} : null; }
+  const E = idx.get([modelo, ej, per, 'E'].join('|')), I = idx.get([modelo, ej, per, 'I'].join('|'));
+  if (!E && !I) return null;
+  return { EXP: E ? E.casillas.IMPF : null, KGE: E ? E.casillas.KG : null, INT: I ? I.casillas.IMPF : null, KGI: I ? I.casillas.KG : null };
+};
+// suma de varias presentaciones (para pasar de meses a trimestres)
+const sumaCas = (lista) => {
+  const ok = lista.filter(Boolean); if (!ok.length) return null;
+  const o = {}; for (const c of ok) for (const [k, v] of Object.entries(c)) if (typeof v === 'number') o[k] = r2((o[k] || 0) + v);
+  return o;
+};
 
-export function datosMeses(año, { estado, empresa, periodosDe, lineasDe, procesar, calcular303, calcular349 }) {
-  const hay = periodosDe(empresa);
-  return MESES.map((_, i) => {
-    const p = `${año}-${String(i + 1).padStart(2, '0')}`;
-    const m = ((estado.extras[`${empresa}|${p}`] || {}).man) || {};
-    if (!hay.includes(p)) return { vacio: true, p, m, ls: [], c303: {}, t3: totales303({}, m), r349: { importe: 0, operadores: 0, ops: [] } };
-    const ls = procesar(lineasDe(empresa, [p])).lineas;
-    const c303 = calcular303(ls).c;
-    return { vacio: false, p, m, ls, c303, t3: totales303(c303, m), r349: calcular349(ls, estado.terceros || {}) };
-  });
+// filas de una tabla: [{etiqueta, c(casillas)}]
+function filas(modelo, Y, idx, tipo) {
+  const get = (per, e = Y) => casillasDe(idx, modelo, e, per);
+  if (PERIODICOS.includes(modelo)) {
+    const hayMes = [...Array(12)].some((_, i) => get(mes2(i + 1))), hayTri = [1, 2, 3, 4].some((q) => get(q + 'T'));
+    const modo = modelo === 'A22' ? 'T' : tipo === 'Gran empresa' ? 'M' : tipo === 'PYME' ? 'T' : (hayMes || !hayTri ? 'M' : 'T');
+    if (modo === 'M') return MESES.map((n, i) => {
+      const mm = i + 1;
+      let c = get(mes2(mm));
+      if (!c && mm % 3 === 0) c = get(mm / 3 + 'T'); // trimestral: el dato va al último mes del trimestre
+      return { etiqueta: n, c };
+    });
+    return [1, 2, 3, 4].map((q) => ({ etiqueta: `${q}T trimestre`, c: get(q + 'T') || sumaCas([3 * q - 2, 3 * q - 1, 3 * q].map((m) => get(mes2(m)))) }));
+  }
+  if (modelo === '202') return [['1P', 'Abril (1P)'], ['2P', 'Octubre (2P)'], ['3P', 'Diciembre (3P)']].map(([p, n]) => ({ etiqueta: n, c: get(p) }));
+  if (modelo === '583') return [{ etiqueta: `3T ${Y} · enero-septiembre`, c: get('3T') }, { etiqueta: `Anual 0A ${+Y - 1} · enero-diciembre`, c: get('0A', String(+Y - 1)) }];
+  if (modelo === '200') return [{ etiqueta: `${Y} · IS ${+Y - 1}`, c: get('', String(+Y - 1)) }];
+  if (modelo === '232') return [{ etiqueta: `${Y} · ej. ${+Y - 1}`, c: get('', String(+Y - 1)) }];
+  return [{ etiqueta: Y, c: get('') }];
 }
 
-export function htmlResumenes(meses, año, fmt, esc) {
-  return TABLAS.map((T) => {
-    const val = (mes, col) => (mes.vacio && !Object.keys(mes.m).length ? null : col.v(mes));
-    const filas = meses.map((mes, i) => `<tr><th class="rl">${MESES[i]}</th>${T.cols.map((c) => { const v = val(mes, c); return `<td>${v ? (c.n ? v : fmt(v)) : '<span class="rz0">–</span>'}</td>`; }).join('')}</tr>`).join('');
-    const tot = T.cols.map((c) => { const t = r2(meses.reduce((a, mes) => a + (val(mes, c) || 0), 0)); return `<td>${t ? (c.n ? t : fmt(t)) : '<span class="rz0">–</span>'}</td>`; }).join('');
-    return `<div class="resm"><table><tr><th class="rl">Periodo</th><th class="rt" colspan="${T.cols.length}">${T.modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + T.modelo}</th></tr>
-      <tr><th class="rl"></th>${T.cols.map((c) => `<th class="rc2">${esc(c.t)}<small>${esc(c.c)}</small></th>`).join('')}</tr>
-      ${filas}<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr></table></div>`;
-  }).join('');
+export function htmlResumenes({ presentadas, año, tipo, fmt, esc }) {
+  const idx = indice(presentadas);
+  const out = [];
+  for (const modelo of ORDEN) {
+    const cols = COLS[modelo], fs = filas(modelo, año, idx, tipo);
+    const tieneAlgo = fs.some((f) => f.c);
+    const celda = (c, col) => { const v = c ? col[2](c) : null; return v === undefined ? null : v; };
+    const f = (v, col) => (v === null ? '<span class="rz0">–</span>' : ENTEROS.has(col[0]) ? String(Math.round(v)) : fmt(v));
+    const cuerpo = fs.map((fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => `<td>${f(celda(fi.c, col), col)}</td>`).join('')}</tr>`).join('');
+    const tot = cols.map((col) => { const vs = fs.map((fi) => celda(fi.c, col)).filter((v) => v !== null); return `<td>${vs.length ? f(r2(vs.reduce((a, v) => a + v, 0)), col) : '<span class="rz0">–</span>'}</td>`; }).join('');
+    const unaFila = fs.length === 1;
+    out.push(`<div class="resm${tieneAlgo ? '' : ' vacia'}"><table><tr><th class="rl">${unaFila ? 'Ejercicio' : 'Periodo'}</th><th class="rt" colspan="${cols.length}">${modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo}</th></tr>
+      <tr><th class="rl"></th>${cols.map((c) => `<th class="rc2">${esc(c[0])}<small>${esc(c[1])}</small></th>`).join('')}</tr>
+      ${cuerpo}${unaFila ? '' : `<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr>`}</table></div>`);
+  }
+  return out.join('');
 }
-

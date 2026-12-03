@@ -4,7 +4,7 @@ import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf } from './store.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
-import { datosMeses, htmlResumenes } from './resumenes.js';
+import { htmlResumenes, ejerciciosDe } from './resumenes.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -16,7 +16,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.45', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.46', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -321,14 +321,16 @@ function tabsLibros(nAv) {
 }
 // Resumen anual por meses de cada modelo
 function vResumenes() {
-  const años = [...new Set(periodosDe(S.empresa).map((p) => p.slice(0, 4)))];
+  const e = estado.empresas[S.empresa] || {}, pres = e.presentadas || [];
+  const años = ejerciciosDe(pres);
   if (!años.length) años.push(String(new Date().getFullYear()));
-  const año = años.includes(S.anio) ? S.anio : (años.includes((S.sel || '').slice(0, 4)) ? S.sel.slice(0, 4) : años[años.length - 1]);
+  const año = años.includes(S.anio) ? S.anio : años[años.length - 1];
   S.anio = año;
-  const meses = datosMeses(año, { estado, empresa: S.empresa, periodosDe, lineasDe, procesar, calcular303, calcular349 });
+  const tipo = e.tipo || '';
   return `<div class="bar noprint">Ejercicio: <select id="resAnio">${años.map((a) => `<option ${a === año ? 'selected' : ''}>${a}</option>`).join('')}</select>
-    <span class="muted">Importes por mes a partir de los libros cargados; el 111 usa además las casillas manuales de nóminas de cada mes.</span></div>
-   <div class="resg">${htmlResumenes(meses, año, fmt, esc)}</div>`;
+    <span class="muted">${tipo ? `${esc(tipo)}: ${tipo === 'PYME' ? 'filas por trimestres' : 'filas por meses'}` : 'Sin tipo de empresa (Empresa › Datos generales): filas por meses o trimestres según lo presentado'} · casillas leídas de las autoliquidaciones presentadas${pres.length ? ` (${pres.length})` : ''}.</span></div>
+   ${pres.length ? '' : '<div class="warn noprint">Todavía no hay presentaciones: suelta los PDF o importa las casillas extraídas en la pestaña <b>Presentadas</b>.</div>'}
+   <div class="resg">${htmlResumenes({ presentadas: pres, año, tipo, fmt, esc })}</div>`;
 }
 // Casilla del resultado de cada modelo (el importe que se registra)
 const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 202: '34', 303: '71', 349: '02', 592: '08', A22: 'IMP' };
@@ -348,6 +350,7 @@ function vPresentadas() {
   const e = estado.empresas[S.empresa], lista = (e && e.presentadas) || [];
   const ord = [...lista.keys()].sort((a, b) => (lista[b].fecha || '').localeCompare(lista[a].fecha || ''));
   return `<div class="drop noprint" id="dropPdf">Arrastra aquí los <b>PDF</b> de las autoliquidaciones presentadas o <button class="btn p" id="pdfElegir">Elegir PDF</button><input id="pdfFile" type="file" accept="application/pdf" multiple hidden>
+    <div class="bar" style="justify-content:center"><button class="btn" id="jsonElegir">Importar casillas extraídas (.json)</button><input id="jsonFile" type="file" accept=".json,application/json" multiple hidden></div>
     <div class="muted">Se guardan en este navegador y se abren desde la tabla. Si el nombre del archivo trae el modelo (p. ej. 303) y el periodo, se rellenan solos; lo demás se completa a mano.</div></div>
   <div class="card noprint"><b>Registrar una presentación</b>
    <div class="fich" style="margin-top:8px">
@@ -607,11 +610,31 @@ function enlazar() {
       const res = /DEVOLUCI/i.test(tipo) ? 'A devolver' : /NEGATIVA|SIN ACTIVIDAD|CERO/i.test(tipo) ? 'Negativa' : /COMPENSA/i.test(tipo) ? 'A compensar' : 'A ingresar';
       const cs = (L && L.casillas) || {};
       const importe = cs[CASILLA_IMPORTE[modelo]] ?? 0;
-      (ed.presentadas ||= []).push({ modelo: modelo || '303', periodo: per, fecha: (L && L.registro.fecha) || new Date(f.lastModified || Date.now()).toISOString().slice(0, 10), resultado: res, importe, just: (L && L.registro.justificante) || '', pdf: id, pdfNombre: f.name, leido: !!L, casillas: cs, expediente: L ? L.registro.expediente : '', csv: L ? L.registro.csv : '', presentador: L ? L.registro.presentador : '', nif: nifPdf });
+      (ed.presentadas ||= []).push({ ej: L ? L.devengo.ejercicio : '', per: L ? L.devengo.periodo : '', modelo: modelo || '303', periodo: per, fecha: (L && L.registro.fecha) || new Date(f.lastModified || Date.now()).toISOString().slice(0, 10), resultado: res, importe, just: (L && L.registro.justificante) || '', pdf: id, pdfNombre: f.name, leido: !!L, casillas: cs, expediente: L ? L.registro.expediente : '', csv: L ? L.registro.csv : '', presentador: L ? L.registro.presentador : '', nif: nifPdf });
       n++;
     }
     await guardar(); render(); toast(n ? `${n} PDF guardado${n > 1 ? 's' : ''} y leído${n > 1 ? 's' : ''}${dup ? ` · ${dup} repetido${dup > 1 ? 's' : ''}` : ''}` : dup ? `${dup} PDF ya registrado${dup > 1 ? 's' : ''}` : 'Solo se admiten archivos PDF');
   };
+  // Importar las casillas ya extraídas de los PDF (archivo .json con una lista de presentaciones)
+  on('#jsonElegir', 'onclick', () => $('#jsonFile').click());
+  on('#jsonFile', 'onchange', async (ev) => {
+    let nuevas = 0, repetidas = 0, sinEmpresa = 0;
+    for (const f of ev.target.files) {
+      let lista; try { lista = JSON.parse(await f.text()); } catch { toast('Archivo no válido: ' + f.name); continue; }
+      for (const r of Array.isArray(lista) ? lista : []) {
+        const nif = (r.nif || '').toUpperCase();
+        const k = Object.keys(estado.empresas).find((x) => nif && (estado.empresas[x].nif || '').toUpperCase().replace(/^ES/, '') === nif) || (nif ? null : S.empresa);
+        if (!k) { sinEmpresa++; continue; }
+        const lst = (estado.empresas[k].presentadas ||= []);
+        const clave = (p) => [p.modelo, p.ej, p.per, p.just, (p.casillas || {}).FLUJO || ''].join('|');
+        const p = { ej: r.ej, per: r.per, modelo: r.modelo, periodo: [r.per, r.ej].filter(Boolean).join('/'), fecha: r.fecha, resultado: r.resultado || 'A ingresar', importe: r.importe || 0, just: r.just || '', leido: true, casillas: r.casillas || {}, nif, pdfNombre: r.nombre || '' };
+        if (lst.some((q) => clave(q) === clave(p))) { repetidas++; continue; }
+        lst.push(p); nuevas++;
+      }
+    }
+    await guardar(); render();
+    toast(`${nuevas} presentaciones importadas${repetidas ? ` · ${repetidas} repetidas` : ''}${sinEmpresa ? ` · ${sinEmpresa} sin empresa (crea la empresa con su NIF)` : ''}`);
+  });
   on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
   on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
   const dp = $('#dropPdf');
