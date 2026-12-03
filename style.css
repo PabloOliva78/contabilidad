@@ -346,3 +346,7 @@ table.libro tr.frow th { position: sticky; top: var(--hl, 36px); z-index: 2; bac
 
 /* libros de IVA: la tabla llega hasta el borde inferior de la ventana */
 .scroll:has(table.libro) { max-height: calc(100vh - 190px); }
+
+/* libros de IVA: barras verticales entre columnas */
+table.libro th, table.libro td { border-right: 1px solid #cfe6f5; }
+table.libro th:last-child, table.libro td:last-child { border-right: 0; }
