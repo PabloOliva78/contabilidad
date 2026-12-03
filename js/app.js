@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.00', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.01', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -769,11 +769,12 @@ let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Todo lo que hay en la aplicación se puede ensanchar o estrechar arrastrando su borde derecho (campos, columnas, modelos y bloques)
 const BLOQUES = '.card, .resm, .btn, .tb a, .nav, .nav a, .opc, details.grp, details.rc, details.rcalc, .scroll, .drop, .warn, .ok, .fld, pre.arbol, .bar, .rcg, h2, h3, .ctaBlk';
-const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th, ' + BLOQUES;
+const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, .cs, table.t:not(.rsz) th, ' + BLOQUES;
 const clavePag = () => [S.vista, S.libro, S.modelo, S.empTab].join('.');
 function claveAncho(el) {
   const main = $('#app');
   if (el.matches('.aeat')) return `${clavePag()}|aeat`;
+  if (el.matches('.cs')) { const id = el.querySelector('i')?.textContent || '', mismas = [...main.querySelectorAll('.aeat .cs')].filter((x) => x.querySelector('i')?.textContent === id); return `${clavePag()}|cs|${id}#${mismas.indexOf(el)}`; }
   if (el.matches(BLOQUES) && !el.matches('th')) { const q = el.tagName + [...el.classList].map((c) => '.' + CSS.escape(c)).join(''); return `${clavePag()}|${q}#${[...main.querySelectorAll(q)].indexOf(el)}`; }
   if (el.matches('th')) { const t = el.closest('table'); return `${clavePag()}|t${[...main.querySelectorAll('table.t')].indexOf(t)}|c${[...el.parentNode.children].indexOf(el)}`; }
   const id = el.dataset.k || el.dataset.f || el.dataset.t111 || el.dataset.nifpais || el.id;

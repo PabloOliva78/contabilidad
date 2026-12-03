@@ -363,3 +363,12 @@ table.sii tr:first-child th { position: sticky; top: 0; z-index: 3; }
 
 /* libro SII: al estrechar una columna, su título pasa a dos o tres líneas */
 table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; line-height: 1.15; vertical-align: bottom; padding-top: 5px; padding-bottom: 5px; }
+
+/* modelos AEAT: letra más grande y legible */
+.aeat { font-size: 14.5px; max-width: 1180px; }
+.aeat .crest { font-size: 11px; } .ahd .ag b { font-size: 17px; } .ahd .ag small { font-size: 12px; }
+.ahd .tt b { font-size: 17px; } .ahd .tt small { font-size: 13px; } .ahd .mn small { font-size: 12px; }
+.nj { font-size: 13.5px; } .asec .stab { font-size: 13px; padding: 1px 14px; }
+.fld small { font-size: 12.5px; } .ck { font-size: 14px; } .g2 .lb { font-size: 14px; } .g2 .hh { font-size: 12px; }
+.cs i { font-size: 12.5px; min-width: 34px; } .cs b, .cs input { font-size: 14.5px; padding: 3px 8px; min-height: 24px; }
+.vv, .tx { font-size: 14.5px; }
