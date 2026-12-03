@@ -145,6 +145,7 @@ export async function loginLocal(usuario, clave) {
 // primer administrador (solo si el servidor todavía no tiene usuarios y se pide desde el mismo equipo)
 export async function primerAdminLocal(usuario, clave) {
   let r; try { r = await fetch(`${baseLocal()}/api/primer-admin`, { method: 'POST', headers: { ...cabLocal(), 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
+  if (r.status === 404) throw new Error('El servidor es de una versión anterior y no sabe crear usuarios: ejecuta servidor-local\\reiniciar-servidor.bat y vuelve a intentarlo.');
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo crear el administrador');
   return loginLocal(usuario, clave);
 }

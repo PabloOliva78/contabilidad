@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.70', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.71', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -332,7 +332,7 @@ async function cargarUsuarios() {
   S.usrMsg = ''; S.usuarios = null; S.roles = null; S.srvLogin = null;
   if (AL.cfg.modo !== 'local') return;
   try {
-    const p = await AL.pingLocal(); S.srvLogin = p ? !!p.login : null;
+    const p = await AL.pingLocal(); S.srvLogin = p ? !!p.login : null; S.srvVersion = p ? (p.version || 1) : 0;
     if (p && p.login && AL.sesion()) { S.roles = await AL.rolesLocal(); if (AL.puedeAdministrar()) S.usuarios = await AL.usuariosLocal(); }
   } catch (e) { S.usrMsg = e.message; }
 }
@@ -344,6 +344,7 @@ function vUsuarios() {
   let cuerpo;
   if (AL.cfg.modo === 'supabase') cuerpo = '<div class="muted">Con Supabase los usuarios se crean en <b>Authentication › Users</b> y su rol se pone en la tabla <b>perfiles</b> (el SQL de la pestaña Almacenamiento la prepara y hace que Supabase aplique los roles).</div>';
   else if (AL.cfg.modo !== 'local') cuerpo = '<div class="muted">Los usuarios y contraseñas necesitan un servidor: elige <b>Otro servidor</b> en la pestaña Almacenamiento. Con los datos solo en este navegador no hay forma segura de proteger el acceso.</div>';
+  else if (S.srvVersion === 1) cuerpo = '<div class="warn">El servidor que está en marcha es de una <b>versión anterior</b> y no sabe crear usuarios ni roles. Ejecuta una vez <b>servidor-local\\reiniciar-servidor.bat</b> (lo para y lo vuelve a arrancar) y entra de nuevo en esta pestaña.</div>';
   else if (S.srvLogin === false) cuerpo = `<div class="warn">El servidor todavía <b>no tiene usuarios</b>: cualquiera que llegue a él puede leer y escribir. Crea ahora el <b>primer administrador</b>; después se pedirá usuario y contraseña para entrar.</div>
       <div class="fich"><label class="fld"><span>Usuario</span><input id="paUsuario" autocomplete="off"></label>
        <label class="fld"><span>Contraseña (mínimo 8)</span><input id="paClave" type="password" autocomplete="new-password"></label>

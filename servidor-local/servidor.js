@@ -96,7 +96,7 @@ function crearServidor(raiz, opc = {}) {
     // el ping dice si hay que iniciar sesión (no revela nada más)
     if (u.pathname === '/api/ping') {
       if (!hayUsuarios && TOKEN && req.headers.authorization !== 'Bearer ' + TOKEN) return fin(401, 'Falta la clave de acceso');
-      return json(200, { ok: true, carpeta: path.basename(raiz), login: hayUsuarios });
+      return json(200, { ok: true, carpeta: path.basename(raiz), login: hayUsuarios, version: 2 });
     }
     if (u.pathname === '/api/login' && req.method === 'POST') {
       if (!hayUsuarios) return json(400, { error: 'No hay usuarios creados' });

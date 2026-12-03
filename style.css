@@ -296,3 +296,5 @@ label.opc input { vertical-align: middle; }
 .btn.peligro:hover { background: #fdecea; }
 
 label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 13px; }
+
+#paMsg, #usrMsg, #rolMsg { color: #b3261e; font-weight: 600; }
