@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.88', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.89', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -162,6 +162,8 @@ const cuentaPorCod = (ls) => {
   return m;
 };
 
+// celda editable de una línea del libro (se guarda al salir de la celda)
+const ced = (l, campo, txt, cls = '') => `<td class="${cls}${l.ed && l.ed[campo] ? ' edit' : ''}" contenteditable="true" spellcheck="false" data-c="${campo}">${txt}</td>`;
 function vLibros(d) {
   const ls = d.lineas.filter((l) => l.libro === S.libro);
   const resumen = cuentaPorCod(ls);
@@ -181,10 +183,10 @@ function vLibros(d) {
   const hay = Object.values(F_).some((v) => v);
   return `<div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
-  <div class="scroll"><table class="t rsz"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
+  <div class="scroll"><table class="t rsz libro"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
   <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'NIF', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Estado'].map((t, i) => `<th class="${[6, 7, 8].includes(i) ? 'r' : ''}">${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
   <tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('nif', 'NIF')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}<th></th></tr>
-  ${tb.map((l) => `<tr><td>${l.reg}</td><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td>${fechaES(l.fecha)}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="r">${fmt(l.base)}</td><td class="r">${fmtN(l.pct)}</td><td class="r">${fmt(l.cuota)}</td><td>${esc(l.cod)}</td>
+  ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
   ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
@@ -1013,6 +1015,32 @@ function enlazar() {
     h.onpointerup = () => { h.onpointermove = h.onpointerup = null; };
   }));
   on('#quitaFiltros', 'onclick', () => { S.f = nuevoF(); render(); });
+  // Libros (emitidas / recibidas): todas las celdas se pueden editar; se guarda al salir de la celda (Intro = aceptar, Esc = deshacer)
+  const tl = A.querySelector('table.libro');
+  if (tl) {
+    tl.addEventListener('keydown', (ev) => {
+      const td = ev.target.closest && ev.target.closest('td[data-c]'); if (!td) return;
+      if (ev.key === 'Enter') { ev.preventDefault(); td.blur(); }
+      else if (ev.key === 'Escape') { td.textContent = td.dataset.orig ?? td.textContent; td.blur(); }
+    });
+    tl.addEventListener('focusin', (ev) => { const td = ev.target.closest && ev.target.closest('td[data-c]'); if (td) td.dataset.orig = td.textContent; });
+    tl.addEventListener('focusout', async (ev) => {
+      const td = ev.target.closest && ev.target.closest('td[data-c]'); if (!td || td.textContent === td.dataset.orig) return;
+      const tr = td.closest('tr'), campo = td.dataset.c, txt = td.textContent.trim();
+      if (!AL.puedeEscribir()) { td.textContent = td.dataset.orig; toast('Tu rol solo permite consultar'); return; }
+      const ln = ((estado.lotes[tr.dataset.k] || {}).lineas || []).find((x) => String(x.reg) === tr.dataset.reg);
+      if (!ln) { td.textContent = td.dataset.orig; toast('No se encuentra la línea'); return; }
+      let v = txt;
+      if (['base', 'pct', 'cuota'].includes(campo)) { v = parseFloat(txt.replace(/\./g, '').replace(',', '.')); if (!Number.isFinite(v)) { td.textContent = td.dataset.orig; toast('Escribe un número (p. ej. 1.234,56)'); return; } v = Math.round(v * 100) / 100; }
+      else if (campo === 'fecha') { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(txt); if (!m) { td.textContent = td.dataset.orig; toast('La fecha debe ser dd/mm/aaaa'); return; } v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+      else if (campo === 'cod') v = txt.toUpperCase();
+      ln[campo] = v; ln.ed = { ...(ln.ed || {}), [campo]: true };
+      const sc = A.querySelector('.scroll'), top = sc ? sc.scrollTop : 0, izq = sc ? sc.scrollLeft : 0;
+      await guardar(); render();
+      const nuevo = $('#app .scroll'); if (nuevo) { nuevo.scrollTop = top; nuevo.scrollLeft = izq; }
+      toast('Guardado');
+    });
+  }
   A.querySelectorAll('[data-f]').forEach((i) => (i.oninput = (e) => {
     const k = e.target.dataset.f, p = e.target.selectionStart;
     S.f[k] = e.target.value; render();

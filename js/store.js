@@ -61,10 +61,9 @@ export function ponerLote(empresa, origen, periodo, archivo, lineas) {
 // Todas las líneas de una empresa en uno o varios meses (periodos = ['2022-01'])
 export function lineasDe(empresa, periodos) {
   const out = [];
-  for (const l of Object.values(estado.lotes)) {
-    if (l.empresa === empresa && periodos.includes(l.periodo)) out.push(...l.lineas);
+  for (const [k, l] of Object.entries(estado.lotes)) {
+    if (l.empresa === empresa && periodos.includes(l.periodo)) for (const ln of l.lineas) out.push({ ...ln, _k: k }); // _k: lote de origen (para poder editar la línea)
   }
   return out;
-}
-export const periodosDe = (empresa) =>
+}export const periodosDe = (empresa) =>
   [...new Set(Object.values(estado.lotes).filter((l) => l.empresa === empresa).map((l) => l.periodo))].sort();

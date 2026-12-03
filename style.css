@@ -332,3 +332,10 @@ h2 { font-size: 30px; } h3 { font-size: 22px; }
 
 /* las tablas dentro de un globo miden lo que ocupa su contenido y no se salen de él */
 .main .card table.t:not(.rsz), .main > table.t:not(.rsz) { width: auto; }
+
+/* libros emitidas / recibidas: celdas editables y letra algo mayor */
+table.libro td, table.libro th { font-size: 15px; }
+table.libro td[contenteditable] { cursor: text; }
+table.libro td[contenteditable]:hover { background: #f0f8fe; }
+table.libro td[contenteditable]:focus { outline: 2px solid #4aa3df; outline-offset: -2px; background: #fff; white-space: normal; }
+table.libro td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
