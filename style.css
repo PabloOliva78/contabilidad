@@ -1,4 +1,4 @@
-﻿* { box-sizing: border-box; }
+* { box-sizing: border-box; }
 body { margin: 0; font: 13px Poppins, "Segoe UI", system-ui, sans-serif; color: #2c2c2c; background: #f5fafd; }
 .top { background: #4aa3df; color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 14px; height: 44px; }
 .top b { font-size: 15px; }
@@ -307,4 +307,10 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14
 details.rcalc { margin: 4px 0 8px 0; } details.rcalc > summary { cursor: pointer; font-size: 12px; color: #2f84c0; font-weight: 600; }
 
 /* tipografía del programa: Soria si el archivo está en fuentes/, y si no Poppins */
-body, input, select, button, textarea { font-family: 'Soria', 'Poppins', sans-serif; }
+body, input, select, button, textarea { font-family: 'Alegreya Sans', 'Poppins', sans-serif; font-weight: 400; }
+/* títulos en Thin 100 cursiva, como la muestra elegida; el resto en peso normal para que se lea bien */
+h2, h3, .main h2, .main h3 { font-weight: 100 !important; font-style: italic; letter-spacing: .2px; }
+.top b { font-weight: 500; font-style: normal; font-size: 18px; }
+body { font-size: 15px; } /* Alegreya Sans es más pequeña que Poppins */
+h2 { font-size: 30px; } h3 { font-size: 22px; }
+.btn, .tb a, .nav a { font-weight: 500; }
