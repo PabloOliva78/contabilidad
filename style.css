@@ -212,3 +212,6 @@ tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3
 
 /* sin recuadro alrededor de las pestañas */
 .tb, .tb[data-grupo] { box-shadow: none; top: auto; bottom: auto; height: auto; z-index: auto; }
+
+/* todas las pestañas del mismo tamaño */
+.tb a, .tb[data-grupo] a { box-sizing: border-box; width: 170px; height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
