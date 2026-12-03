@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.87', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.88', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -276,10 +276,10 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
   const delAño = N.filter((r) => r.ej === ej);
   const mesesHay = [...new Set(delAño.map((r) => r.mes))].sort((a, b) => a - b);
   const mes = mesesHay.includes(+S.nomMes) ? +S.nomMes : mesesHay[mesesHay.length - 1];
-  const barra = `<div class="bar noprint"><button class="btn p" id="nomElegir">Importar Excel de costes salariales</button><input id="nomFile" type="file" accept=".xlsx" multiple hidden>
-    ${N.length ? `Ejercicio <select id="nomEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
-    Mes <select id="nomMes">${mesesHay.map((m) => `<option value="${m}" ${m === mes ? 'selected' : ''}>${MESES[m - 1]}</option>`).join('')}</select>` : ''}
-    <span class="muted">Un archivo por mes (p. ej. «… COSTES SALARIALES GRUPO HEROGRA ENERO 2026.xlsx»), una hoja por empresa; la hoja se asigna a la empresa por sus siglas.</span></div>`;
+  const barra = `<div class="drop noprint" id="dropNom">Arrastra aquí los Excel de <b>costes salariales</b> (uno o varios meses) o <button class="btn p" id="nomElegir">Elegir archivos</button><input id="nomFile" type="file" accept=".xlsx" multiple hidden>
+    <div class="muted">Un archivo por mes (p. ej. «… COSTES SALARIALES GRUPO HEROGRA ENERO 2026.xlsx»), una hoja por empresa; la hoja se asigna a la empresa por sus siglas.</div></div>
+    ${N.length ? `<div class="bar noprint">Ejercicio <select id="nomEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    Mes <select id="nomMes">${mesesHay.map((m) => `<option value="${m}" ${m === mes ? 'selected' : ''}>${MESES[m - 1]}</option>`).join('')}</select></div>` : ''}`;
   if (!N.length) {
     // sin datos también se ve el armazón: la hoja de la empresa (conceptos × centros), el año por meses y el grupo
     const CONC = ['KILOMET.EXENT', 'DIETAS MANUT', 'INDEMNIZAC', 'T.DEVENGADO', 'DTO. S.S.', 'I.R.P.F.', 'SEG.MEDICO', 'ANTICIPOS', 'EMBARGOS', 'LIQUIDO', 'BASE IRPF', 'TOTAL S.S.'];
@@ -936,9 +936,17 @@ function enlazar() {
   // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
   on('#imprimir', 'onclick', () => print());
   on('#nomElegir', 'onclick', () => $('#nomFile').click());
-  on('#nomFile', 'onchange', async (ev) => {
+  const dn = $('#dropNom');
+  if (dn) {
+    dn.ondragover = (ev) => { ev.preventDefault(); dn.classList.add('over'); };
+    dn.ondragleave = () => dn.classList.remove('over');
+    dn.ondrop = (ev) => { ev.preventDefault(); dn.classList.remove('over'); const fs = [...ev.dataTransfer.files].filter((f) => /\.xlsx$/i.test(f.name)); if (!fs.length) { toast('Solo se admiten archivos Excel (.xlsx)'); return; } importarNominas(fs); };
+  }
+  on('#nomFile', 'onchange', (ev) => importarNominas([...ev.target.files]));
+  async function importarNominas(files) {
+    if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
     let hojas = 0, archivos = 0, ult = null;
-    for (const f of ev.target.files) {
+    for (const f of files) {
       try {
         const rs = leerNominas(await leerXlsxHojas(await f.arrayBuffer()), f.name);
         for (const x of rs) { (estado.nominas ||= {})[clave(x)] = x; hojas++; ult = x; }
@@ -948,7 +956,7 @@ function enlazar() {
     }
     if (ult) { S.nomEj = ult.ej; S.nomMes = ult.mes; }
     await guardar(); render(); toast(`${hojas} hojas de empresa leídas de ${archivos} archivo${archivos === 1 ? '' : 's'}`);
-  });
+  }
   on('#nomEj', 'onchange', (ev) => { S.nomEj = +ev.target.value; render(); });
   on('#nomMes', 'onchange', (ev) => { S.nomMes = +ev.target.value; render(); });
   on('#nom111', 'onclick', async (ev) => {
