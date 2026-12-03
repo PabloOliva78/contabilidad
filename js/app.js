@@ -16,7 +16,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.47', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.48', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -27,7 +27,7 @@ const PERIODOS_RC = {
 };
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
-const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
+const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', ssTab: 'nom', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
 // ---------- fechas en español ----------
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -195,7 +195,13 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', '']];
+const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', '']];
+// Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
+const SS_TABS = [['nom', 'Nóminas']];
+function vSeguridadSocial() {
+  const nom = '<div class="card"><h3 style="margin-top:0">Nóminas</h3><div class="muted">Aquí se cargarán las nóminas (resumen de costes salariales) de cada mes y empresa; de ellas saldrán las casillas de rendimientos del trabajo del modelo 111. Pendiente de definir los campos.</div></div>';
+  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? nom : ''}`;
+}
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
 const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables']];
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
@@ -489,6 +495,7 @@ function render() {
   if (S.vista === 'importar') cuerpo = tabsLibros(d ? d.avisos.length : 0) + vImportar().replace(/^<h2>[^<]*<\/h2>/, '');
   else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
   else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
+  else if (S.vista === 'ss') cuerpo = vSeguridadSocial();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   let grupo = '';
   $('#app').innerHTML = `<div class="top"><b>Contabilidad</b>
@@ -510,6 +517,7 @@ function enlazar() {
   const A = $('#app');
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
+  A.querySelectorAll('[data-ss]').forEach((e) => (e.onclick = () => { S.ssTab = e.dataset.ss; render(); }));
   A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = () => { S.empTab = e.dataset.emp; render(); }));
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
