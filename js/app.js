@@ -14,7 +14,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.39', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.40', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -317,8 +317,28 @@ function tabsLibros(nAv) {
   const act = S.vista === 'importar' ? 'I' : S.libro;
   return `<h2>Libros de IVA</h2>${pestañas('libros', [['I', 'Importar'], ['R', 'Repercutidos'], ['S', 'Soportados'], ['A', 'Avisos', nAv || '']], act, 'data-lib')}`;
 }
+// Registro de autoliquidaciones presentadas (por empresa)
+const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'Intrastat'];
+function vPresentadas() {
+  const e = estado.empresas[S.empresa], lista = (e && e.presentadas) || [];
+  const ord = [...lista.keys()].sort((a, b) => (lista[b].fecha || '').localeCompare(lista[a].fecha || ''));
+  return `<div class="card noprint"><b>Registrar una presentación</b>
+   <div class="fich" style="margin-top:8px">
+    <label class="fld"><span>Modelo</span><select id="pModelo">${MODELOS_PRES.map((m) => `<option>${m}</option>`).join('')}</select></label>
+    <label class="fld"><span>Periodo</span><input id="pPeriodo" placeholder="p. ej. 10/2026, 3T/2026, 0A/2025, 1P/2026"></label>
+    <label class="fld"><span>Fecha de presentación</span><input id="pFecha" type="date"></label>
+    <label class="fld"><span>Resultado</span><select id="pResultado"><option>A ingresar</option><option>A devolver</option><option>Negativa</option><option>A compensar</option><option>Sin actividad</option></select></label>
+    <label class="fld"><span>Importe (€)</span><input id="pImporte" placeholder="0,00"></label>
+    <label class="fld"><span>Nº justificante / NRC</span><input id="pJust"></label>
+   </div><button class="btn p" id="pAdd">Añadir</button></div>
+  <h3>Presentadas${S.empresa ? ' · ' + esc(S.empresa) : ''}</h3>
+  ${lista.length ? `<div class="scroll"><table class="t"><tr><th>Modelo</th><th>Periodo</th><th>Fecha</th><th>Resultado</th><th class="r">Importe</th><th>Justificante / NRC</th><th class="noprint"></th></tr>
+   ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="r">${fmt(p.importe || 0)}</td><td>${esc(p.just || '')}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</table></div>`
+   : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
+}
 function vAutoliqPag(d) {
-  const tabs = pestañas('autoliq', MODELOS, S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['PRES', 'Presentadas']], S.modelo, 'data-mod');
+  if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
   return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" onclick="print()">Imprimir / PDF</button></div>${forma}`;
 }
@@ -522,6 +542,18 @@ function enlazar() {
     const q = ev.target.value.toLowerCase().trim();
     A.querySelectorAll('.ctaBlk').forEach((l) => (l.style.display = !q || l.dataset.txt.includes(q) ? '' : 'none'));
   });
+  on('#pAdd', 'onclick', async () => {
+    const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
+    const periodo = $('#pPeriodo').value.trim(), fecha = $('#pFecha').value;
+    if (!periodo || !fecha) { toast('Indica el periodo y la fecha de presentación'); return; }
+    const importe = parseFloat($('#pImporte').value.replace(/\./g, '').replace(',', '.')) || 0;
+    (e.presentadas ||= []).push({ modelo: $('#pModelo').value, periodo, fecha, resultado: $('#pResultado').value, importe, just: $('#pJust').value.trim() });
+    await guardar(); render(); toast('Presentación registrada');
+  });
+  A.querySelectorAll('[data-pdel]').forEach((b) => (b.onclick = async () => {
+    const e = emp(); if (!e || !confirm('¿Quitar esta presentación del registro?')) return;
+    e.presentadas.splice(+b.dataset.pdel, 1); await guardar(); render();
+  }));
   A.querySelectorAll('[data-rp]').forEach((s) => (s.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); s.value = ''; return; }
     (e.resumenPer ||= {})[s.dataset.rp] = s.value; await guardar();
@@ -595,6 +627,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
