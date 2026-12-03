@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.69', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.70', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -329,34 +329,46 @@ const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg',
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
 // Usuarios y roles: los gestiona el servidor (modo «Otro servidor»); aquí solo se administran si eres administrador
 async function cargarUsuarios() {
-  S.usrMsg = ''; S.usuarios = null; S.srvLogin = null;
+  S.usrMsg = ''; S.usuarios = null; S.roles = null; S.srvLogin = null;
   if (AL.cfg.modo !== 'local') return;
   try {
     const p = await AL.pingLocal(); S.srvLogin = p ? !!p.login : null;
-    if (p && p.login && AL.rolActual() === 'admin') S.usuarios = await AL.usuariosLocal();
+    if (p && p.login && AL.sesion()) { S.roles = await AL.rolesLocal(); if (AL.puedeAdministrar()) S.usuarios = await AL.usuariosLocal(); }
   } catch (e) { S.usrMsg = e.message; }
 }
+const si = (b) => (b ? '✓' : '–');
 function vUsuarios() {
-  const leyenda = `<table class="t"><tr><th>Rol</th><th>Qué puede hacer</th></tr>${Object.entries(ROLES_TXT).map(([r, t]) => `<tr><td><b>${r}</b></td><td>${esc(t.split(': ')[1])}</td></tr>`).join('')}</table>`;
+  const roles = S.roles || Object.entries(ROLES_TXT).map(([r, t]) => ({ rol: r, descripcion: t.split(': ')[1], escribir: r !== 'consulta', usuarios: r === 'admin', base: true }));
+  const tablaRoles = (editable) => `<table class="t"><tr><th>Rol</th><th>Descripción</th><th class="r">Modifica datos</th><th class="r">Administra</th>${editable ? '<th class="noprint"></th>' : ''}</tr>
+    ${roles.map((x) => `<tr><td><b>${esc(x.rol)}</b>${x.base ? '' : ' <span class="muted">(propio)</span>'}</td><td>${esc(x.descripcion || '')}</td><td class="r">${si(x.escribir)}</td><td class="r">${si(x.usuarios)}</td>${editable ? `<td class="noprint">${x.base ? '' : `<button class="btn" data-roldel="${esc(x.rol)}">Quitar</button>`}</td>` : ''}</tr>`).join('')}</table>`;
   let cuerpo;
   if (AL.cfg.modo === 'supabase') cuerpo = '<div class="muted">Con Supabase los usuarios se crean en <b>Authentication › Users</b> y su rol se pone en la tabla <b>perfiles</b> (el SQL de la pestaña Almacenamiento la prepara y hace que Supabase aplique los roles).</div>';
   else if (AL.cfg.modo !== 'local') cuerpo = '<div class="muted">Los usuarios y contraseñas necesitan un servidor: elige <b>Otro servidor</b> en la pestaña Almacenamiento. Con los datos solo en este navegador no hay forma segura de proteger el acceso.</div>';
-  else if (S.srvLogin === false) cuerpo = '<div class="warn">El servidor todavía <b>no tiene usuarios</b>: cualquiera que llegue a él puede leer y escribir. Crea el primer administrador ejecutando <b>servidor-local\\crear-usuario.bat</b> (o <code>node servidor.js usuario NOMBRE admin</code>), reinicia la página y se pedirá usuario y contraseña.</div>';
+  else if (S.srvLogin === false) cuerpo = `<div class="warn">El servidor todavía <b>no tiene usuarios</b>: cualquiera que llegue a él puede leer y escribir. Crea ahora el <b>primer administrador</b>; después se pedirá usuario y contraseña para entrar.</div>
+      <div class="fich"><label class="fld"><span>Usuario</span><input id="paUsuario" autocomplete="off"></label>
+       <label class="fld"><span>Contraseña (mínimo 8)</span><input id="paClave" type="password" autocomplete="new-password"></label>
+       <label class="fld"><span>Repite la contraseña</span><input id="paClave2" type="password" autocomplete="new-password"></label></div>
+      <div class="bar"><button class="btn p" id="paCrear">Crear administrador</button><span class="muted" id="paMsg"></span></div>`;
   else if (S.usrMsg) cuerpo = `<div class="warn">${esc(S.usrMsg)}</div>`;
-  else if (AL.rolActual() !== 'admin') cuerpo = `<div class="muted">Solo el administrador gestiona los usuarios. Tu rol: <b>${esc(AL.rolActual() || '—')}</b>.</div>`;
+  else if (!AL.puedeAdministrar()) cuerpo = `<div class="muted">Solo el administrador gestiona los usuarios y los roles. Tu rol: <b>${esc(AL.rolActual() || '—')}</b>.</div>`;
   else {
     const us = S.usuarios || [];
-    cuerpo = `<table class="t"><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th class="noprint"></th></tr>
-      ${us.map((u) => `<tr><td>${esc(u.usuario)}</td><td>${esc(u.rol)}</td><td>${u.activo ? 'activo' : 'desactivado'}</td><td class="noprint"><button class="btn" data-usredit="${esc(u.usuario)}|${esc(u.rol)}">Cambiar</button> <button class="btn" data-usrdel="${esc(u.usuario)}">Quitar</button></td></tr>`).join('')}</table>
+    cuerpo = `<h3>Usuarios</h3><table class="t"><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th class="noprint"></th></tr>
+      ${us.map((u) => `<tr><td>${esc(u.usuario)}</td><td>${esc(u.rol)}</td><td>${u.activo ? 'activo' : '<span class="muted">desactivado</span>'}</td><td class="noprint"><button class="btn" data-usredit="${esc(u.usuario)}|${esc(u.rol)}">Cambiar</button> <button class="btn" data-usract="${esc(u.usuario)}|${u.activo ? '0' : '1'}|${esc(u.rol)}">${u.activo ? 'Desactivar' : 'Activar'}</button> <button class="btn peligro" data-usrdel="${esc(u.usuario)}">Quitar</button></td></tr>`).join('')}</table>
       <h3>Crear o cambiar un usuario</h3><div class="fich">
        <label class="fld"><span>Usuario</span><input id="usrNombre" autocomplete="off"></label>
-       <label class="fld"><span>Rol</span><select id="usrRol">${Object.keys(ROLES_TXT).map((r) => `<option>${r}</option>`).join('')}</select></label>
+       <label class="fld"><span>Rol</span><select id="usrRol">${roles.map((r) => `<option>${esc(r.rol)}</option>`).join('')}</select></label>
        <label class="fld"><span>Contraseña (mínimo 8; vacía = no cambiarla)</span><input id="usrClave" type="password" autocomplete="new-password"></label></div>
-      <div class="bar"><button class="btn p" id="usrGuardar">Guardar usuario</button><span class="muted" id="usrMsg">${esc(S.usrOk || '')}</span></div>`;
+      <div class="bar"><button class="btn p" id="usrGuardar">Guardar usuario</button><span class="muted" id="usrMsg">${esc(S.usrOk || '')}</span></div>
+      <h3>Crear un rol nuevo</h3><div class="fich">
+       <label class="fld"><span>Nombre del rol</span><input id="rolNombre" placeholder="p. ej. Auxiliar de nóminas"></label>
+       <label class="fld"><span>Descripción</span><input id="rolDesc" placeholder="qué hace este rol"></label></div>
+      <div class="bar"><label class="ck"><input type="checkbox" id="rolEscribir" checked> Puede modificar datos y documentos</label><label class="ck"><input type="checkbox" id="rolAdmin"> Puede administrar usuarios, roles y almacenamiento</label>
+       <button class="btn p" id="rolGuardar">Crear rol</button><span class="muted" id="rolMsg"></span></div>`;
   }
-  return `<div class="card"><h3 style="margin-top:0">Usuarios y roles</h3>${cuerpo}<h3>Roles</h3>${leyenda}</div>`;
-}
-const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
+  const mostrarRoles = !(AL.cfg.modo === 'local' && S.srvLogin === false);
+  return `<div class="card"><h3 style="margin-top:0">Usuarios y roles</h3>${cuerpo}${mostrarRoles ? `<h3>Roles</h3>${tablaRoles(AL.cfg.modo === 'local' && AL.puedeAdministrar())}` : ''}</div>`;
+}const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
 const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
 function vEmpresaPag() {
@@ -836,6 +848,27 @@ function enlazar() {
   on('#usrGuardar', 'onclick', async () => {
     try { await AL.guardarUsuarioLocal({ usuario: $('#usrNombre').value.trim(), rol: $('#usrRol').value, clave: $('#usrClave').value }); await usrOk('Usuario guardado'); }
     catch (e) { $('#usrMsg').textContent = e.message; }
+  });
+  // activar / desactivar un usuario (sin borrarlo)
+  A.querySelectorAll('[data-usract]').forEach((b) => (b.onclick = async () => {
+    const [n, activo, rol] = b.dataset.usract.split('|');
+    try { await AL.guardarUsuarioLocal({ usuario: n, rol, activo: activo === '1' }); await usrOk(activo === '1' ? 'Usuario activado' : 'Usuario desactivado'); } catch (e) { S.usrMsg = e.message; render(); }
+  }));
+  // roles propios
+  on('#rolGuardar', 'onclick', async () => {
+    try { await AL.guardarRolLocal({ rol: $('#rolNombre').value.trim(), descripcion: $('#rolDesc').value.trim(), escribir: $('#rolEscribir').checked, usuarios: $('#rolAdmin').checked }); await usrOk('Rol creado'); }
+    catch (e) { $('#rolMsg').textContent = e.message; }
+  });
+  A.querySelectorAll('[data-roldel]').forEach((b) => (b.onclick = async () => {
+    if (!confirm(`¿Quitar el rol ${b.dataset.roldel}?`)) return;
+    try { await AL.borrarRolLocal(b.dataset.roldel); await usrOk('Rol quitado'); } catch (e) { S.usrMsg = e.message; render(); }
+  }));
+  // primer administrador (el servidor aún no tiene usuarios)
+  on('#paCrear', 'onclick', async () => {
+    const msg = (t) => { $('#paMsg').textContent = t; }, c = $('#paClave').value;
+    if (c !== $('#paClave2').value) return msg('Las contraseñas no coinciden.');
+    try { await AL.primerAdminLocal($('#paUsuario').value.trim(), c); await cargar(); await cargarUsuarios(); render(); toast('Administrador creado: ya has iniciado sesión'); }
+    catch (e) { msg(e.message); }
   });
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));

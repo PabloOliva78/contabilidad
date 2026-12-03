@@ -294,3 +294,5 @@ label.opc input { vertical-align: middle; }
 
 .btn.peligro { color: #b3261e; border-color: #e8b4b0; }
 .btn.peligro:hover { background: #fdecea; }
+
+label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 13px; }

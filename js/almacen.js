@@ -68,7 +68,7 @@ export async function loginSupabase(password) {
   // rol del usuario (tabla perfiles, ver el SQL): sin perfil no se puede escribir
   let rol = '';
   try { const uid = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; const rp = await fetch(`${base()}/rest/v1/perfiles?select=rol&user_id=eq.${uid}`, { headers: cab() }); const jp = await rp.json(); rol = (jp[0] || {}).rol || ''; } catch { /* sin tabla perfiles */ }
-  poner({ token: '', usuario: S().email, rol: rol || 'consulta' });
+  poner({ token: '', usuario: S().email, rol: rol || 'consulta', escribir: rol === 'admin' || rol === 'contable', administrar: rol === 'admin' });
   return `Sesión iniciada como ${S().email} · rol ${rol || 'sin perfil (solo consulta)'}`;
 }
 const rutaSb = (ruta) => ruta.split('/').map(encodeURIComponent).join('/');
@@ -98,7 +98,8 @@ export const sesion = () => { try { return JSON.parse(sessionStorage.getItem(SES
 const poner = (s) => (s ? sessionStorage.setItem(SES, JSON.stringify(s)) : sessionStorage.removeItem(SES));
 export const rolActual = () => (sesion() || {}).rol || '';
 // sin sesión (servidor sin usuarios, carpeta, navegador) se puede escribir; con rol «consulta» no
-export const puedeEscribir = () => { const r = rolActual(); return !r || r === 'admin' || r === 'contable'; };
+export const puedeEscribir = () => { const s = sesion(); if (!s) return true; return s.escribir !== undefined ? !!s.escribir : (s.rol === 'admin' || s.rol === 'contable'); };
+export const puedeAdministrar = () => { const s = sesion(); if (!s) return false; return s.administrar !== undefined ? !!s.administrar : s.rol === 'admin'; };
 const cabLocal = () => { const s = sesion(); const t = (s && s.token && cfg.modo === 'local') ? s.token : cfg.local.token; return t ? { Authorization: 'Bearer ' + t } : {}; };
 const urlLocal = (ruta) => `${cfg.local.url.replace(/\/+$/, '')}/api/doc?ruta=${encodeURIComponent(ruta)}`;
 const baseLocal = () => cfg.local.url.replace(/\/+$/, '');
@@ -139,7 +140,13 @@ export async function arrancarLocal(intentos = 8) {
 export async function loginLocal(usuario, clave) {
   let r; try { r = await fetch(`${baseLocal()}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo iniciar sesión');
-  poner({ token: j.token, usuario: j.usuario, rol: j.rol }); return j;
+  poner({ token: j.token, usuario: j.usuario, rol: j.rol, escribir: j.escribir, administrar: j.administrar }); return j;
+}
+// primer administrador (solo si el servidor todavía no tiene usuarios y se pide desde el mismo equipo)
+export async function primerAdminLocal(usuario, clave) {
+  let r; try { r = await fetch(`${baseLocal()}/api/primer-admin`, { method: 'POST', headers: { ...cabLocal(), 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario, clave }) }); } catch { throw new Error('El servidor no responde (¿está iniciado?)'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo crear el administrador');
+  return loginLocal(usuario, clave);
 }
 export async function logoutLocal() {
   if (cfg.modo === 'supabase') { token = ''; poner(null); return; }
@@ -150,6 +157,13 @@ async function apiUsuarios(metodo, cuerpo, query = '') {
   const r = await fetch(`${baseLocal()}/api/usuarios${query}`, { method: metodo, headers: { ...cabLocal(), 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j;
 }
+async function apiRoles(metodo, cuerpo, query = '') {
+  const r = await fetch(`${baseLocal()}/api/roles${query}`, { method: metodo, headers: { ...cabLocal(), 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j;
+}
+export const rolesLocal = () => apiRoles('GET');
+export const guardarRolLocal = (o) => apiRoles('POST', o);
+export const borrarRolLocal = (n) => apiRoles('DELETE', null, '?rol=' + encodeURIComponent(n));
 export const usuariosLocal = () => apiUsuarios('GET');
 export const guardarUsuarioLocal = (o) => apiUsuarios('POST', o);
 export const borrarUsuarioLocal = (n) => apiUsuarios('DELETE', null, '?usuario=' + encodeURIComponent(n));
