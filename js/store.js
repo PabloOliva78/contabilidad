@@ -15,7 +15,7 @@ async function op(modo, f) {
   });
 }
 
-const VACIO = () => ({ empresas: {}, lotes: {}, terceros: {}, extras: {} });
+const VACIO = () => ({ empresas: {}, lotes: {}, terceros: {}, extras: {}, nominas: {} });
 export const estado = VACIO();
 
 export async function cargar() {

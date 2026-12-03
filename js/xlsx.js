@@ -42,6 +42,43 @@ const colNum = (ref) => {
   return n - 1;
 };
 
+// Todas las hojas: [{ nombre, filas }] con la matriz respetando el nº de fila real (filas[0] = fila 1)
+export async function leerXlsxHojas(buf) {
+  const z = await leerZip(buf);
+  const parse = (t) => new DOMParser().parseFromString(t, 'application/xml');
+  const ss = [];
+  const tss = await z.texto('xl/sharedStrings.xml');
+  if (tss) for (const si of parse(tss).getElementsByTagNameNS('*', 'si')) ss.push([...si.getElementsByTagNameNS('*', 't')].map((t) => t.textContent).join(''));
+  const wb = parse(await z.texto('xl/workbook.xml'));
+  const rels = parse(await z.texto('xl/_rels/workbook.xml.rels'));
+  const dest = {};
+  for (const r of rels.getElementsByTagNameNS('*', 'Relationship')) dest[r.getAttribute('Id')] = r.getAttribute('Target');
+  const hojas = [];
+  for (const s of wb.getElementsByTagNameNS('*', 'sheet')) {
+    const id = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    let t = dest[id] || ''; t = t.replace(/^\/?(xl\/)?/, 'xl/');
+    const txt = await z.texto(t); if (!txt) continue;
+    const doc = parse(txt), filas = [];
+    for (const r of doc.getElementsByTagNameNS('*', 'row')) {
+      const fila = [], rn = +r.getAttribute('r') || filas.length + 1;
+      let pos = 0;
+      for (const c of r.getElementsByTagNameNS('*', 'c')) {
+        const ref = c.getAttribute('r'), idx = ref ? colNum(ref) : pos; pos = idx + 1;
+        const v = c.getElementsByTagNameNS('*', 'v')[0], tp = c.getAttribute('t');
+        let val = null;
+        if (tp === 's' && v) val = ss[+v.textContent];
+        else if (tp === 'inlineStr') val = [...c.getElementsByTagNameNS('*', 't')].map((x) => x.textContent).join('');
+        else if (tp === 'str' && v) val = v.textContent;
+        else if (v) { const n = parseFloat(v.textContent); val = isNaN(n) ? v.textContent : n; }
+        fila[idx] = val;
+      }
+      filas[rn - 1] = fila;
+    }
+    hojas.push({ nombre: s.getAttribute('name'), filas });
+  }
+  return hojas;
+}
+
 export async function leerXlsx(buf) {
   const z = await leerZip(buf);
   const parse = (t) => new DOMParser().parseFromString(t, 'application/xml');

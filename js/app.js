@@ -6,6 +6,8 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe } from './resumenes.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
+import { leerXlsxHojas } from './xlsx.js';
+import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +18,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.48', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.49', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -198,9 +200,47 @@ function vAvisos(d) {
 const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', '']];
 // Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
 const SS_TABS = [['nom', 'Nóminas']];
+// Nóminas: resumen contable de nómina por empresa, centros y mes (del Excel de costes salariales)
+function vNominas() {
+  const N = Object.values(estado.nominas || {});
+  const años = [...new Set(N.map((r) => r.ej))].sort();
+  const ej = años.includes(+S.nomEj) ? +S.nomEj : años[años.length - 1];
+  const delAño = N.filter((r) => r.ej === ej);
+  const mesesHay = [...new Set(delAño.map((r) => r.mes))].sort((a, b) => a - b);
+  const mes = mesesHay.includes(+S.nomMes) ? +S.nomMes : mesesHay[mesesHay.length - 1];
+  const barra = `<div class="bar noprint"><button class="btn p" id="nomElegir">Importar Excel de costes salariales</button><input id="nomFile" type="file" accept=".xlsx" multiple hidden>
+    ${N.length ? `Ejercicio <select id="nomEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    Mes <select id="nomMes">${mesesHay.map((m) => `<option value="${m}" ${m === mes ? 'selected' : ''}>${MESES[m - 1]}</option>`).join('')}</select>` : ''}
+    <span class="muted">Un archivo por mes (p. ej. «… COSTES SALARIALES GRUPO HEROGRA ENERO 2026.xlsx»), una hoja por empresa; la hoja se asigna a la empresa por sus siglas.</span></div>`;
+  if (!N.length) return `${barra}<div class="warn noprint">Todavía no hay nóminas: importa el Excel de costes salariales del mes.</div>`;
+  const r = delAño.find((x) => x.mes === mes && x.siglas === S.empresa);
+  const mesTxt = `${MESES[mes - 1]} ${ej}`;
+  // 1) la hoja de la empresa seleccionada, tal cual el Excel
+  let t1;
+  if (!r) {
+    const hay = delAño.filter((x) => x.mes === mes).map((x) => x.siglas).join(', ');
+    t1 = `<div class="warn">No hay hoja de <b>${esc(S.empresa || '—')}</b> en ${mesTxt}. Hojas de ese mes: ${esc(hay || 'ninguna')}. La hoja se asigna a la empresa por sus siglas (código de empresa).</div>`;
+  } else {
+    t1 = `<h3>${esc(r.empresa)} · resumen contable de nómina · ${mesTxt}</h3><div class="scroll"><table class="t"><tr><th>Concepto</th>${r.centros.map((c) => `<th class="r">${esc(c.c)}<small class="sub">${esc(c.n)}${c.cod ? ' · ' + esc(c.cod) : ''}</small></th>`).join('')}<th class="r">TOTALES</th></tr>
+      ${r.filas.map((f) => `<tr class="${['base', 'irpf', 'totss', 'liq', 'dev'].includes(f.id) ? 'nb' : ''}"><td>${esc(f.k)}</td>${f.v.map((v) => `<td class="r">${v ? fmt(v) : '<span class="rz0">–</span>'}</td>`).join('')}<td class="r"><b>${f.t ? fmt(f.t) : '<span class="rz0">–</span>'}</b></td></tr>`).join('')}</table></div>
+      <div class="bar noprint" style="margin-top:8px"><span class="muted">Para el modelo 111 de ${mesTxt}: base imponible (casillas 02+05) <b>${fmt(tot(r, 'base') || 0)}</b> · retenciones nóminas (03+06) <b>${fmt(tot(r, 'irpf') || 0)}</b></span><span class="sp"></span><button class="btn" id="nom111" data-nclave="${esc(clave(r))}">Copiar al 111 de este mes</button></div>`;
+  }
+  // 2) la empresa a lo largo del ejercicio
+  const propias = delAño.filter((x) => x.siglas === S.empresa).sort((a, b) => a.mes - b.mes);
+  const tabla2 = (filas, etq) => `<table class="t"><tr><th>${etq}</th>${COLS_RESUMEN.map(([, t]) => `<th class="r">${t}</th>`).join('')}</tr>
+    ${filas.map(([n, x]) => `<tr><td>${esc(n)}</td>${COLS_RESUMEN.map(([id]) => { const v = x ? tot(x, id) : null; return `<td class="r">${v ? fmt(v) : '<span class="rz0">–</span>'}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  const sumaAño = COLS_RESUMEN.map(([id]) => `<td class="r"><b>${fmt(r2n(propias.reduce((a, x) => a + (tot(x, id) || 0), 0)))}</b></td>`).join('');
+  const t2 = propias.length ? `<h3>${esc(S.empresa)} · ${ej} por meses</h3><div class="scroll"><table class="t"><tr><th>Mes</th>${COLS_RESUMEN.map(([, t]) => `<th class="r">${t}</th>`).join('')}</tr>
+      ${MESES.map((n, i) => { const x = propias.find((p) => p.mes === i + 1); return `<tr><td>${n}</td>${COLS_RESUMEN.map(([id]) => { const v = x ? tot(x, id) : null; return `<td class="r">${v ? fmt(v) : '<span class="rz0">–</span>'}</td>`; }).join('')}</tr>`; }).join('')}
+      <tr class="nb"><td><b>Total ${ej}</b></td>${sumaAño}</tr></table></div>` : '';
+  // 3) todas las empresas del mes
+  const delMes = delAño.filter((x) => x.mes === mes);
+  const t3 = `<h3>Todas las empresas · ${mesTxt}</h3><div class="scroll">${tabla2(delMes.map((x) => [`${x.siglas} · ${x.empresa}`, x]), 'Empresa')}</div>`;
+  return `${barra}${t1}${t2}${t3}`;
+}
+const r2n = (x) => Math.round(x * 100) / 100;
 function vSeguridadSocial() {
-  const nom = '<div class="card"><h3 style="margin-top:0">Nóminas</h3><div class="muted">Aquí se cargarán las nóminas (resumen de costes salariales) de cada mes y empresa; de ellas saldrán las casillas de rendimientos del trabajo del modelo 111. Pendiente de definir los campos.</div></div>';
-  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? nom : ''}`;
+  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas() : ''}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
 const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables']];
@@ -517,12 +557,35 @@ function enlazar() {
   const A = $('#app');
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
+  const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
+  // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
+  on('#nomElegir', 'onclick', () => $('#nomFile').click());
+  on('#nomFile', 'onchange', async (ev) => {
+    let hojas = 0, archivos = 0, ult = null;
+    for (const f of ev.target.files) {
+      try {
+        const rs = leerNominas(await leerXlsxHojas(await f.arrayBuffer()), f.name);
+        for (const x of rs) { (estado.nominas ||= {})[clave(x)] = x; hojas++; ult = x; }
+        archivos++;
+      } catch (err) { toast(`No se pudo leer ${f.name}: ${err.message}`); }
+    }
+    if (ult) { S.nomEj = ult.ej; S.nomMes = ult.mes; }
+    await guardar(); render(); toast(`${hojas} hojas de empresa leídas de ${archivos} archivo${archivos === 1 ? '' : 's'}`);
+  });
+  on('#nomEj', 'onchange', (ev) => { S.nomEj = +ev.target.value; render(); });
+  on('#nomMes', 'onchange', (ev) => { S.nomMes = +ev.target.value; render(); });
+  on('#nom111', 'onclick', async (ev) => {
+    const r = (estado.nominas || {})[ev.target.dataset.nclave]; if (!r) return;
+    const k = `${S.empresa}|${r.ej}-${String(r.mes).padStart(2, '0')}`;
+    const x = ((estado.extras[k] ||= {}).man ||= {});
+    x['02'] = tot(r, 'base') || 0; x['03'] = tot(r, 'irpf') || 0;
+    await guardar(); toast(`Copiado al modelo 111 de ${MESES[r.mes - 1]} ${r.ej}`);
+  });
   A.querySelectorAll('[data-ss]').forEach((e) => (e.onclick = () => { S.ssTab = e.dataset.ss; render(); }));
   A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = () => { S.empTab = e.dataset.emp; render(); }));
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
   A.querySelectorAll('[data-cas]').forEach((e) => (e.onclick = () => { S.cas = S.cas === e.dataset.cas ? '' : e.dataset.cas; render(); }));
-  const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
   on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; render(); });
   on('#selPer', 'onchange', (e) => { S.sel = e.target.value; render(); });
   A.querySelectorAll('[data-rz]').forEach((h) => (h.onpointerdown = (e) => {
