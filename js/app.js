@@ -13,19 +13,25 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.23', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.25', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
 
+// ---------- fechas en español ----------
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fechaES = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || ''); };
+const mesES = (p) => { const m = /^(\d{4})-(\d{2})$/.exec(p || ''); return m ? `${MESES[+m[2] - 1]} ${m[1]}` : (p || ''); };
+const periodoES = (p) => { const t = /^(\d{4})-T(\d)$/.exec(p || ''); return /^\d{4}-\d{2}$/.test(p) ? mesES(p) : t ? `${t[2]}.º trimestre ${t[1]}` : /^\d{4}$/.test(p) ? `Año ${p}` : (p || ''); };
+
 // ---------- periodos ----------
 function opcionesPeriodo(emp) {
   const ms = periodosDe(emp), o = [];
-  for (const m of ms) o.push([m, m]);
+  for (const m of ms) o.push([m, mesES(m)]);
   const años = [...new Set(ms.map((m) => m.slice(0, 4)))];
   for (const a of años) {
-    for (let t = 1; t <= 4; t++) if (ms.some((m) => m.startsWith(a) && Math.ceil(+m.slice(5) / 3) === t)) o.push([`${a}-T${t}`, `${a} · Trimestre ${t}`]);
-    o.push([a, `${a} · Año completo`]);
+    for (let t = 1; t <= 4; t++) if (ms.some((m) => m.startsWith(a) && Math.ceil(+m.slice(5) / 3) === t)) o.push([`${a}-T${t}`, periodoES(`${a}-T${t}`)]);
+    o.push([a, `Año ${a} completo`]);
   }
   return o;
 }
@@ -80,7 +86,7 @@ export async function importarBuffer(nombre, buf, empresaForzada) {
   const deNombre = (/(\d{4})-(\d{2})/.exec(nombre) || [])[0];
   const periodo = deFechas ? deFechas[0] : deNombre;
   if (!periodo) throw new Error(`"${nombre}": no se ha podido identificar el mes (ni por las fechas ni por el nombre)`);
-  const aviso = deNombre && deNombre !== periodo ? `El nombre dice ${deNombre} pero las fechas dicen ${periodo}; usado ${periodo}.` : '';
+  const aviso = deNombre && deNombre !== periodo ? `El nombre dice ${mesES(deNombre)} pero las fechas dicen ${mesES(periodo)}; usado ${mesES(periodo)}.` : '';
   const otros = deFechas ? Object.keys(c).filter((k) => k !== periodo).length : 0;
   const emp = empresaForzada || (/D365_([A-Z0-9]+)_/i.exec(nombre) || [])[1] || 'EMPRESA';
   ponerLote(emp.toUpperCase(), origen, periodo, nombre, lineas);
@@ -97,7 +103,7 @@ async function importarArchivos(files) {
     try {
       const r = await importarBuffer(f.name, await f.arrayBuffer(), empForz);
       lineasTotal += r.n;
-      out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, mes ${r.periodo.slice(5)} · ejercicio ${r.periodo.slice(0, 4)}${r.aviso ? ` <b>(${esc(r.aviso)})</b>` : ''}${r.otros ? ` · hay fechas de otros ${r.otros} mes(es)` : ''}</div>`);
+      out.push(`<div class="ok">${esc(f.name)}: ${r.n} líneas → empresa ${esc(r.emp)}, libro ${r.origen === 'S' ? 'soportado' : 'repercutido'}, mes de ${MESES[+r.periodo.slice(5) - 1]} · ejercicio ${r.periodo.slice(0, 4)}${r.aviso ? ` <b>(${esc(r.aviso)})</b>` : ''}${r.otros ? ` · hay fechas de otros ${r.otros} mes(es)` : ''}</div>`);
       S.empresa = r.emp; S.sel = r.periodo;
     } catch (e) { out.push(`<div class="warn">${esc(e.message)}</div>`); }
     hechos++;
@@ -126,7 +132,7 @@ function vImportar() {
   ${S.imp ? `<div class="pbar"><i id="pb" style="width:${S.impPct}%"></i></div><div class="muted" id="pt">${esc(S.impTxt)}</div>` : ''}
   ${S.msg}
   <h3>Cargado</h3>
-  ${lotes.length ? `<table class="t"><tr><th>Empresa</th><th>Ejercicio</th><th>Mes</th><th>Libro (archivo)</th><th class="r">Líneas</th><th>Archivo</th></tr>${lotes.map((l) => `<tr><td>${esc(l.empresa)}</td><td>${l.periodo.slice(0, 4)}</td><td>${l.periodo.slice(5)}</td><td>${l.origen === 'S' ? 'Soportado' : 'Repercutido'}</td><td class="r">${l.lineas.length}</td><td>${esc(l.archivo)}</td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}
+  ${lotes.length ? `<table class="t"><tr><th>Empresa</th><th>Ejercicio</th><th>Mes</th><th>Libro (archivo)</th><th class="r">Líneas</th><th>Archivo</th></tr>${lotes.map((l) => `<tr><td>${esc(l.empresa)}</td><td>${l.periodo.slice(0, 4)}</td><td>${MESES[+l.periodo.slice(5) - 1]}</td><td>${l.origen === 'S' ? 'Soportado' : 'Repercutido'}</td><td class="r">${l.lineas.length}</td><td>${esc(l.archivo)}</td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}
   ${lotes.length ? '<p><button class="btn" id="borrar">Borrar todos los datos de este navegador</button></p>' : ''}`;
 }
 
@@ -140,7 +146,7 @@ function vLibros(d) {
   const ls = d.lineas.filter((l) => l.libro === S.libro);
   const resumen = cuentaPorCod(ls);
   const F_ = S.f, norm = (s) => String(s).toLowerCase();
-  const txt = { asiento: (l) => l.asiento, doc: (l) => l.doc, fecha: (l) => l.fecha, nif: (l) => l.nif, nombre: (l) => l.nombre, cod: (l) => l.cod };
+  const txt = { asiento: (l) => l.asiento, doc: (l) => l.doc, fecha: (l) => fechaES(l.fecha), nif: (l) => l.nif, nombre: (l) => l.nombre, cod: (l) => l.cod };
   const num = { base: (l) => l.base, pct: (l) => l.pct, cuota: (l) => l.cuota };
   const vis = ls.filter((l) => Object.keys(F_).every((k) => {
     const v = norm(F_[k]).trim();
@@ -158,7 +164,7 @@ function vLibros(d) {
   <div class="scroll"><table class="t rsz"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
   <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'NIF', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Estado'].map((t, i) => `<th class="${[6, 7, 8].includes(i) ? 'r' : ''}">${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
   <tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('nif', 'NIF')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}<th></th></tr>
-  ${tb.map((l) => `<tr><td>${l.reg}</td><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td>${l.fecha}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="r">${fmt(l.base)}</td><td class="r">${fmtN(l.pct)}</td><td class="r">${fmt(l.cuota)}</td><td>${esc(l.cod)}</td>
+  ${tb.map((l) => `<tr><td>${l.reg}</td><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td>${fechaES(l.fecha)}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="r">${fmt(l.base)}</td><td class="r">${fmtN(l.pct)}</td><td class="r">${fmt(l.cuota)}</td><td>${esc(l.cod)}</td>
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
   ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
@@ -178,11 +184,7 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [
-  ['importar', 'Importar', 'Libros de IVA'], ['libros', 'Libros de IVA', 'Libros de IVA'],
-  ['autoliq', 'Autoliquidaciones', 'Impuestos'],
-  ['empresa', 'Empresa', 'Empresa'],
-];
+const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', '']];
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
 const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones']];
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
@@ -254,13 +256,17 @@ const pestañas = (grupo, items, activo, attr) => `<div class="tb" data-grupo="$
 
 function vLibrosPag(d) {
   const nAv = d.avisos.length;
-  const tabs = pestañas('libros', [['R', 'Repercutidos'], ['S', 'Soportados'], ['A', 'Avisos', nAv || '']], S.libro, 'data-lib');
-  return `<h2>Libros de IVA</h2>${tabs}${S.libro === 'A' ? vAvisos(d) : vLibros(d)}`;
+  return `${tabsLibros(nAv)}${S.libro === 'A' ? vAvisos(d) : vLibros(d)}`;
+}
+// Pestañas del bloque Libros de IVA (Importar es una más)
+function tabsLibros(nAv) {
+  const act = S.vista === 'importar' ? 'I' : S.libro;
+  return `<h2>Libros de IVA</h2>${pestañas('libros', [['I', 'Importar'], ['R', 'Repercutidos'], ['S', 'Soportados'], ['A', 'Avisos', nAv || '']], act, 'data-lib')}`;
 }
 function vAutoliqPag(d) {
   const tabs = pestañas('autoliq', MODELOS, S.modelo, 'data-mod');
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
-  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(S.sel)} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" onclick="print()">Imprimir / PDF</button></div>${forma}`;
+  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" onclick="print()">Imprimir / PDF</button></div>${forma}`;
 }
 
 // ---------- animaciones tras pintar ----------
@@ -321,7 +327,7 @@ function render() {
   // Sin datos también se pinta el armazón (pestañas y formularios vacíos) con un aviso
   const vacio = { meses: [], ...procesar([]) };
   const sinDatos = '<div class="warn noprint">Todavía no hay datos: <a class="lnk" data-v="importar">importa los libros de IVA</a> y esta página se rellenará.</div>';
-  if (S.vista === 'importar') cuerpo = vImportar();
+  if (S.vista === 'importar') cuerpo = tabsLibros(d ? d.avisos.length : 0) + vImportar().replace(/^<h2>[^<]*<\/h2>/, '');
   else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
   else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
@@ -330,9 +336,9 @@ function render() {
    <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select>
    <span class="sp"></span><span>${d ? d.lineas.length + ' líneas' : ''}</span></div>
-  <div class="wrap"><div class="nav">${NAV.map(([id, t, g]) => {
-    const h = g !== grupo ? `<h4>${g}</h4>` : ''; grupo = g;
-    return h + `<a data-v="${id}" class="${S.vista === id ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
+  <div class="wrap"><div class="nav">${NAV.map(([id, t]) => {
+    const on = S.vista === id || (id === 'libros' && S.vista === 'importar');
+    return `<a data-v="${id}" class="${on ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
   }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>
   <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA}</div>`;
   ultimaVista = S.vista;
@@ -343,7 +349,7 @@ function render() {
 function enlazar() {
   const A = $('#app');
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
-  A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { S.libro = e.dataset.lib; S.cod = ''; render(); }));
+  A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
   A.querySelectorAll('[data-emp]').forEach((e) => (e.onclick = () => { S.empTab = e.dataset.emp; render(); }));
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
@@ -416,10 +422,12 @@ function enlazar() {
 (async () => {
   await cargar();
   const emps = Object.keys(estado.empresas);
-  if (emps.length) { S.vista = 'autoliq'; }
+  S.vista = 'empresa';
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
+
 
 
 
