@@ -201,3 +201,11 @@ tr.frow input { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3
 
 
 .lnk { color: #2f84c0; font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+/* pestañas: píldoras separadas (todos los bloques) */
+.tb, .tb[data-grupo] { background: none; border: 0; padding: 0; gap: 10px; width: auto; border-radius: 0; margin-bottom: 14px; }
+.tb a, .tb[data-grupo] a { border-radius: 50px; padding: 8px 22px; background: #fff; border: 1px solid #cfe6f5; color: #5a7f99; z-index: 1; transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .12s; }
+.tb a:hover, .tb[data-grupo] a:hover { background: #e6f3fc; color: #2f84c0; border-color: #a9d3ee; }
+.tb a.on, .tb[data-grupo] a.on { background: #4aa3df; border-color: #4aa3df; color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgba(74,163,223,.4); }
+.tb .ln, .tb[data-grupo] .ln { display: none; }
+.tb .n { background: #f2c400; color: #2c2c2c; }
