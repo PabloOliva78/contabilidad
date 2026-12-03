@@ -398,3 +398,7 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 .resm th.rt { font-size: 19px; }
 .resm th.rc2 small { font-size: 13.5px; }
 .resm th.rl { width: 150px; }
+
+/* KG Perfect Penmanship (Kimberly Geswein): uso personal. Se pide por su nombre a la fuente instalada en el equipo (no se sube a GitHub); si no está instalada, se ve Alegreya Sans */
+@font-face { font-family: 'KG Perfect Penmanship'; font-style: normal; font-weight: 100 900; src: local('KG Perfect Penmanship'), local('KGPerfectPenmanship'); }
+body, input, select, button, textarea, .aeat, .aeat .ahd .ag b { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
