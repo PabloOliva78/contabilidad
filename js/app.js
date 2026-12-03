@@ -22,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.79', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.81', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -706,11 +706,14 @@ function postRender() {
 // Se arrastra el borde derecho de cualquier campo, de cualquier título de columna o del modelo.
 let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
-const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th';
+// Todo lo que hay en la aplicación se puede ensanchar o estrechar arrastrando su borde derecho (campos, columnas, modelos y bloques)
+const BLOQUES = '.card, .resm, .btn, .tb a, .nav, .nav a, .opc, details.grp, details.rc, details.rcalc, .drop, .warn, .ok, .fld, pre.arbol, .bar, .rcg, h2, h3, .ctaBlk';
+const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th, ' + BLOQUES;
 const clavePag = () => [S.vista, S.libro, S.modelo, S.empTab].join('.');
 function claveAncho(el) {
   const main = $('#app');
   if (el.matches('.aeat')) return `${clavePag()}|aeat`;
+  if (el.matches(BLOQUES) && !el.matches('th')) { const q = el.tagName + [...el.classList].map((c) => '.' + CSS.escape(c)).join(''); return `${clavePag()}|${q}#${[...main.querySelectorAll(q)].indexOf(el)}`; }
   if (el.matches('th')) { const t = el.closest('table'); return `${clavePag()}|t${[...main.querySelectorAll('table.t')].indexOf(t)}|c${[...el.parentNode.children].indexOf(el)}`; }
   const id = el.dataset.k || el.dataset.f || el.dataset.t111 || el.dataset.nifpais || el.id;
   const sel = el.closest('.aeat') ? '.aeat ' + el.tagName : el.tagName;
@@ -789,7 +792,7 @@ function render() {
     const on = S.vista === id || (id === 'libros' && S.vista === 'importar');
     return `<a data-v="${id}" class="${on ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
   }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>
-  <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA}</div>`;
+  <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA} · <a class="lnk" id="resetAnchos">Restablecer anchos</a></div>`;
   ultimaVista = S.vista;
   enlazar();
   aplicarAnchos();
@@ -831,6 +834,7 @@ function aplicarRol() {
 function enlazar() {
   const A = $('#app');
   on_salir();
+  { const rb = $('#resetAnchos'); if (rb) rb.onclick = () => { localStorage.removeItem('anchos-v1'); location.reload(); }; }
   function on_salir() { const b = $('#salir'); if (b) b.onclick = async () => { await AL.logoutLocal(); await cargar(); S.empresa = ''; S.sel = ''; render(); }; }
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
