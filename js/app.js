@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.18', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.19', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -1238,8 +1238,9 @@ function enlazar() {
     const p = e.value.trim().toUpperCase();
     if (p.length === 2) { estado.terceros[e.dataset.nifpais] = { pais: p }; await guardar(); render(); }
   }));
-  A.querySelectorAll('[data-st]').forEach((e) => (e.onchange = async () => {
+  A.querySelectorAll('[data-st]').forEach((e) => (e[e.type === 'date' ? 'onblur' : 'onchange'] = async () => { // las fechas se guardan al salir del campo: si no, al escribir el año se recargaba la pantalla tras el primer dígito
     const st = e.dataset.st, k = e.dataset.k;
+    if (e.type === 'date' && st === 'emp' && (estado.empresas[S.empresa]?.[k] || '') === e.value.trim()) return;
     if (st === 'emp' && !estado.empresas[S.empresa]) { toast('Primero indica el código de la empresa'); render(); return; }
     if (st === 'emp') {
       estado.empresas[S.empresa][k] = e.value.trim();
