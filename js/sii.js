@@ -75,5 +75,24 @@ export function leerSII(filas) {
   return out.length ? { sentido: emitidas ? 'E' : 'R', registros: out, cols: nombres.filter((n) => out.some((r) => n in r.raw)) } : null;
 }
 
+// tras editar una celda: vuelve a calcular los campos que usan los totales (base, cuota, deducible, estado, periodo…) a partir de las columnas
+export function recalcular(r, sentido) {
+  const raw = r.raw || {}, ent = sentido === 'E';
+  const num = (n) => numero(raw[n]);
+  const esBase = ent ? /^\((Factura|Servicio|Bienes)\) (Base Imponible \d+|Base Imponible Sujeta \/ Exenta|Importe no sujeto por reglas de localización)/ : /^\((NO ISP|ISP)\) Base Imponible ?\d+/;
+  const esCuota = ent ? /^\((Factura|Servicio|Bienes)\) Cuota Repercutida \d+/ : /^\((NO ISP|ISP)\) Cuota Soportada ?\d+/;
+  const k = Object.keys(raw);
+  r.base = r2(k.filter((n) => esBase.test(n)).reduce((a, n) => a + num(n), 0));
+  r.cuota = r2(k.filter((n) => esCuota.test(n)).reduce((a, n) => a + num(n), 0));
+  const kd = k.find((n) => /^Cuota Deducible$/i.test(n)); if (kd) r.deducible = r2(num(kd));
+  const ke = k.find((n) => /^Estado( del registro)?$/i.test(n)); r.estado = ke ? txt(raw[ke]) : '';
+  const kj = k.find((n) => /^Ejercicio$/i.test(n)); if (kj) r.ej = Number(raw[kj]) || null;
+  const kp = k.find((n) => /^Periodo$/i.test(n)); if (kp) r.per = txt(raw[kp]);
+  const kf = k.find((n) => /^N[ºo°] Serie/i.test(n)); if (kf) r.factura = txt(raw[kf]);
+  const kn = k.find((n) => /^(NIF|Identificador) (Destinatario|Emisor)/i.test(n)); if (kn) r.nif = txt(raw[kn]).toUpperCase();
+  const km = k.find((n) => /^Nombre o Raz/i.test(n)); if (km) r.nombre = txt(raw[km]);
+  const kt = k.find((n) => /^Tipo de factura/i.test(n)); if (kt) r.tipo = txt(raw[kt]);
+}
+
 // un registro dado de baja («Anulada») no cuenta en ninguna suma
 export const vigente = (r) => !/anulad/i.test(r.estado || '');
