@@ -24,6 +24,7 @@ export const estado = VACIO();
 export const estadoCarga = { fallo: '', login: false }; // mensaje si no se pudieron leer los datos del destino
 export async function cargar() {
   estadoCarga.fallo = ''; estadoCarga.login = false;
+  try { navigator.storage?.persist?.(); } catch { /* da igual */ } // pide que el navegador no borre los datos guardados por falta de espacio o limpieza
   if (activo()) {
     try { const o = await cargarEstadoRemoto(); Object.assign(estado, VACIO(), o || {}); }
     catch (e) { Object.assign(estado, VACIO()); estadoCarga.fallo = e.message; estadoCarga.login = e.code === 'LOGIN'; }
