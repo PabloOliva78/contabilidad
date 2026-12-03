@@ -429,3 +429,6 @@ h1, h2, h3, strong, b { color: inherit; }
 .resm.a-limpio th.rl, .resm.a-limpio th.rt, .resm.a-limpio th.rc2 { background: none; border-bottom: 2px solid #4aa3df; }
 .resm.a-limpio tr.tt th, .resm.a-limpio tr.tt td { background: none; border-top: 2px solid #4aa3df; }
 .resm.a-limpio td, .resm.a-limpio th { border-bottom: 1px solid #e3edf4; }
+
+/* sin negritas en ninguna parte de la aplicación */
+*, *::before, *::after { font-weight: 400 !important; }
