@@ -303,3 +303,5 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14
 
 .rcdes { font-size: 12px; color: #2f84c0; padding: 0 0 6px; }
 .rcdes select { font-size: 12px; padding: 2px 8px; }
+
+details.rcalc { margin: 4px 0 8px 0; } details.rcalc > summary { cursor: pointer; font-size: 12px; color: #2f84c0; font-weight: 600; }

@@ -5,7 +5,9 @@ import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, g
 import * as AL from './almacen.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
-import { htmlResumenes, ejerciciosDe } from './resumenes.js';
+import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
+import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
+import { calcularCuenta } from './calculo.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
@@ -20,7 +22,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.75', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.76', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -341,7 +343,58 @@ function valorNomina(id, d = 0) {
   const r = (estado.nominas || {})[`${S.empresa}|${mes}`];
   return r ? tot(r, id) : null;
 }
-const valorNominaTxt = (id, d = 0) => { if (!id) return '<span class="rz0">–</span>'; const v = valorNomina(id, d); return v === null ? '<span class="muted" title="No hay nómina cargada del mes de la liquidación">sin nómina</span>' : `<b>${fmt(v)}</b>`; };// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
+const valorNominaTxt = (id, d = 0) => { if (!id) return '<span class="rz0">–</span>'; const v = valorNomina(id, d); return v === null ? '<span class="muted" title="No hay nómina cargada del mes de la liquidación">sin nómina</span>' : `<b>${fmt(v)}</b>`; };// ---- Mayor en PDF y resumen calculado de cada cuenta ----
+// impuesto elegido → modelo y casillas de la autoliquidación presentada de donde sale el importe
+const IMPUESTO_CASILLA = {
+  'IVA devengado (303 · casilla 27)': ['303', ['27']], 'IVA deducible (303 · casilla 45)': ['303', ['45']], 'Resultado IVA (303 · casilla 46)': ['303', ['46']], 'IVA de aduanas (303 · casilla 77)': ['303', ['77']],
+  'IRPF · retenciones del trabajo (111 · 03+06)': ['111', ['03', '06']], 'IRPF · retenciones profesionales (111 · 09)': ['111', ['09']],
+  'IRPF · retenciones de alquileres (115)': ['115', ['03']], 'IRPF · retenciones de capital mobiliario (123)': ['123', ['09']],
+  'Pagos fraccionados del Impuesto sobre Sociedades (202)': ['202', ['34']], 'Operaciones intracomunitarias (349)': ['349', ['02']],
+  'Impuesto de envases de plástico (592)': ['592', ['08']], 'Impuesto sobre la producción de energía eléctrica (583)': ['583', ['08']],
+};
+// mes (puede salirse de 1..12 por el desfase) → [año, mes] reales
+function mesReal(ej, mes) { const t = (+ej) * 12 + (mes - 1); return [Math.floor(t / 12), (t % 12) + 1]; }
+// de dónde salen los importes de nómina e impuestos de una empresa en un ejercicio
+function origenDe(emp, ej) {
+  const idx = crearIndice(((estado.empresas[emp] || {}).presentadas) || []);
+  return {
+    nomina: (mes, id) => { const [y, m] = mesReal(ej, mes); const r = (estado.nominas || {})[`${emp}|${y}-${String(m).padStart(2, '0')}`]; return r ? tot(r, id) : null; },
+    impuesto: (nombre, mes) => {
+      const [y, m] = mesReal(ej, mes);
+      if (nombre === 'Seguridad Social a cargo de la empresa') { const r = (estado.nominas || {})[`${emp}|${y}-${String(m).padStart(2, '0')}`]; return r ? tot(r, 'totss') : null; }
+      if (nombre === 'Seguridad Social descontada al trabajador') { const r = (estado.nominas || {})[`${emp}|${y}-${String(m).padStart(2, '0')}`]; return r ? tot(r, 'ss') : null; }
+      const [modelo, cas] = IMPUESTO_CASILLA[nombre] || []; if (!modelo) return null;
+      const c = casillasMes(idx, modelo, y, m); if (!c) return null;
+      const v = cas.map((k) => c[k]).filter((x) => x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) * 100) / 100 : null;
+    },
+  };
+}
+// movimientos del mayor de una cuenta de una empresa
+function movsDe(emp, cuenta) {
+  const todos = (estado.mayor || {})[emp] || {}, c = normCuenta(cuenta), out = [];
+  for (const m of Object.values(todos)) if (m.c === c) out.push({ fecha: m.f, cuenta: m.c, debe: m.d, haber: m.h, asiento: m.a, desc: m.t, centro: m.ce });
+  return out;
+}
+const hayMayor = (emp) => Object.keys((estado.mayor || {})[emp] || {}).length;
+// ejercicio por defecto del resumen calculado
+function ejercicioCalculo(emp) {
+  if (S.ctaEj) return +S.ctaEj;
+  const ys = new Set(Object.values((estado.mayor || {})[emp] || {}).map((m) => +m.f.slice(0, 4)));
+  Object.keys(estado.nominas || {}).filter((k) => k.startsWith(emp + '|')).forEach((k) => ys.add(+k.split('|')[1].slice(0, 4)));
+  return ys.size ? Math.max(...ys) : +(S.sel || '').slice(0, 4) || new Date().getFullYear();
+}
+// tabla con el resumen calculado de una cuenta (12 meses × columnas configuradas)
+function htmlCalculado(emp, x, cols, ej, desf) {
+  const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
+  if (!usadas.length) return '';
+  const sigla = emp;
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: Array.from({ length: 12 }, (_, i) => cols[i] || {}), sigla, ej, desfase: desf, origen: origenDe(emp, ej) });
+  const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
+  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej}</summary><div class="scroll"><table class="t"><tr><th>Mes</th>${usadas.map(([c, i]) => `<th class="r">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
+    ${r.filas.map((fl) => `<tr><td>${MESES[fl.mes - 1]}</td>${usadas.map(([, i]) => `<td class="r">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
+    <tr class="nb"><td><b>Total</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr></table></div></details>`;
+}
+// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
 const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador'];
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
 // Usuarios y roles: los gestiona el servidor (modo «Otro servidor»); aquí solo se administran si eres administrador
@@ -442,11 +495,15 @@ function vEmpresaPag() {
         ${fila('form', 'Cómo se calcula (Saldo cuenta / Acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div>
       <div class="rcdes">Mes del importe: <select data-rd="${esc(x.c)}"><option value="0" ${desf === 0 ? 'selected' : ''}>el de la liquidación del mismo mes</option><option value="-1" ${desf === -1 ? 'selected' : ''}>el de la liquidación del mes anterior (el pago se hace al mes siguiente)</option></select>
-       <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div></details>`;
+       <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf) : ''}</details>`;
     };
     const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>${resumen(x)}</div>`;
     const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
-    return `${cab}<div class="card"><div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
+    const ejCalc = ejercicioCalculo(S.empresa), añosCalc = [...new Set([ejCalc, new Date().getFullYear(), ...Object.values((estado.mayor || {})[S.empresa] || {}).map((m) => +m.f.slice(0, 4))])].sort();
+    const barraMayor = `<div class="bar noprint"><button class="btn p" id="mayorElegir">Importar mayor (PDF de D365)</button><input id="mayorFile" type="file" accept="application/pdf" multiple hidden>
+      Ejercicio del resumen <select id="ctaEj">${añosCalc.map((a) => `<option ${a === ejCalc ? 'selected' : ''}>${a}</option>`).join('')}</select>
+      <span class="muted"><b>${S.empresa ? hayMayor(S.empresa) : 0}</b> movimientos del mayor cargados${S.mayorMsg ? ' · ' + esc(S.mayorMsg) : ''}</span>${S.empresa && hayMayor(S.empresa) ? '<button class="btn peligro" id="mayorBorrar">Quitar el mayor de esta empresa</button>' : ''}</div>`;
+    return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
       <span class="muted"><b id="ctaTotal">${nSel}</b> cuentas seleccionadas para ${esc(S.empresa || 'la empresa')}</span></div>
       <div class="bar noprint">Añadir cuenta propia: <input id="ctaNum" placeholder="Nº (p. ej. 4730.06)" size="16"> <input id="ctaNom" placeholder="Nombre" size="34"> <button class="btn p" id="ctaAdd">Añadir</button></div>
@@ -557,14 +614,14 @@ function vResumenes() {
 const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 202: '34', 303: '71', 349: '02', 592: '08', A22: 'IMP' };
 // Lector de PDF: pdf.js se descarga la primera vez que hace falta
 let _pdfjs = null;
-async function leerPdfAEAT(file) {
+async function abrirPdfDoc(file) {
   if (!_pdfjs) {
     _pdfjs = await import('./vendor/pdf.min.mjs');
     _pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
   }
-  const doc = await _pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-  return leerPdfLib(doc);
+  return _pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
 }
+async function leerPdfAEAT(file) { return leerPdfLib(await abrirPdfDoc(file)); }
 // Registro de autoliquidaciones presentadas (por empresa)
 const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'A22', 'Intrastat'];
 function vPresentadas() {
@@ -775,6 +832,36 @@ function enlazar() {
   A.querySelectorAll('[data-v]').forEach((e) => (e.onclick = () => { S.vista = e.dataset.v; S.cas = ''; render(); }));
   A.querySelectorAll('[data-lib]').forEach((e) => (e.onclick = () => { if (e.dataset.lib === 'I') S.vista = 'importar'; else { S.vista = 'libros'; S.libro = e.dataset.lib; } S.cod = ''; render(); }));
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
+  // Mayor contable en PDF (D365): se lee, se guarda por empresa y alimenta el resumen calculado de cada cuenta
+  on('#mayorElegir', 'onclick', () => $('#mayorFile').click());
+  on('#ctaEj', 'onchange', (ev) => { S.ctaEj = ev.target.value; render(); });
+  on('#mayorFile', 'onchange', async (ev) => {
+    if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
+    let nuevos = 0, repetidos = 0, ficheros = 0;
+    toast('Leyendo el mayor…');
+    for (const f of ev.target.files) {
+      try {
+        const movs = leerMayorPdf(await paginasPdf(await abrirPdfDoc(f)));
+        const sig = (/D365_([A-Z0-9]+)_/i.exec(f.name) || [])[1];
+        const emp = sig && estado.empresas[sig.toUpperCase()] ? sig.toUpperCase() : S.empresa;
+        if (!emp) { toast('Primero crea la empresa'); return; }
+        const dest = ((estado.mayor ||= {})[emp] ||= {});
+        for (const m of movs) {
+          const k = [m.digitos, m.fecha, m.asiento, m.debe, m.haber, m.desc, m.n].join('|');
+          if (dest[k]) repetidos++; else { dest[k] = { f: m.fecha, c: m.cuenta, d: m.debe, h: m.haber, a: m.asiento, t: m.desc, ce: m.centro }; nuevos++; }
+        }
+        const ej = movs.length ? movs[0].fecha.slice(0, 4) : '';
+        copiaDoc({ empresa: emp, ej, tipo: 'CUENTAS', nombre: f.name }, f);
+        ficheros++;
+      } catch (e) { toast(`No se pudo leer ${f.name}: ${e.message}`); }
+    }
+    S.mayorMsg = `${nuevos} nuevos${repetidos ? `, ${repetidos} ya estaban` : ''} (${ficheros} PDF)`;
+    await guardar(); render();
+  });
+  on('#mayorBorrar', 'onclick', async () => {
+    if (!confirm(`Se quitarán de la aplicación los movimientos del mayor de ${S.empresa}. ¿Continuar?`)) return;
+    delete estado.mayor[S.empresa]; S.mayorMsg = ''; await guardar(); render();
+  });
   // Centros de coste de la empresa
   const ccLista = () => { const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return null; } return (e.centros ||= centrosPorDefecto(S.empresa)); };
   A.querySelectorAll('[data-cc]').forEach((i) => (i.onchange = async () => {

@@ -113,3 +113,13 @@ export function htmlResumenes({ presentadas, año, tipo, fmt, esc }) {
   }
   return out.join('');
 }
+
+// Casillas de una autoliquidación presentada para un mes del ejercicio (el dato trimestral va al último mes del trimestre). null si no hay.
+export function crearIndice(presentadas) { return indice(presentadas); }
+export function casillasMes(idx, modelo, ej, mes) {
+  const get = (per) => casillasDe(idx, modelo, String(ej), per);
+  let x = get(mes2(mes));
+  if (!x && mes % 3 === 0) x = get(mes / 3 + 'T');
+  if (!x && modelo === '202') x = get({ 4: '1P', 10: '2P', 12: '3P' }[mes] || '');
+  return x ? x.c : null;
+}

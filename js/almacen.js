@@ -5,11 +5,12 @@
 //   <EMPRESA>/<EJERCICIO>/PRESENTADAS/      PDF de las autoliquidaciones presentadas        (p. ej. HER/2025/PRESENTADAS/MOD_303_12.pdf)
 //   <EMPRESA>/<EJERCICIO>/NOMINAS/          Excel de costes salariales
 //   <EMPRESA>/<EJERCICIO>/LIBROS_IVA/       Excel de los libros de IVA (soportado y repercutido)
+//   <EMPRESA>/<EJERCICIO>/CUENTAS/          PDF del mayor contable de D365 (movimientos de las cuentas)
 //   <EMPRESA>/<EJERCICIO>/OTROS/            cualquier otro documento
 const CLAVE = 'almacen-v1', DB = 'contabilidad-almacen', ST = 'handles';
 
 export const RUTA_ONEDRIVE = 'OneDrive\\CLAUDE\\CONTAGESTION';
-export const TIPOS = { PRESENTADAS: 'PDF de autoliquidaciones presentadas', NOMINAS: 'Excel de costes salariales', LIBROS_IVA: 'Excel de libros de IVA', OTROS: 'Otros documentos' };
+export const TIPOS = { CUENTAS: 'PDF del mayor contable (cuentas) de D365', PRESENTADAS: 'PDF de autoliquidaciones presentadas', NOMINAS: 'Excel de costes salariales', LIBROS_IVA: 'Excel de libros de IVA', OTROS: 'Otros documentos' };
 
 // ---- configuración (localStorage; la contraseña de Supabase NO se guarda) ----
 export const cfg = (() => { try { return JSON.parse(localStorage.getItem(CLAVE) || '{}'); } catch { return {}; } })();

@@ -16,7 +16,7 @@ async function op(modo, f) {
   });
 }
 
-const VACIO = () => ({ empresas: {}, lotes: {}, terceros: {}, extras: {}, nominas: {} });
+const VACIO = () => ({ empresas: {}, lotes: {}, terceros: {}, extras: {}, nominas: {}, mayor: {} });
 export const estado = VACIO();
 
 // Con un destino activo (OneDrive o Supabase) NADA se guarda de forma persistente en el navegador: los datos y los PDF
