@@ -403,6 +403,9 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 @font-face { font-family: 'KG Perfect Penmanship'; font-style: normal; font-weight: 100 900; src: local('KG Perfect Penmanship'), local('KGPerfectPenmanship'); }
 body, input, select, button, textarea, .aeat, .aeat .ahd .ag b { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
 
+/* campos de formulario (globos) fuera de tablas y modelos: letra legible, con las cifras en KG */
+input:not(table input):not(.aeat input), select:not(table select):not(.aeat select), textarea:not(table textarea):not(.aeat textarea) { font-family: 'KG Numeros', 'Alegreya Sans', 'Poppins', sans-serif; }
+
 /* KG Perfect Penmanship también en los textos de código; solo el árbol de carpetas conserva su letra monoespaciada */
 code, kbd, samp, pre { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
 pre.arbol, pre.arbol * { font-family: Consolas, 'Courier New', monospace; }
