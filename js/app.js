@@ -20,7 +20,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.54', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.55', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -234,9 +234,11 @@ function vAlmacenamiento() {
     : `<div class="card"><h3 style="margin-top:0">Dónde guardar los datos y los documentos</h3>
       <div class="opcs">
        ${op('navegador', 'En este navegador', 'Lo de siempre: rápido y sin configurar, pero solo en este navegador de este equipo.')}
-       ${op('carpeta', 'En mi OneDrive', `Carpeta <code>${esc(AL.RUTA_ONEDRIVE)}</code>. Requiere Chrome o Edge.`)}
+       ${op('local', 'En mi OneDrive · automático (recomendado)', `Un programa pequeño de tu ordenador guarda en <code>${esc(AL.RUTA_ONEDRIVE)}</code> sin pedir permisos. Funciona con cualquier navegador.`)}
+       ${op('carpeta', 'En mi OneDrive · eligiendo la carpeta', 'Sin programa extra, pero pide permiso cada vez que abres la aplicación. Solo Chrome o Edge.')}
        ${op('supabase', 'En Supabase', 'Base de datos y almacenamiento en la nube, con usuario y contraseña.')}
       </div>
+      ${m === 'local' ? `<div class="card sub"><div class="muted">Hay que tener en marcha el servidor local: abre la carpeta <b>servidor-local</b> del proyecto y haz doble clic en <b>iniciar-servidor.bat</b> (necesita Node.js). Para que se inicie solo al encender el ordenador, ejecuta una vez <b>instalar-inicio-automatico.bat</b>. La carpeta de destino está en <b>servidor-local\ruta.txt</b>. Después pulsa «Probar».</div></div>` : ''}
       ${m === 'carpeta' ? `<div class="card sub"><div class="bar"><button class="btn p" id="alElegir" ${AL.soportaCarpeta() ? '' : 'disabled'}>Elegir carpeta…</button><button class="btn" id="alReconectar">Reconectar</button>
          <span class="muted">${c.carpeta ? `Carpeta elegida: <b>${esc(c.carpeta)}</b>` : 'Ninguna carpeta elegida'}</span></div>
          <div class="muted">${AL.soportaCarpeta() ? `Al pulsar «Elegir carpeta…» selecciona <b>${esc(AL.RUTA_ONEDRIVE)}</b>. Cada vez que abras la aplicación hay que pulsar «Reconectar» para dar permiso otra vez (lo exige el navegador).` : 'Este navegador no permite elegir carpetas: usa Chrome o Edge.'}</div></div>` : ''}

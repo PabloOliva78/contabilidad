@@ -8,7 +8,7 @@
 //   <EMPRESA>/<EJERCICIO>/OTROS/            cualquier otro documento
 const CLAVE = 'almacen-v1', DB = 'contabilidad-almacen', ST = 'handles';
 
-export const RUTA_ONEDRIVE = 'C:\\Users\\PabloOliva\\OneDrive - Grupo Herogra\\CLAUDE\\CONTAGESTION';
+export const RUTA_ONEDRIVE = 'OneDrive\\CLAUDE\\CONTAGESTION';
 export const TIPOS = { PRESENTADAS: 'PDF de autoliquidaciones presentadas', NOMINAS: 'Excel de costes salariales', LIBROS_IVA: 'Excel de libros de IVA', OTROS: 'Otros documentos' };
 
 // ---- configuración (localStorage; la contraseña de Supabase NO se guarda) ----
@@ -85,27 +85,49 @@ async function cargarEstadoSupabase() {
   const j = await r.json(); return j[0] ? j[0].valor : null;
 }
 
+// ---- servidor local en este equipo (sin permisos que repetir): servidor-local/servidor.js ----
+cfg.local ||= { url: 'http://127.0.0.1:8787' };
+const urlLocal = (ruta) => `${cfg.local.url.replace(/\/+$/, '')}/api/doc?ruta=${encodeURIComponent(ruta)}`;
+async function escribirLocal(ruta, blob) {
+  let r; try { r = await fetch(urlLocal(ruta), { method: 'PUT', body: blob }); } catch { throw new Error('El servidor local no responde (¿está iniciado? Ejecuta iniciar-servidor.bat)'); }
+  if (!r.ok) throw new Error('Servidor local: ' + (await r.text()).slice(0, 120));
+}
+async function leerLocal(ruta) {
+  try { const r = await fetch(urlLocal(ruta)); return r.ok ? await r.blob() : null; } catch { return null; }
+}
+export async function pingLocal() {
+  try { const r = await fetch(`${cfg.local.url.replace(/\/+$/, '')}/api/ping`); return r.ok ? (await r.json()).carpeta : null; } catch { return null; }
+}
+
 // ---- interfaz común ----
-export const activo = () => cfg.modo === 'carpeta' || cfg.modo === 'supabase';
+export const activo = () => ['carpeta', 'supabase', 'local'].includes(cfg.modo);
 export async function guardarDoc(ruta, blob) {
+  if (cfg.modo === 'local') return escribirLocal(ruta, blob);
   if (cfg.modo === 'carpeta') { if (!raiz && !(await reconectarCarpeta(false))) throw new Error('La carpeta no está conectada (pulsa «Reconectar»)'); return escribirCarpeta(ruta, blob); }
   if (cfg.modo === 'supabase') return escribirSupabase(ruta, blob);
 }
 export async function leerDoc(ruta) {
+  if (cfg.modo === 'local') return leerLocal(ruta);
   if (cfg.modo === 'carpeta') { if (!raiz && !(await reconectarCarpeta(false))) return null; return leerCarpeta(ruta); }
   if (cfg.modo === 'supabase') return leerSupabase(ruta);
   return null;
 }
 export async function guardarEstadoRemoto(estado) {
+  if (cfg.modo === 'local') return escribirLocal('_datos/estado.json', new Blob([JSON.stringify(estado)], { type: 'application/json' }));
   if (cfg.modo === 'carpeta') return guardarDoc('_datos/estado.json', new Blob([JSON.stringify(estado)], { type: 'application/json' }));
   if (cfg.modo === 'supabase') return guardarEstadoSupabase(estado);
 }
 export async function cargarEstadoRemoto() {
+  if (cfg.modo === 'local') { const f = await leerLocal('_datos/estado.json'); return f ? JSON.parse(await f.text()) : null; }
   if (cfg.modo === 'carpeta') { const f = await leerDoc('_datos/estado.json'); return f ? JSON.parse(await f.text()) : null; }
   if (cfg.modo === 'supabase') return cargarEstadoSupabase();
   return null;
 }
 export async function probar() {
+  if (cfg.modo === 'local') {
+    const c = await pingLocal(); if (!c) throw new Error('El servidor local no responde: ejecuta iniciar-servidor.bat (carpeta servidor-local)');
+    await escribirLocal('_datos/prueba.txt', new Blob(['ok ' + new Date().toISOString()])); return `Servidor local conectado: se guarda en la carpeta «${c}»`;
+  }
   if (cfg.modo === 'carpeta') {
     if (!raiz && !(await reconectarCarpeta(true))) throw new Error('No hay carpeta conectada');
     await escribirCarpeta('_datos/prueba.txt', new Blob(['ok ' + new Date().toISOString()])); return `Carpeta «${raiz.name}»: escritura correcta`;
