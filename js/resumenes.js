@@ -57,17 +57,18 @@ function indice(presentadas) {
   }
   return m;
 }
+// devuelve { c: casillas, ps: presentaciones de origen } (o null si no hay)
 const casillasDe = (idx, modelo, ej, per) => {
-  if (modelo !== 'INTRASTAT') { const p = idx.get([modelo, ej, per, ''].join('|')); return p ? p.casillas || {} : null; }
+  if (modelo !== 'INTRASTAT') { const p = idx.get([modelo, ej, per, ''].join('|')); return p ? { c: p.casillas || {}, ps: [p] } : null; }
   const E = idx.get([modelo, ej, per, 'E'].join('|')), I = idx.get([modelo, ej, per, 'I'].join('|'));
   if (!E && !I) return null;
-  return { EXP: E ? E.casillas.IMPF : null, KGE: E ? E.casillas.KG : null, INT: I ? I.casillas.IMPF : null, KGI: I ? I.casillas.KG : null };
+  return { c: { EXP: E ? E.casillas.IMPF : null, KGE: E ? E.casillas.KG : null, INT: I ? I.casillas.IMPF : null, KGI: I ? I.casillas.KG : null }, ps: [E, I].filter(Boolean) };
 };
 // suma de varias presentaciones (para pasar de meses a trimestres)
 const sumaCas = (lista) => {
   const ok = lista.filter(Boolean); if (!ok.length) return null;
-  const o = {}; for (const c of ok) for (const [k, v] of Object.entries(c)) if (typeof v === 'number') o[k] = r2((o[k] || 0) + v);
-  return o;
+  const o = {}; for (const x of ok) for (const [k, v] of Object.entries(x.c)) if (typeof v === 'number') o[k] = r2((o[k] || 0) + v);
+  return { c: o, ps: ok.flatMap((x) => x.ps) };
 };
 
 // filas de una tabla: [{etiqueta, c(casillas)}]
@@ -93,13 +94,17 @@ function filas(modelo, Y, idx, tipo) {
 
 export function htmlResumenes({ presentadas, año, tipo, fmt, esc }) {
   const idx = indice(presentadas);
+  const pos = new Map((presentadas || []).map((p, i) => [p, i]));
   const out = [];
   for (const modelo of ORDEN) {
     const cols = COLS[modelo], fs = filas(modelo, año, idx, tipo);
     const tieneAlgo = fs.some((f) => f.c);
-    const celda = (c, col) => { const v = c ? col[2](c) : null; return v === undefined ? null : v; };
+    // (los datos de cada fila son { c, ps }; fi.c es ese objeto)
+    const celda = (x, col) => { const v = x ? col[2](x.c) : null; return v === undefined ? null : v; };
     const f = (v, col) => (v === null ? '<span class="rz0">–</span>' : ENTEROS.has(col[0]) ? String(Math.round(v)) : fmt(v));
-    const cuerpo = fs.map((fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => `<td>${f(celda(fi.c, col), col)}</td>`).join('')}</tr>`).join('');
+    // cada importe es un enlace a la(s) presentación(es) de la que sale: data-pres = posiciones en la lista de presentadas
+    const td = (x, col) => { const v = celda(x, col); return v === null ? `<td>${f(v, col)}</td>` : `<td class="cv" data-pres="${x.ps.map((p) => pos.get(p)).join(',')}" title="Abrir el PDF de la presentación">${f(v, col)}</td>`; };
+    const cuerpo = fs.map((fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => td(fi.c, col)).join('')}</tr>`).join('');
     const tot = cols.map((col) => { const vs = fs.map((fi) => celda(fi.c, col)).filter((v) => v !== null); return `<td>${vs.length ? f(r2(vs.reduce((a, v) => a + v, 0)), col) : '<span class="rz0">–</span>'}</td>`; }).join('');
     const unaFila = fs.length === 1;
     out.push(`<div class="resm${tieneAlgo ? '' : ' vacia'}"><table><tr><th class="rl">${unaFila ? 'Ejercicio' : 'Periodo'}</th><th class="rt" colspan="${cols.length}">${modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo}</th></tr>

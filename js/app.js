@@ -16,7 +16,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.46', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.47', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
 const PERIODOS_RC = {
   '': 'Periodo: elegir…',
@@ -591,7 +591,7 @@ function enlazar() {
   // PDFs: guardar y abrir
   const pdfEntrada = async (files) => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
-    let n = 0, dup = 0;
+    let n = 0, dup = 0, vinc = 0;
     for (const f of files) {
       if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -602,7 +602,12 @@ function enlazar() {
       const nifPdf = (L && L.devengo.nif) || '';
       const destino = Object.keys(estado.empresas).find((k) => nifPdf && (estado.empresas[k].nif || '').toUpperCase().replace(/^ES/, '') === nifPdf) || S.empresa;
       const ed = estado.empresas[destino] || e;
-      if (L && L.registro.justificante && (ed.presentadas || []).some((p) => p.just === L.registro.justificante)) { dup++; continue; }
+      // si ya está registrada (p. ej. importada desde el .json) solo se le vincula el PDF
+      const previo = L && L.registro.justificante ? (ed.presentadas || []).find((p) => p.just === L.registro.justificante) : null;
+      if (previo) {
+        if (previo.pdf) dup++; else { await guardarPdf(id, f); previo.pdf = id; previo.pdfNombre = f.name; vinc++; }
+        continue;
+      }
       await guardarPdf(id, f);
       const modelo = (L && L.registro.modelo) || (MODELOS_PRES.find((m) => new RegExp(`(^|[^0-9])${m}([^0-9]|$)`, 'i').test(f.name)) || '');
       const per = L ? [L.devengo.periodo, L.devengo.ejercicio].filter(Boolean).join('/') : '';
@@ -613,7 +618,8 @@ function enlazar() {
       (ed.presentadas ||= []).push({ ej: L ? L.devengo.ejercicio : '', per: L ? L.devengo.periodo : '', modelo: modelo || '303', periodo: per, fecha: (L && L.registro.fecha) || new Date(f.lastModified || Date.now()).toISOString().slice(0, 10), resultado: res, importe, just: (L && L.registro.justificante) || '', pdf: id, pdfNombre: f.name, leido: !!L, casillas: cs, expediente: L ? L.registro.expediente : '', csv: L ? L.registro.csv : '', presentador: L ? L.registro.presentador : '', nif: nifPdf });
       n++;
     }
-    await guardar(); render(); toast(n ? `${n} PDF guardado${n > 1 ? 's' : ''} y leído${n > 1 ? 's' : ''}${dup ? ` · ${dup} repetido${dup > 1 ? 's' : ''}` : ''}` : dup ? `${dup} PDF ya registrado${dup > 1 ? 's' : ''}` : 'Solo se admiten archivos PDF');
+    await guardar(); render();
+    toast([n && `${n} PDF guardado${n > 1 ? 's' : ''} y leído${n > 1 ? 's' : ''}`, vinc && `${vinc} vinculado${vinc > 1 ? 's' : ''} a su presentación`, dup && `${dup} ya estaba${dup > 1 ? 'n' : ''}`].filter(Boolean).join(' · ') || 'Solo se admiten archivos PDF');
   };
   // Importar las casillas ya extraídas de los PDF (archivo .json con una lista de presentaciones)
   on('#jsonElegir', 'onclick', () => $('#jsonFile').click());
@@ -643,6 +649,38 @@ function enlazar() {
     dp.ondragleave = () => dp.classList.remove('over');
     dp.ondrop = (ev) => { ev.preventDefault(); dp.classList.remove('over'); pdfEntrada([...ev.dataTransfer.files]); };
   }
+  // Resúmenes: al pulsar un importe se abre el PDF de la presentación (o se vincula si aún no lo tengo)
+  const abrirPdf = async (p) => {
+    const w = window.open('', '_blank');
+    const b = await leerPdf(p.pdf);
+    if (!b) { if (w) w.close(); toast('No se encuentra el PDF en este navegador'); return; }
+    const url = URL.createObjectURL(b);
+    if (w) w.location = url; else window.open(url, '_blank');
+  };
+  const vincularPdf = (p) => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      let L = null; try { L = await leerPdfAEAT(f); } catch {}
+      if (L && L.registro.justificante && p.just && L.registro.justificante !== p.just) { toast(`Ese PDF no es esta presentación (justificante ${L.registro.justificante}, se esperaba ${p.just})`); return; }
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      await guardarPdf(id, f); p.pdf = id; p.pdfNombre = f.name; await guardar(); toast('PDF vinculado'); abrirPdf(p);
+    };
+    inp.click();
+  };
+  const accionPdf = (p) => (p.pdf ? abrirPdf(p) : vincularPdf(p));
+  A.querySelectorAll('td.cv').forEach((td) => (td.onclick = (ev) => {
+    const e = emp(); if (!e) return;
+    const ps = td.dataset.pres.split(',').map((i) => e.presentadas[+i]).filter(Boolean);
+    document.querySelectorAll('.pdfmenu').forEach((m) => m.remove());
+    if (ps.length === 1) { accionPdf(ps[0]); return; }
+    const m = document.createElement('div'); m.className = 'pdfmenu';
+    const r = td.getBoundingClientRect(); m.style.left = Math.min(r.left, innerWidth - 260) + 'px'; m.style.top = r.bottom + 4 + 'px';
+    m.innerHTML = ps.map((p, i) => `<button class="btn" data-i="${i}">${esc(p.modelo)} ${esc(p.periodo || '')} · ${p.pdf ? 'Abrir PDF' : 'Vincular PDF'}</button>`).join('');
+    m.querySelectorAll('button').forEach((b) => (b.onclick = () => { m.remove(); accionPdf(ps[+b.dataset.i]); }));
+    document.body.appendChild(m);
+    setTimeout(() => document.addEventListener('click', function f(x) { if (!m.contains(x.target)) { m.remove(); document.removeEventListener('click', f); } }), 0);
+  }));
   A.querySelectorAll('[data-pdfabrir]').forEach((a) => (a.onclick = async () => {
     const b = await leerPdf(a.dataset.pdfabrir);
     if (!b) { toast('No se encuentra el PDF en este navegador'); return; }
