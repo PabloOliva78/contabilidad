@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.25', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.26', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -316,6 +316,60 @@ function postRender() {
   });
 }
 
+// ---------- anchos ajustables: campos, columnas de tablas y modelos ----------
+// Se arrastra el borde derecho de cualquier campo, de cualquier título de columna o del modelo.
+let anchos = {};
+try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
+const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th';
+const clavePag = () => [S.vista, S.libro, S.modelo, S.empTab].join('.');
+function claveAncho(el) {
+  const main = $('#app');
+  if (el.matches('.aeat')) return `${clavePag()}|aeat`;
+  if (el.matches('th')) { const t = el.closest('table'); return `${clavePag()}|t${[...main.querySelectorAll('table.t')].indexOf(t)}|c${[...el.parentNode.children].indexOf(el)}`; }
+  const id = el.dataset.k || el.dataset.f || el.dataset.t111 || el.dataset.nifpais || el.id;
+  const sel = el.closest('.aeat') ? '.aeat ' + el.tagName : el.tagName;
+  const n = id ? '' : '#' + [...main.querySelectorAll(sel)].indexOf(el);
+  return `${clavePag()}|${el.tagName}|${el.dataset.st || ''}|${id || ''}${n}`;
+}
+function fijarTabla(t) {
+  if (t.style.tableLayout === 'fixed') return;
+  const ths = [...t.querySelector('tr').children], w = ths.map((h) => h.offsetWidth);
+  ths.forEach((h, i) => (h.style.width = w[i] + 'px'));
+  t.style.tableLayout = 'fixed'; t.style.width = 'max-content'; t.style.minWidth = '100%';
+}
+function ponAncho(el, w) {
+  if (el.matches('th')) { fijarTabla(el.closest('table')); el.style.width = w + 'px'; }
+  else { el.style.width = w + 'px'; el.style.maxWidth = 'none'; el.style.flex = 'none'; }
+}
+function aplicarAnchos() {
+  const done = new Set();
+  $('#app').querySelectorAll(OBJ).forEach((el) => { const w = anchos[claveAncho(el)]; if (w) { if (el.matches('th')) { const t = el.closest('table'); if (!done.has(t)) { fijarTabla(t); done.add(t); } } ponAncho(el, w); } });
+}
+(function activarAnchos() {
+  let arr = null;
+  const borde = (e) => {
+    const el = e.target.closest && e.target.closest(OBJ);
+    if (!el || !$('#app').contains(el)) return null;
+    const r = el.getBoundingClientRect();
+    return e.clientX >= r.right - 6 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom ? el : null;
+  };
+  document.addEventListener('pointermove', (e) => {
+    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); return; }
+    document.body.classList.toggle('ew', !!borde(e));
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const el = borde(e); if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    arr = { el, x0: e.clientX, w0: el.getBoundingClientRect().width, w: 0, k: claveAncho(el) };
+    document.body.classList.add('ew');
+  }, true);
+  document.addEventListener('pointerup', () => {
+    if (!arr) return;
+    if (arr.w) { anchos[arr.k] = Math.round(arr.w); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
+    arr = null; document.body.classList.remove('ew');
+  });
+})();
+
 function render() {
   const emps = Object.keys(estado.empresas);
   if (!S.empresa || !estado.empresas[S.empresa]) S.empresa = emps[0] || '';
@@ -343,6 +397,7 @@ function render() {
   <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA}</div>`;
   ultimaVista = S.vista;
   enlazar();
+  aplicarAnchos();
   postRender();
 }
 
@@ -426,6 +481,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
