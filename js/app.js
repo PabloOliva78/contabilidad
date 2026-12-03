@@ -13,7 +13,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.26', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.27', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -186,7 +186,7 @@ function vAvisos(d) {
 // ---------- armazón ----------
 const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', '']];
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad']];
 const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
 const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
@@ -197,6 +197,19 @@ function vEmpresaPag() {
   const nota = '<div class="muted">Se guarda al salir del campo.</div>';
   const nueva = S.empresa ? '' : `<div class="card noprint"><label class="fld"><span>Código de empresa (el de los archivos D365, p. ej. HER) · indícalo primero para crearla</span><input id="nuevaEmp" placeholder="HER" size="10" style="max-width:160px;text-transform:uppercase"></label></div>`;
   const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
+  if (S.empTab === 'con') return `${cab}<div class="card"><h3 style="margin-top:0">Datos contables</h3><div class="fich">
+    ${lista('plan', 'Plan contable', ['PGC general', 'PGC PYMES', 'PGC abreviado'])}${lista('erp', 'Programa contable', ['Dynamics 365', 'ContaGestión', 'Otro'])}
+    ${campo('ejIni', 'Inicio del ejercicio', '', 'date')}${campo('ejFin', 'Fin del ejercicio', '', 'date')}
+    ${campo('longCuenta', 'Longitud de las cuentas', 'p. ej. 8')}${campo('moneda', 'Moneda', 'EUR')}
+    ${campo('diario', 'Diario de IVA / asientos', 'p. ej. VENTAS, COMPRAS')}${campo('numAsiento', 'Formato de nº de asiento', 'p. ej. HER-0000001')}
+   </div></div>
+   <div class="card"><h3 style="margin-top:0">Cuentas habituales</h3><div class="fich">
+    ${campo('c477', 'IVA repercutido', '477')}${campo('c472', 'IVA soportado', '472')}
+    ${campo('c4700', 'H.P. deudora por IVA', '4700')}${campo('c4750', 'H.P. acreedora por IVA', '4750')}
+    ${campo('c4751', 'H.P. acreedora por retenciones practicadas', '4751')}${campo('c473', 'H.P. retenciones y pagos a cuenta', '473')}
+    ${campo('c430', 'Clientes', '430')}${campo('c400', 'Proveedores', '400')}
+    ${campo('c572', 'Bancos', '572')}${campo('c4709', 'H.P. deudora por devolución de IVA', '4708 / 4709')}
+   </div>${nota}</div>`;
   if (S.empTab === 'liq') {
     const ej = +(/^(\d{4})/.exec(S.sel) || [])[1] || new Date().getFullYear();
     const sel = (k, ops, def) => `<select data-st="emp" data-k="liq_${k}">${ops.map((o) => `<option ${(e['liq_' + k] || def) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
@@ -481,6 +494,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
