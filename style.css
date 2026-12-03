@@ -402,3 +402,7 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 /* KG Perfect Penmanship (Kimberly Geswein): uso personal. Se pide por su nombre a la fuente instalada en el equipo (no se sube a GitHub); si no está instalada, se ve Alegreya Sans */
 @font-face { font-family: 'KG Perfect Penmanship'; font-style: normal; font-weight: 100 900; src: local('KG Perfect Penmanship'), local('KGPerfectPenmanship'); }
 body, input, select, button, textarea, .aeat, .aeat .ahd .ag b { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
+
+/* KG Perfect Penmanship también en los textos de código; solo el árbol de carpetas conserva su letra monoespaciada */
+code, kbd, samp, pre { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
+pre.arbol, pre.arbol * { font-family: Consolas, 'Courier New', monospace; }
