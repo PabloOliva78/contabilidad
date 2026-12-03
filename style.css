@@ -391,3 +391,10 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 .vv, .tx { border-radius: 10px; border-color: #9fc4de; }
 .cs.k:hover, .cs.sel { outline-offset: -1px; }
 .chks input[type=checkbox], .ck input[type=checkbox] { border-radius: 4px; }
+
+/* resúmenes por modelo (Intrastat, 349, 303…): letra más grande */
+.resm table { font-size: 16.5px; }
+.resm th, .resm td { padding: 7px 12px; }
+.resm th.rt { font-size: 19px; }
+.resm th.rc2 small { font-size: 13.5px; }
+.resm th.rl { width: 150px; }
