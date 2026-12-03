@@ -53,7 +53,7 @@ export function causaExencion(cod) {
   if (c === 'R.EX' || c.startsWith('R.EX.')) return 'E2';
   if (c === 'R.ISP') return 'Art. 84.1.2º.c';
   if (c === 'R.UE') return 'E5';
-  if (c === 'R.UE.S') return 'N.S.R.L.';
+  if (c === 'R.UE.S' || c === 'S.EX.NR.SR' || c === 'S.EX.RD.SR') return 'N.S.R.L.';
   if (/^R\.NAC\.NS/.test(c)) return 'Art. 7-14';
   return '';
 }// cómo se declara la operación según su código (criterio de ContaGestión)
