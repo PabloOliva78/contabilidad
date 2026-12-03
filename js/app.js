@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.02', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.03', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -805,13 +805,15 @@ function aplicarAnchos() {
     return e.clientX >= r.right - 6 && e.clientX <= r.right + 2 && e.clientY >= r.top && e.clientY <= r.bottom ? el : null;
   };
   document.addEventListener('pointermove', (e) => {
-    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); return; }
+    if (arr) { arr.w = Math.max(30, arr.w0 + e.clientX - arr.x0); ponAncho(arr.el, arr.w); (arr.mates || []).forEach((m) => ponAncho(m, arr.w)); return; }
     document.body.classList.toggle('ew', !!borde(e));
   });
   document.addEventListener('pointerdown', (e) => {
     const el = borde(e); if (!el) return;
     e.preventDefault(); e.stopPropagation();
-    arr = { el, x0: e.clientX, w0: el.getBoundingClientRect().width, w: 0, k: claveAncho(el) };
+    // en los modelos, al cambiar el ancho de una casilla cambian todas las de su misma columna (las que van encima y debajo)
+    const izq = el.getBoundingClientRect().left, mates = el.matches('.cs') ? [...el.closest('.aeat').querySelectorAll('.cs')].filter((m) => m !== el && Math.abs(m.getBoundingClientRect().left - izq) < 4) : [];
+    arr = { el, mates, x0: e.clientX, w0: el.getBoundingClientRect().width, w: 0, k: claveAncho(el) };
     document.body.classList.add('ew');
   }, true);
   // las cajas con scroll (tablas) llevan un tirador nativo en la esquina inferior derecha: al soltarlo se guarda su ancho
@@ -821,7 +823,7 @@ function aplicarAnchos() {
   });
   document.addEventListener('pointerup', () => {
     if (!arr) return;
-    if (arr.w) { anchos[arr.k] = Math.round(arr.w); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
+    if (arr.w) { anchos[arr.k] = Math.round(arr.w); arr.mates.forEach((m) => { anchos[claveAncho(m)] = Math.round(arr.w); }); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
     arr = null; document.body.classList.remove('ew');
   });
 })();
