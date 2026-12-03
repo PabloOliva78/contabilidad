@@ -1,6 +1,6 @@
 ﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel } from './reglas.js';
-import { CUENTAS, GRUPOS, CUENTAS_D365 } from './pgc.js';
+import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo } from './store.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
@@ -14,7 +14,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '1.32', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '1.33', VERSION_FECHA = '02/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 const CW =[50, 80, 130, 90, 110, 230, 110, 60, 100, 120, 140];
 const nuevoF = () => ({ asiento: '', doc: '', fecha: '', nif: '', nombre: '', base: '', pct: '', cuota: '', cod: '' });
 const S = { vista: 'importar', empresa: '', sel: '', libro: 'R', empTab: 'gen', modelo: '111', f: nuevoF(), cw: {}, cod: '', cas: '', msg: '', imp: null, impPct: 0, impTxt: '' };
@@ -200,21 +200,15 @@ function vEmpresaPag() {
   const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${nueva}`;
   if (S.empTab === 'cta') {
     const sel = e.ctas || {}, extra_ = e.ctasExtra || [];
-    const todas = [...CUENTAS, ...extra_.map((x) => ({ ...x, propia: true }))].sort((a, b) => a.c.localeCompare(b.c, 'es', { numeric: true }));
-    const nSel = todas.filter((x) => sel[x.c]).length + (/Finance/.test(e.erp || '') ? CUENTAS_D365.filter((x) => sel[x.c]).length : 0);
+    // Solo las cuentas indicadas por el usuario (D365 FO) más las que añada a mano
+    const todas = [...CUENTAS_D365, ...extra_.map((x) => ({ ...x, propia: true }))];
+    const nSel = todas.filter((x) => sel[x.c]).length;
     const lab = (x) => `<label class="cta" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>`;
-    const nD = CUENTAS_D365.filter((x) => sel[x.c]).length;
-    const esFO = /Finance/.test(e.erp || '');
-    const d365 = !esFO ? `<div class="muted">Las cuentas de <b>D365 FO</b> (formato 4700.01…) aparecen cuando eliges ese ERP en la pestaña Contabilidad${S.empresa ? '' : ' (y creas la empresa)'}.</div>` : `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nD}</span> de ${CUENTAS_D365.length} marcadas</span></summary><div class="ctas">${CUENTAS_D365.map(lab).join('')}</div></details>`;
-    const grupos = d365 + [1, 2, 3, 4, 5, 6, 7].map((g) => {
-      const ls = todas.filter((x) => x.c[0] === String(g)), n = ls.filter((x) => sel[x.c]).length;
-      return `<details class="grp" ${n || S.ctaBuscar ? 'open' : ''}><summary><b>${GRUPOS[g]}</b> <span class="muted">· <span data-gcount="${g}">${n}</span> de ${ls.length} marcadas</span></summary>
-       <div class="ctas">${ls.map(lab).join('')}</div></details>`;
-    }).join('');
+    const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
     return `${cab}<div class="card"><div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
       <span class="muted"><b id="ctaTotal">${nSel}</b> cuentas seleccionadas para ${esc(S.empresa || 'la empresa')}</span></div>
-      <div class="bar noprint">Añadir cuenta propia: <input id="ctaNum" placeholder="Nº (p. ej. 62900001)" size="16"> <input id="ctaNom" placeholder="Nombre" size="34"> <button class="btn p" id="ctaAdd">Añadir</button></div>
+      <div class="bar noprint">Añadir cuenta propia: <input id="ctaNum" placeholder="Nº (p. ej. 4730.06)" size="16"> <input id="ctaNom" placeholder="Nombre" size="34"> <button class="btn p" id="ctaAdd">Añadir</button></div>
       ${grupos}<div class="muted">Marca las cuentas que aparecerán en esta empresa. Se guarda al marcar.</div></div>`;
   }
   if (S.empTab === 'con') return `${cab}<div class="card"><h3 style="margin-top:0">Datos contables</h3><div class="fich">
@@ -514,9 +508,9 @@ function enlazar() {
   on('#ctaAdd', 'onclick', async () => {
     const c = $('#ctaNum').value.trim(), n = $('#ctaNom').value.trim();
     if (!emp()) { toast('Primero indica el código de la empresa'); return; }
-    if (!/^\d{3,12}$/.test(c) || !n) { toast('Escribe un número (3 a 12 dígitos) y un nombre'); return; }
+    if (!/^\d{3,12}(\.\d{1,4})?$/.test(c) || !n) { toast('Escribe un número (p. ej. 4730.06) y un nombre'); return; }
     const e = emp(); e.ctasExtra ||= [];
-    if (!e.ctasExtra.some((x) => x.c === c) && !CUENTAS.some((x) => x.c === c)) e.ctasExtra.push({ c, n });
+    if (!e.ctasExtra.some((x) => x.c === c) && !CUENTAS_D365.some((x) => x.c === c)) e.ctasExtra.push({ c, n });
     (e.ctas ||= {})[c] = 1; await guardar(); render(); toast('Cuenta añadida');
   });
   on('#nuevaEmp', 'onchange', async (ev) => {
@@ -550,6 +544,7 @@ function enlazar() {
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
+
 
 
 
