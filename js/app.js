@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.26', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.28', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -587,6 +587,19 @@ function vEmpresaPag() {
     const barraMayor = `<div class="bar noprint"><button class="btn p" id="mayorElegir">Importar mayor (PDF de D365)</button><input id="mayorFile" type="file" accept="application/pdf" multiple hidden>
       Ejercicio del resumen <select id="ctaEj">${añosCalc.map((a) => `<option ${a === ejCalc ? 'selected' : ''}>${a}</option>`).join('')}</select>
       <span class="muted"><b>${S.empresa ? hayMayor(S.empresa) : 0}</b> movimientos del mayor cargados${S.mayorMsg ? ' · ' + esc(S.mayorMsg) : ''}</span>${S.empresa && hayMayor(S.empresa) ? '<button class="btn peligro" id="mayorBorrar">Quitar el mayor de esta empresa</button>' : ''}</div>`;
+    // bloque «Cuentas contables» del menú: cada cuenta marcada en Empresa › Cuentas contables es una pestaña, con su extracto y su resumen al lado
+    if (S.vista === 'ctas') {
+      const marcadas = todas.filter((x) => sel[x.c]);
+      if (!marcadas.length) return `${cab}<div class="warn">Marca cuentas en Empresa › Cuentas contables y aparecerán aquí como pestañas, con su extracto y su resumen.</div>`;
+      const x = marcadas.find((m) => m.c === S.ctaSel) || marcadas[0]; S.ctaSel = x.c;
+      const movs = movsDe(S.empresa, x.c).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      const previo = movs.filter((m) => +String(m.fecha).slice(0, 4) < +ejCalc), delEj = movs.filter((m) => +String(m.fecha).slice(0, 4) === +ejCalc);
+      let saldo = r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0));
+      const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); return `<tr><td>${esc(fechaES(m.fecha))}</td><td>${esc(m.asiento || '')}</td><td>${esc(m.desc || '')}</td><td class="r">${fmt(m.debe)}</td><td class="r">${fmt(m.haber)}</td><td class="r">${fmt(saldo)}</td></tr>`; }).join('');
+      const tD = r2n(delEj.reduce((a, m) => a + m.debe, 0)), tH = r2n(delEj.reduce((a, m) => a + m.haber, 0));
+      const extracto = `<h3 style="margin-top:0">Extracto · ${esc(x.c)} · ejercicio ${ejCalc}</h3>${hayMayor(S.empresa) ? `<div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th></tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0)))}</td></tr>` : ''}${filasEx}<tr class="nb"><td colspan="3"><b>Total del ejercicio</b></td><td class="r"><b>${fmt(tD)}</b></td><td class="r"><b>${fmt(tH)}</b></td><td class="r"><b>${fmt(saldo)}</b></td></tr></table></div>` : '<div class="muted">No hay mayor importado: impórtalo en Empresa › Cuentas contables.</div>'}`;
+      return `${cab}${pestañas('ctas', marcadas.map((m) => [m.c, `${m.c} ${m.n.length > 22 ? m.n.slice(0, 22) + '…' : m.n}`]), x.c, 'data-ctap')}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">${esc(x.c)} ${esc(x.n)}</h3>${resumen(x)}</div></div>`;
+    }
     return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
       <span class="muted"><b id="ctaTotal">${nSel}</b> cuentas seleccionadas para ${esc(S.empresa || 'la empresa')}</span></div>
@@ -1089,6 +1102,7 @@ function enlazar() {
   });
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
+  A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
   { const a = $('#preEj'), b = $('#prePer'); if (a) a.onchange = () => { S.pre.ej = a.value; S.pre.k = ''; render(); }; if (b) b.onchange = () => { S.pre.per = b.value; S.pre.k = ''; render(); };
     A.querySelectorAll('tr[data-pre]').forEach((tr) => (tr.onclick = () => { S.pre.k = S.pre.k === tr.dataset.pre ? '' : tr.dataset.pre; render(); })); }
   const siiRe = (k, v) => { (S.siiF ||= { ej: '', per: '', q: '', est: '' })[k] = v; if (k === 'ej') S.siiF.per = ''; render(); };

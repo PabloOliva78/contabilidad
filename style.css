@@ -500,3 +500,8 @@ table.libro th, table.libro td, table.sii th, table.sii td { border-right: 1px s
 /* desplegable de exención: la letra cabe entera dentro de su caja */
 select.exsel { font-size: 14px; line-height: 1.6; height: 32px; padding: 3px 24px 3px 10px; box-sizing: border-box; }
 table.libro td { padding-top: 4px; padding-bottom: 4px; }
+
+/* bloque Cuentas contables: extracto a la izquierda y resumen a la derecha */
+.ctasplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.ctasext .scroll { max-height: 70vh; overflow: auto; }
+@media (max-width: 1100px) { .ctasplit { grid-template-columns: minmax(0, 1fr); } }
