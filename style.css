@@ -474,3 +474,11 @@ h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lb
 
 /* correo y versión sin globos ni marcos */
 .usrbox, .ver { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+
+/* tablas con perfil azul #000066 de 2 px y esquinas redondeadas */
+table.t:not(.libro):not(.sii) { border-collapse: separate; border-spacing: 0; border: 2px solid #000066; border-radius: 14px; overflow: hidden; }
+.scroll { border: 2px solid #000066; border-radius: 14px; }
+.scroll > table.t { border: 0; border-radius: 0; }
+.resm { border: 2px solid #000066; border-radius: 14px; }
+table.t tr.nb td { border-top: 1px solid #000066; }
+table.t th { border-bottom: 1px solid #000066; }
