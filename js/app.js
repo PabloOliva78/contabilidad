@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.70', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.71', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -386,9 +386,9 @@ function vConciliacionSS() {
     const cont = suma(ej, m, 'h'), nom = nomina(m), pag = m === 12 ? suma(ej + 1, 1, 'd') : suma(ej, m + 1, 'd');
     const it = num(x.it), bon = num(x.bon);
     const esperado = r2n(cont - (it || 0) - (bon || 0));
-    return `<tr><td>${n}</td><td class="r">${cont ? fmt(cont) : celda(null)}</td><td class="r">${celda(nom)}</td><td class="r">${nom === null || !cont ? celda(null) : dif(r2n(cont - nom))}</td>
+    return `<tr><td>${n}</td><td class="r">${cont ? fmt(cont) : celda(null)}</td><td class="r">${pag ? fmt(pag) : celda(null)}</td>
       <td class="in"><input class="r" data-sscon="it" data-m="${k}" value="${it === null ? '' : fmt(it)}" placeholder="-" size="11"></td><td class="in"><input class="r" data-sscon="bon" data-m="${k}" value="${bon === null ? '' : fmt(bon)}" placeholder="-" size="11"></td>
-      <td class="r">${cont ? fmt(esperado) : celda(null)}</td><td class="r">${pag ? fmt(pag) : celda(null)}</td><td class="r">${!cont || !pag ? celda(null) : dif(r2n(pag - esperado))}</td></tr>`;
+      <td class="r">${cont ? fmt(esperado) : celda(null)}</td><td class="r">${!cont || !pag ? celda(null) : dif(r2n(pag - esperado))}</td></tr>`;
   }).join('');
   const regs = MESES.map((n, i) => ({ n, k: `${ej}-${String(i + 1).padStart(2, '0')}`, it: num((man[`${ej}-${String(i + 1).padStart(2, '0')}`] || {}).it) })).filter((x) => x.it);
   S.asientoIT = regs.map((x) => [`${x.k}-01`.slice(0, 7), '4760.01', 'IT descontada en el RLC', String(x.it).replace('.', ','), ''].join('\t') + '\n' + [x.k, '640.01', 'IT descontada en el RLC', '', String(x.it).replace('.', ',')].join('\t')).join('\n');
@@ -397,9 +397,9 @@ function vConciliacionSS() {
     <div class="bar noprint" style="margin-top:8px"><span class="sp"></span><button class="btn" id="asiITCopiar">Copiar el asiento de la IT</button></div>` : '<div class="muted">Escribe la IT del RLC de cada mes y aparecerá aquí el asiento: debe 4760.01 / haber 640.01.</div>';
   return `<div class="bar noprint">Ejercicio <select id="ssConEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
     <span class="muted">${movs.length} movimientos de la 4760.01 · el pago de un mes se busca en el DEBE del mes siguiente</span></div>
-    <div class="scroll"><table class="t"><tr><th>Mes</th><th class="r">Contabilizado<small class="sub">haber 4760.01</small></th><th class="r">Según nómina<small class="sub">S.S. empresa + trabajador</small></th><th class="r">Dif. contab. − nómina</th>
+    <div class="scroll"><table class="t"><tr><th>Mes</th><th class="r">Contabilizado<small class="sub">haber 4760.01</small></th><th class="r">PAGOS SS<small class="sub">debe 4760.01 del mes siguiente</small></th>
       <th class="r">IT descontada en el RLC<small class="sub">incapacidad temporal · gestoría · lo escribes tú</small></th><th class="r">Bonificaciones<small class="sub">cursos · grupo 7 · lo escribes tú</small></th>
-      <th class="r">A pagar<small class="sub">contabilizado − IT − bonif.</small></th><th class="r">Pagado<small class="sub">debe 4760.01 mes siguiente</small></th><th class="r">Diferencia<small class="sub">pagado − a pagar</small></th></tr>${filas}</table></div>
+      <th class="r">A pagar<small class="sub">contabilizado − IT − bonif.</small></th><th class="r">Diferencia<small class="sub">PAGOS SS − a pagar</small></th></tr>${filas}</table></div>
     <div class="muted">La gestoría descuenta en el pago la IT (incapacidad temporal) de los trabajadores de ese mes y los cursos bonificados, que en contabilidad van como subvenciones recibidas (grupo 7). Lo que escribes en IT y Bonificaciones se guarda con los datos de la empresa.</div>${asientoIT}`;
 }
 function vSeguridadSocial() {
