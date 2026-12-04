@@ -9,3 +9,5 @@ servidor-local/ruta.txt
 servidor-local/usuarios.json
 servidor-local/auditoria.log
 servidor-local/roles.json
+
+movimientos-*.json

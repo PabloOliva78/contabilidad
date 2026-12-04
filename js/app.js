@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.34', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.35', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -623,7 +623,8 @@ function vEmpresaPag() {
       const filaAdd = `<div class="filtros noprint"><input type="date" id="exF" value="${ejCalc}-01-01" title="Fecha"><input id="exA" placeholder="Asiento" size="10"><input id="exT" placeholder="Descripción" size="24"><input id="exD" placeholder="Debe" size="9"><input id="exH" placeholder="Haber" size="9"><button class="btn p" id="exAdd">Registrar asiento</button></div>`;
       const extracto = `<h3 style="margin-top:0">Extracto Contable · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${filaAdd}<div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th class="noprint">✓ / ✗</th><th class="noprint"></th></tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(saldoIni)}</td><td class="noprint" colspan="2"></td></tr>` : ''}${filasEx}<tr class="nb"><td colspan="3"><b>Total del ejercicio</b></td><td class="r"><b>${fmt(tD)}</b></td><td class="r"><b>${fmt(tH)}</b></td><td class="r"><b>${fmt(saldo)}</b></td><td class="noprint" colspan="2"></td></tr></table></div>`;
       const resumenCalc = htmlCalculado(S.empresa, x, (e.resumen || {})[x.c] || [], ejCalc, desfaseDe(e, x.c), true) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
-      return `${cab}${barraMayor}${pestañas('ctas', marcadas.map((m) => [m.c, normCuenta(m.c)]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
+      const barraImp = `<div class="bar noprint"><button class="btn" id="movJsonElegir">Importar movimientos (.json)</button><input id="movJson" type="file" accept=".json,application/json" hidden><span class="muted">Movimientos de cuentas sacados de ContaGestión; no se duplican si ya están.</span></div>`;
+      return `${cab}${barraMayor}${barraImp}${pestañas('ctas', marcadas.map((m) => [m.c, normCuenta(m.c)]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
     }
     return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
@@ -1128,6 +1129,17 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  on('#movJsonElegir', 'onclick', () => $('#movJson').click());
+  on('#movJson', 'onchange', async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try {
+      const o = JSON.parse(await f.text()), movs = Array.isArray(o) ? o : (o.movs || []), emp = (!Array.isArray(o) && o.empresa && estado.empresas[o.empresa]) ? o.empresa : S.empresa;
+      if (!emp) { toast('Primero elige la empresa'); return; }
+      const dest = ((estado.mayor ||= {})[emp] ||= {}); let nuevos = 0, repes = 0;
+      movs.forEach((x, i) => { const k = ['CG', x.f, x.a, x.d, x.h, x.t, x.c, i].join('|'); if (dest[k]) repes++; else { dest[k] = { f: x.f, c: normCuenta(x.c), d: +x.d || 0, h: +x.h || 0, a: x.a || '', t: x.t || '', ce: x.ce || '' }; nuevos++; } });
+      await guardar(); render(); toast(`${nuevos} movimientos importados en ${emp}${repes ? `, ${repes} ya estaban` : ''}`);
+    } catch (e) { toast('No se pudo leer el archivo: ' + e.message); }
+  });
   A.querySelectorAll('[data-excomp]').forEach((c) => (c.onchange = async () => {
     const r = ((estado.empresas[S.empresa].ctaRev ||= {})[S.ctaSel] ||= { balance: null, marks: {} }), k = c.dataset.excomp;
     if (c.checked) r.marks[k] = c.dataset.cv; else delete r.marks[k];
