@@ -7,7 +7,7 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
-import { calcularCuenta, agrupar, GRUPOS } from './calculo.js';
+import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=2';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.59', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.60', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -471,7 +471,7 @@ function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej) });
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
   const tipoPer = ((estado.empresas[emp] || {}).resumenPer || {})[x.c] || 'Meses';
   const filas = agrupar(r.filas, completas, tipoPer);
   const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
@@ -492,7 +492,7 @@ function htmlCalculadoTodos(emp, x, cols, años, desf) {
   const anch = rcAnchos();
   let cuerpo = '';
   for (const y of años) {
-    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y) });
+    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y), origenAnt: (z) => origenDe(emp, z) });
     const grupos = GRUPOS[tipoPer] || GRUPOS.Meses;
     // solo los periodos con movimientos de la cuenta: los meses vacíos no salen
     const filas = agrupar(r.filas, completas, tipoPer).filter((fl, k) => grupos[k][1].some((m) => r.filas[m - 1].hay > 0));
@@ -505,7 +505,7 @@ function htmlMini(emp, x, cols, ej, desf) {
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo).slice(0, 5);
   if (!usadas.length) return '<div class="mini vacio">Sin resumen</div>';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej) });
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
   const f = (v) => (v === null || v === undefined ? '–' : fmt(v));
   const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   return `<div class="mini"><table><tr><th></th>${usadas.map(([c, i]) => `<th>${esc((c.nom || 'Col. ' + (i + 1)).slice(0, 11))}</th>`).join('')}</tr>${r.filas.map((fl, k) => `<tr><td>${M[k]}</td>${usadas.map(([, i]) => `<td>${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}<tr class="nb"><td>Total</td>${usadas.map(([, i]) => `<td>${f(r.total[i])}</td>`).join('')}</tr></table></div>`;

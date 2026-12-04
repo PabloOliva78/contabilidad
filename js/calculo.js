@@ -39,35 +39,37 @@ function valoresAsientos(cols, pool) {
 
 // movs: movimientos de la cuenta (ya filtrados por cuenta y empresa); cols: las 12 columnas configuradas
 // origen: { nomina(mes, concepto), impuesto(nombre, mes) } con mes 1..12 del ejercicio (el llamador resuelve el año si se sale de 1..12)
-export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen }) {
+export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen, origenAnt }) {
   const conPref = movs.map((m) => ({ m, pref: prefijoAsiento(m, sigla).toUpperCase() }));
-  // apertura: lo ocurrido en ejercicios anteriores, calculado con las mismas columnas y fórmulas
-  const previo = conPref.filter((x) => +String(x.m.fecha).slice(0, 4) < +ej);
-  const vPrev = valoresAsientos(cols, previo); aplicarFormulas(cols, vPrev);
-  const netoPrev = r2(previo.reduce((a, x) => a + x.m.debe - x.m.haber, 0));
-  const acum = cols.map((c, i) => (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado' ? (c.form ? (evaluar(c.form, vPrev.map((v) => v || 0)) ?? netoPrev) : netoPrev) : 0));
+  const esAcum = (c) => c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado';
+  // recorre los 12 meses de un ejercicio partiendo de los acumulados con que empieza (saldo y acumulado van sumando mes a mes)
+  const correr = (y, acum0, org) => {
+    const acum = acum0.slice(), filas = [];
+    for (let mes = 1; mes <= 12; mes++) {
+      const delMes = conPref.filter((x) => mesDe(x.m.fecha, y) === mes);
+      const vals = valoresAsientos(cols, delMes);
+      const saldoMes = r2(delMes.reduce((p, x) => p + x.m.debe - x.m.haber, 0));
+      cols.forEach((c, i) => {
+        const t = c.tipo || '';
+        if (t === 'Importe de nómina' && c.nomi && org && org.nomina) vals[i] = org.nomina(mes + desfase, c.nomi);
+        else if (t === 'Importe de impuesto' && c.imp && org && org.impuesto) vals[i] = org.impuesto(c.imp, mes + desfase);
+      });
+      aplicarFormulas(cols, vals);
+      cols.forEach((c, i) => {
+        if (esAcum(c)) { const mov = c.form ? evaluar(c.form, vals) : saldoMes; acum[i] = r2(acum[i] + (mov || 0)); vals[i] = acum[i]; }
+      });
+      filas.push({ mes, vals, hay: delMes.length });
+    }
+    return { filas, acum };
+  };
+  // apertura: se recorren, año a año, los ejercicios anteriores con las mismas columnas y fórmulas (nóminas e impuestos incluidos),
+  // así el acumulado de una columna de diferencias arrastra las diferencias reales de cada año y no un cálculo global sin nóminas
+  const años = [...new Set(conPref.map((x) => +String(x.m.fecha).slice(0, 4)).filter((y) => y && y < +ej))].sort((p, q) => p - q);
+  let acum = cols.map(() => 0);
+  for (const y of años) acum = correr(y, acum, origenAnt ? origenAnt(y) : origen).acum;
   const apertura = acum.slice();
-  const filas = [];
-  for (let mes = 1; mes <= 12; mes++) {
-    const delMes = conPref.filter((x) => mesDe(x.m.fecha, ej) === mes);
-    const vals = valoresAsientos(cols, delMes);
-    const saldoMes = r2(delMes.reduce((a, x) => a + x.m.debe - x.m.haber, 0));
-    cols.forEach((c, i) => {
-      const t = c.tipo || '';
-      if (t === 'Importe de nómina' && c.nomi && origen && origen.nomina) vals[i] = origen.nomina(mes + desfase, c.nomi);
-      else if (t === 'Importe de impuesto' && c.imp && origen && origen.impuesto) vals[i] = origen.impuesto(c.imp, mes + desfase);
-    });
-    aplicarFormulas(cols, vals);
-    // saldo y acumulado: movimiento del mes (con su fórmula) sumado al saldo anterior
-    cols.forEach((c, i) => {
-      if (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') {
-        const mov = c.form ? evaluar(c.form, vals) : saldoMes;
-        acum[i] = r2(acum[i] + (mov || 0)); vals[i] = acum[i];
-      }
-    });
-    filas.push({ mes, vals, hay: delMes.length });
-  }
-  const total = cols.map((c, i) => (FLUJO.includes(c.tipo) ? r2(filas.reduce((a, f) => a + (f.vals[i] || 0), 0)) : c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado' ? acum[i] : null));
+  const { filas, acum: fin } = correr(+ej, acum, origen);
+  const total = cols.map((c, i) => (FLUJO.includes(c.tipo) ? r2(filas.reduce((p, f) => p + (f.vals[i] || 0), 0)) : esAcum(c) ? fin[i] : null));
   return { filas, total, apertura };
 }
 
