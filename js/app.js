@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.76', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.77', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -721,7 +721,7 @@ function vEmpresaPag() {
       const añosRes = [...new Set([...movs.map((m) => +String(m.fecha).slice(0, 4)), +ejCalc])].filter(Boolean).sort((p, q) => p - q); // todos los ejercicios con movimientos
       const resumenCalc = htmlCalculadoTodos(S.empresa, x, (e.resumen || {})[x.c] || [], añosRes, desfaseDe(e, x.c)) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
       const barraImp = `<div class="bar noprint"><button class="btn" id="movJsonElegir">Importar movimientos (.json)</button><input id="movJson" type="file" accept=".json,application/json" hidden><span class="muted">Movimientos de cuentas sacados de ContaGestión; no se duplican si ya están.</span><button class="btn" id="ctaCopiar" title="Copia las columnas, siglas, fórmulas y periodos de esta cuenta a las que aún no tienen resumen">Copiar el resumen de ${esc(normCuenta(x.c))} a las demás cuentas</button></div>`;
-      return `${cab}${barraMayor}${barraImp}${pestañas('ctas', marcadas.map((m) => [m.c, normCuenta(m.c)]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
+      return `${cab}${barraMayor}${barraImp}${pestañas('ctas', marcadas.map((m) => [m.c, normCuenta(m.c)]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasdiv noprint" title="Arrastra a izquierda o derecha para repartir el ancho entre el extracto y el resumen"></div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
     }
     return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
@@ -928,7 +928,7 @@ let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Los anchos que ajustas se guardan CON LOS DATOS (estado.ajustes: en el destino o en la base de datos del navegador), no solo en el navegador:
 // así no se pierden al cambiar de versión, de navegador o de equipo. localStorage queda como copia y para recuperar lo que ya tenías.
-const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid'];
+const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid', 'ctas-split'];
 const aj = () => (estado.ajustes ||= {});
 let tAj = 0;
 const guardarAj = (k, v) => { aj()[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} clearTimeout(tAj); tAj = setTimeout(() => guardar(), 500); };
@@ -1245,6 +1245,17 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  // divisor móvil entre el extracto y el resumen: se arrastra a la izquierda para que el resumen ocupe el hueco; se recuerda con los datos
+  { const sp = A.querySelector('.ctasplit'), dv = A.querySelector('.ctasdiv'), g = leerAj('ctas-split', null);
+    if (sp && g) sp.style.setProperty('--izq', g + 'px');
+    if (sp && dv) dv.onpointerdown = (ev) => {
+      ev.preventDefault(); dv.setPointerCapture(ev.pointerId);
+      const x0 = ev.clientX, w0 = A.querySelector('.ctasext').getBoundingClientRect().width, total = sp.getBoundingClientRect().width;
+      document.body.classList.add('ew');
+      dv.onpointermove = (m) => { const w = Math.min(total - 120, Math.max(120, Math.round(w0 + m.clientX - x0))); sp.style.setProperty('--izq', w + 'px'); };
+      dv.onpointerup = () => { document.body.classList.remove('ew'); dv.onpointermove = dv.onpointerup = null; guardarAj('ctas-split', Math.round(A.querySelector('.ctasext').getBoundingClientRect().width)); };
+    };
+  }
   on('#ssConEj', 'onchange', (ev) => { S.ssConEj = ev.target.value; render(); });
   on('#asiITCopiar', 'onclick', async () => { try { await navigator.clipboard.writeText(S.asientoIT || ''); toast('Asiento de la IT copiado: mes, cuenta, descripción, debe y haber'); } catch { toast('No se pudo copiar'); } });
   A.querySelectorAll('[data-sscon]').forEach((i) => (i.onchange = async () => {

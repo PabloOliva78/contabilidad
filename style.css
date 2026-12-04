@@ -578,3 +578,10 @@ table.t[style*="table-layout: fixed"] td { overflow: hidden; text-overflow: elli
 .rcl, .rch { position: relative; }
 .rclz { position: absolute; right: -3px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }
 .rclz:hover { background: #153e6633; }
+
+/* extracto y resumen con divisor móvil: el resumen puede ocupar el hueco que queda a su izquierda */
+.ctasplit { grid-template-columns: var(--izq, minmax(0, 1fr)) 10px minmax(0, 1fr) !important; gap: 0 !important; }
+.ctasext { padding-right: 6px; } .ctasres { padding-left: 6px; }
+.ctasdiv { cursor: col-resize; touch-action: none; align-self: stretch; background: linear-gradient(90deg, transparent 4px, #9aa6c4 4px, #9aa6c4 6px, transparent 6px); border-radius: 4px; min-height: 120px; }
+.ctasdiv:hover { background: linear-gradient(90deg, transparent 3px, #153e66 3px, #153e66 7px, transparent 7px); }
+@media (max-width: 1100px) { .ctasplit { grid-template-columns: minmax(0, 1fr) !important; } .ctasdiv { display: none; } }
