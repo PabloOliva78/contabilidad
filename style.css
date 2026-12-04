@@ -307,7 +307,7 @@ label.ck { display: inline-flex; align-items: center; gap: 6px; margin-right: 14
 details.rcalc { margin: 4px 0 8px 0; } details.rcalc > summary { cursor: pointer; font-size: 12px; color: #153e66; font-weight: 600; }
 
 /* tipografía del programa: Soria si el archivo está en fuentes/, y si no Poppins */
-body, input, select, button, textarea { font-family: 'Alegreya Sans', 'Poppins', sans-serif; font-weight: 400; }
+body, input, select, button, textarea { font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; font-weight: 400; }
 /* títulos en Thin 100 cursiva, como la muestra elegida; el resto en peso normal para que se lea bien */
 h2, h3, .main h2, .main h3 { font-weight: 100 !important; font-style: italic; letter-spacing: .2px; }
 .top b { font-weight: 500; font-style: normal; font-size: 18px; }
@@ -374,7 +374,7 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 .vv, .tx { font-size: 14.5px; }
 
 /* misma letra en toda la aplicación (Alegreya Sans), también en las réplicas de los modelos; Alegreya es algo más pequeña, se compensa */
-.aeat, .aeat .ahd .ag b { font-family: 'Alegreya Sans', 'Poppins', sans-serif; }
+.aeat, .aeat .ahd .ag b { font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; }
 .aeat { font-size: 16px; }
 .cs i, .cs b, .cs input, .vv, .tx, .g2 .lb, .ck { font-size: 16px; }
 .fld small, .g2 .hh { font-size: 13.5px; }
@@ -401,13 +401,13 @@ table.rsz.sii th { white-space: normal; overflow-wrap: anywhere; text-overflow: 
 
 /* KG Perfect Penmanship (Kimberly Geswein): uso personal. Se pide por su nombre a la fuente instalada en el equipo (no se sube a GitHub); si no está instalada, se ve Alegreya Sans */
 @font-face { font-family: 'KG Perfect Penmanship'; font-style: normal; font-weight: 100 900; src: local('KG Perfect Penmanship'), local('KGPerfectPenmanship'); }
-body, input, select, button, textarea, .aeat, .aeat .ahd .ag b { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
+body, input, select, button, textarea, .aeat, .aeat .ahd .ag b { font-family: 'KG Perfect Penmanship', 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; }
 
 /* campos de formulario (globos): todos con KG Perfect Penmanship, como «Tipo de empresa» */
-input, select, textarea { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
+input, select, textarea { font-family: 'KG Perfect Penmanship', 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; }
 
 /* KG Perfect Penmanship también en los textos de código; solo el árbol de carpetas conserva su letra monoespaciada */
-code, kbd, samp, pre { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif; }
+code, kbd, samp, pre { font-family: 'KG Perfect Penmanship', 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; }
 pre.arbol, pre.arbol * { font-family: Consolas, 'Courier New', monospace; }
 
 /* texto en azul oscuro, no en negro */
@@ -440,8 +440,8 @@ h1, h2, h3, strong, b { color: inherit; }
 @font-face { font-family: 'KG Numeros'; font-style: normal; font-weight: 100 900; src: local('KG Perfect Penmanship'), local('KGPerfectPenmanship'); unicode-range: U+0030-0039, U+002C-002E, U+0025; }
 
 /* campos de formulario siempre en KG (aunque estén dentro de una etiqueta o de la barra superior) */
-label input, label select, label textarea, .fld input, .fld select, .fld textarea, .top select, .top input { font-family: 'KG Perfect Penmanship', 'Alegreya Sans', 'Poppins', sans-serif !important; }
+label input, label select, label textarea, .fld input, .fld select, .fld textarea, .top select, .top input { font-family: 'KG Perfect Penmanship', 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif !important; }
 
 /* letra legible (Alegreya Sans; solo las cifras en KG) para enunciados de impuestos, cabeceras, menús, títulos y etiquetas; las celdas de las tablas y las casillas conservan KG Perfect Penmanship */
 h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lbl, .muted, .warn, .ok, .card > b, .opc,
-.aeat .lb, .aeat .hh, .aeat .stab, .aeat .ahd, .aeat .nj, .aeat .fld small, .aeat .ck, .aeat .cs i, .resm th, .resm th small, .chip { font-family: 'KG Numeros', 'Alegreya Sans', 'Poppins', sans-serif; }
+.aeat .lb, .aeat .hh, .aeat .stab, .aeat .ahd, .aeat .nj, .aeat .fld small, .aeat .ck, .aeat .cs i, .resm th, .resm th small, .chip { font-family: 'KG Numeros', 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; }
