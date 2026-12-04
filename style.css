@@ -456,3 +456,9 @@ h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lb
 /* logo de la empresa en la barra superior */
 .top .toplogo { background: #fff; border-radius: 12px; padding: 4px 12px; display: flex; align-items: center; height: 52px; box-sizing: border-box; }
 .top .toplogo img { max-height: 44px; max-width: 220px; display: block; }
+
+/* correo y Salir abajo a la izquierda, encima de la versión */
+.usrbox { position: fixed; left: 0; bottom: 29px; width: 205px; box-sizing: border-box; padding: 8px 14px; background: #f5fafd; border-top: 1px solid #cfe6f5; border-right: 1px solid #cfe6f5; border-radius: 0 10px 0 0; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.usrbox .usr { margin: 0; padding: 0; background: none; color: var(--tinta); font-size: 13px; word-break: break-all; }
+.usrbox #salir { margin: 0; background: #153e66; color: #fff; border-color: #153e66; }
+@media print { .usrbox { display: none; } }
