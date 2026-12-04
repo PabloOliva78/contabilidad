@@ -553,3 +553,8 @@ table.rcres th { position: sticky; top: 0; z-index: 3; }
 /* los tiradores de las últimas columnas quedan libres de la barra de desplazamiento */
 .ctasext .scroll, .ctasres .scroll { padding-right: 22px; scrollbar-gutter: stable; }
 table.rcres th .rzc { width: 10px; right: -2px; z-index: 4; }
+
+/* columnas ajustables: la tabla no se estira para rellenar el ancho (no reparte el hueco entre las columnas) y el tirador de las últimas columnas queda libre de la barra de desplazamiento */
+table.rsz { min-width: 0 !important; }
+.scroll:has(table.rsz) { padding-right: 22px; scrollbar-gutter: stable; }
+table.rsz th .rz { z-index: 5; width: 10px; right: -3px; }
