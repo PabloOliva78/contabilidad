@@ -58,7 +58,7 @@ export function leerNominas(hojas, archivo) {
     for (let n = ini; n <= h.filas.length; n++) {
       const etq = txt(R(n)[lc]); if (!etq) continue;
       const v = centros.map((c) => num(R(n)[c.j]));
-      const t = colT >= 0 && R(n)[colT] !== null && R(n)[colT] !== undefined ? num(R(n)[colT]) : r2(v.reduce((a, x) => a + x, 0));
+      const t = r2(v.reduce((a, x) => a + x, 0)); // TOTALES = suma de los importes de la fila (no se toma el total del Excel)
       const clave = (CLAVES.find(([re]) => re.test(etq)) || [])[1] || '';
       filas.push({ k: etq, id: clave, v: v.map(r2), t: r2(t) });
       if (clave === 'totss') break;
@@ -70,4 +70,4 @@ export function leerNominas(hojas, archivo) {
 }
 
 export const clave = (r) => `${r.siglas}|${r.ej}-${String(r.mes).padStart(2, '0')}`;
-export const tot = (r, id) => { const f = r.filas.find((x) => x.id === id); return f ? f.t : null; };
+export const tot = (r, id) => { const f = r.filas.find((x) => x.id === id); return f ? r2(f.v.reduce((a, x) => a + x, 0)) : null; };

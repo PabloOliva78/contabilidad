@@ -13,7 +13,7 @@ import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
 import { calcularPre303, CASILLAS, PERIODOS } from './pre303.js?v=1';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
-import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js';
+import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.64', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.66', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -286,14 +286,17 @@ Cabeceras CORS: Access-Control-Allow-Origin (el de la aplicación), -Methods GET
 const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales']];
 // Nóminas: resumen contable de nómina por empresa, centros y mes (del Excel de costes salariales)
 // Asiento contable de la nómina del mes, con una línea por cada celda de los conceptos que van por centro de coste
-const CTA_NOM = { dev: ['640.01', 'Sueldos y salarios'], totss: ['642.01', 'Seguridad Social a cargo de la empresa'], ss: ['4760.01', 'Organismos de la Seguridad Social, acreedores'], irpf: ['4751.01', 'Hacienda Pública, acreedora por retenciones IRPF'], emb: ['4620.01', 'Embargos'], ant: ['460.01', 'Anticipos de remuneraciones'], liq: ['4650.01', 'Remuneraciones pendientes de pago'] };
+const CTA_NOM = { dev: ['640.01', 'Sueldos y salarios'], km: ['640.02', 'Kilometraje'], die: ['640.03', 'Manutención'], totss: ['642.01', 'Seguridad Social a cargo de la empresa'], ss: ['4760.01', 'Organismos de la Seguridad Social, acreedores'], irpf: ['4751.01', 'Hacienda Pública, acreedora por retenciones IRPF'], emb: ['4620.01', 'Embargos'], ant: ['460.01', 'Anticipos de remuneraciones'], liq: ['4650.01', 'Remuneraciones pendientes de pago'] };
 function lineasAsiento(r, listaCC) {
   const fila = (id, re) => r.filas.find((f) => f.id === id) || (re ? r.filas.find((f) => re.test(f.k)) : null);
-  const F = { dev: fila('dev'), totss: fila('totss'), ss: fila('ss'), irpf: fila('irpf'), emb: fila('emb', /EMBARGO/i), ant: fila('ant', /ANTICIPO/i), liq: fila('liq') };
-  const L = [], v = (f, j) => r2n((f && f.v[j]) || 0), t = (f) => r2n(f ? (f.t || f.v.reduce((s, x) => s + x, 0)) : 0);
+  const F = { km: fila('km', /KILOMET/i), die: fila('die', /DIETAS|MANUT/i), dev: fila('dev'), totss: fila('totss'), ss: fila('ss'), irpf: fila('irpf'), emb: fila('emb', /EMBARGO/i), ant: fila('ant', /ANTICIPO/i), liq: fila('liq') };
+  const L = [], v = (f, j) => r2n((f && f.v[j]) || 0), t = (f) => r2n(f ? f.v.reduce((s, x) => s + x, 0) : 0);
   const cc = (c) => c.cod || codigoCentro(listaCC, c.n) || '';
   // todas las líneas, aunque vengan a cero
-  r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.dev, centro: cc(c), nom: c.c, debe: v(F.dev, j), haber: 0, lado: 'D' }));
+  // el total devengado incluye el kilometraje y la manutención: a la 640.01 va lo que queda al restárselos, y cada uno a su cuenta con su centro de coste
+  r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.dev, centro: cc(c), nom: c.c, debe: r2n(v(F.dev, j) - v(F.km, j) - v(F.die, j)), haber: 0, lado: 'D' }));
+  r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.km, centro: cc(c), nom: c.c, debe: v(F.km, j), haber: 0, lado: 'D' }));
+  r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.die, centro: cc(c), nom: c.c, debe: v(F.die, j), haber: 0, lado: 'D' }));
   r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.totss, centro: cc(c), nom: c.c, debe: v(F.totss, j), haber: 0, lado: 'D' }));
   L.push({ cta: CTA_NOM.ss, centro: '', nom: 'Total S.S. empresa + descontada al trabajador', debe: 0, haber: r2n(t(F.totss) + t(F.ss)), lado: 'H' });
   L.push({ cta: CTA_NOM.irpf, centro: '', nom: 'I.R.P.F.', debe: 0, haber: t(F.irpf), lado: 'H' });
@@ -348,7 +351,7 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
     t1 = `<div class="warn">No hay hoja de <b>${esc(S.empresa || '—')}</b> en ${mesTxt}. Hojas de ese mes: ${esc(hay || 'ninguna')}. La hoja se asigna a la empresa por sus siglas (código de empresa).</div>`;
   } else {
     t1 = `<h3>${esc(r.empresa)} · resumen contable de nómina · ${mesTxt}</h3><div class="scroll"><table class="t"><tr><th>Concepto</th>${r.centros.map((c) => `<th class="r">${esc(c.c)}<small class="sub">${esc(c.n)}${(c.cod || codigoCentro(listaCC, c.n)) ? ' · ' + esc(c.cod || codigoCentro(listaCC, c.n)) : ''}</small></th>`).join('')}<th class="r">TOTALES</th></tr>
-      ${r.filas.map((f) => `<tr class="${['base', 'irpf', 'totss', 'liq', 'dev'].includes(f.id) ? 'nb' : ''}"><td>${esc(f.k)}</td>${f.v.map((v) => `<td class="r">${v ? fmt(v) : '<span class="rz0">–</span>'}</td>`).join('')}<td class="r"><b>${f.t ? fmt(f.t) : '<span class="rz0">–</span>'}</b></td></tr>`).join('')}</table></div>
+      ${r.filas.map((f) => `<tr class="${['base', 'irpf', 'totss', 'liq', 'dev'].includes(f.id) ? 'nb' : ''}"><td>${esc(f.k)}</td>${f.v.map((v) => `<td class="r">${v ? fmt(v) : '<span class="rz0">–</span>'}</td>`).join('')}<td class="r"><b>${r2n(f.v.reduce((s, x) => s + x, 0)) ? fmt(r2n(f.v.reduce((s, x) => s + x, 0))) : '<span class="rz0">–</span>'}</b></td></tr>`).join('')}</table></div>
       <div class="bar noprint" style="margin-top:8px"><span class="muted">Para el modelo 111 de ${mesTxt}: base imponible (casillas 02+05) <b>${fmt(tot(r, 'base') || 0)}</b> · retenciones nóminas (03+06) <b>${fmt(tot(r, 'irpf') || 0)}</b></span><span class="sp"></span><button class="btn" id="nom111" data-nclave="${esc(clave(r))}">Copiar al 111 de este mes</button></div>`;
   }
   // 2) la empresa a lo largo del ejercicio
