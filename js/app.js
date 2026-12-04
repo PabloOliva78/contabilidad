@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.79', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.80', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -541,7 +541,7 @@ function ejercicioCalculo(emp) {
 // tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
 const rcAnchos = () => leerAj('anchos-rc', {});
 // color de las columnas del resumen por su nombre: diferencias en gris, saldo mes en rosa palo, saldo cuenta en verde y total diferencias en rojo muy suave
-const clsColRc = (c) => { const n = String(c.nom || ''); if (/total\s+diferencias?/i.test(n)) return ' col-totdif'; if (/^\s*(dif\b|dif\.|diferenc)/i.test(n)) return ' col-dif'; if (/saldo\s+mes/i.test(n)) return ' col-salmes'; if (/saldo\s+cuenta/i.test(n)) return ' col-sal'; return ''; };
+const clsColRc = (c) => { if (c.tipo === 'Importe de nómina' || c.tipo === 'Importe de impuesto') return ' col-ext'; /* columnas que traen impuestos, Seguridad Social o nóminas: amarillo */ const n = String(c.nom || ''); if (/total\s+diferencias?/i.test(n)) return ' col-totdif'; if (/^\s*(dif\b|dif\.|diferenc)/i.test(n)) return ' col-dif'; if (/saldo\s+mes/i.test(n)) return ' col-salmes'; if (/saldo\s+cuenta/i.test(n)) return ' col-sal'; return ''; };
 function htmlCalculado(emp, x, cols, ej, desf, colores = false, pintar = colores) {
   const clsCol = (c) => (pintar ? clsColRc(c) : '');
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
