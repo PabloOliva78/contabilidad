@@ -462,3 +462,11 @@ h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lb
 .usrbox .usr { margin: 0; padding: 0; background: none; color: var(--tinta); font-size: 13px; word-break: break-all; }
 .usrbox #salir { margin: 0; background: #153e66; color: #fff; border-color: #153e66; }
 @media print { .usrbox { display: none; } }
+
+/* barra superior: logo a la izquierda, nombre centrado, selectores a la derecha; se adapta al ancho de pantalla */
+.top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.top .tl { justify-self: start; }
+.top .tr { justify-self: end; display: flex; gap: 12px; align-items: center; }
+.top .toptit { font-size: 24px; text-align: center; white-space: nowrap; }
+@media (max-width: 900px) { .top { height: auto; min-height: 68px; padding: 6px 10px; gap: 6px 10px; } .top .toptit { font-size: 18px; } .top .toplogo img { max-width: 150px; } .top select { font-size: 14px; padding: 6px 12px; } }
+@media (max-width: 620px) { .top { grid-template-columns: 1fr 1fr; } .top .toptit { grid-column: 1 / -1; order: 3; } .top .tr { justify-self: end; } }

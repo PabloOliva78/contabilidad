@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.21', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.22', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -883,11 +883,10 @@ function render() {
   if (estadoCarga.login) { $('#app').innerHTML = vLogin(); enlazarLogin(); return; }
   const ses = AL.cfg.modo === 'local' || AL.cfg.modo === 'supabase' ? AL.sesion() : null;
   const logoTop = estado.empresas[S.empresa]?.logo; // el logo de la empresa sustituye al título; sin logo se ve «Contabilidad»
-  $('#app').innerHTML = `<div class="top">${logoTop ? `<span class="toplogo"><img src="${logoTop}" alt="Logo"></span>` : '<b>Contabilidad</b>'}
-   <select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
-   <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select>
-   <span class="sp"></span><span>${d ? d.lineas.length + ' líneas' : ''}</span>
-   </div>
+  $('#app').innerHTML = `<div class="top"><div class="tl">${logoTop ? `<span class="toplogo"><img src="${logoTop}" alt="Logo"></span>` : ''}</div>
+   <b class="toptit">ContaGestión</b>
+   <div class="tr"><select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
+   <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
   <div class="wrap"><div class="nav">${NAV.map(([id, t]) => {
     const on = S.vista === id || (id === 'libros' && S.vista === 'importar');
     return `<a data-v="${id}" class="${on ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
