@@ -563,3 +563,9 @@ table.rsz th .rz { z-index: 5; width: 10px; right: -3px; }
 .ctasext .scroll, .ctasres .scroll { padding-right: 0; scrollbar-gutter: auto; width: fit-content; max-width: 100%; }
 .scroll:has(table.rsz) { padding-right: 0; scrollbar-gutter: auto; }
 table.rcres th .rzc, table.rsz th .rz { right: 0; width: 8px; }
+
+/* campos del extracto editables: haz clic en una celda; las corregidas llevan una marca amarilla */
+.ctasext td[contenteditable] { cursor: text; }
+.ctasext td[contenteditable]:hover { background: #f0f8fe; }
+.ctasext td[contenteditable]:focus { outline: 2px solid #153e66; outline-offset: -2px; background: #fff; white-space: normal; }
+.ctasext td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }

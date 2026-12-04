@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.60', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.61', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -453,7 +453,7 @@ function origenDe(emp, ej) {
 // movimientos del mayor de una cuenta de una empresa
 function movsDe(emp, cuenta) {
   const todos = (estado.mayor || {})[emp] || {}, c = normCuenta(cuenta), out = [];
-  for (const [k, m] of Object.entries(todos)) if (m.c === c) out.push({ fecha: m.f, cuenta: m.c, debe: m.d, haber: m.h, asiento: m.a, desc: m.t, centro: m.ce, k, man: !!m.man });
+  for (const [k, m] of Object.entries(todos)) if (m.c === c) out.push({ fecha: m.f, cuenta: m.c, debe: m.d, haber: m.h, asiento: m.a, desc: m.t, centro: m.ce, k, man: !!m.man, ed: m.ed || null });
   return out;
 }
 const hayMayor = (emp) => Object.keys((estado.mayor || {})[emp] || {}).length;
@@ -629,8 +629,9 @@ function vEmpresaPag() {
       const previo = todoExt ? [] : movs.filter((m) => +String(m.fecha).slice(0, 4) < +ejCalc), delEj = todoExt ? movs : movs.filter((m) => +String(m.fecha).slice(0, 4) === +ejCalc);
       const saldoIni = r2n(previo.reduce((p, m) => p + m.debe - m.haber, 0));
       let saldo = saldoIni;
+      const cx = (m, campo, v, cls = '') => `<td class="${cls}${m.ed && m.ed[campo] ? ' edit' : ''}" contenteditable="true" spellcheck="false" data-exk="${esc(m.k)}" data-exc="${campo}">${v}</td>`;
       const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); const mk = rev.marks[m.k] || '';
-        return `<tr class="${mk === 'Sí' ? 'cf-ok' : mk === 'No' ? 'cf-ko' : ''}"><td>${esc(fechaES(m.fecha))}</td><td>${esc(m.asiento || '')}</td><td>${esc(m.desc || '')}</td><td class="r">${m.debe ? fmt(m.debe) : ''}</td><td class="r">${m.haber ? fmt(m.haber) : ''}</td><td class="r" style="color:${saldo < 0 ? '#a32b2b' : 'inherit'}">${fmt(saldo)}</td><td class="noprint"><input type="checkbox" data-excomp="${esc(m.k)}" data-cv="Sí" ${mk === 'Sí' ? 'checked' : ''} title="Conciliada (fila en gris)"> <input type="checkbox" data-excomp="${esc(m.k)}" data-cv="No" ${mk === 'No' ? 'checked' : ''} title="Excepción (fila en rojo suave)"> ${m.man ? `<button class="btn" data-exdel="${esc(m.k)}" title="Quitar este asiento manual">✖</button>` : ''}</td></tr>`; }).join('');
+        return `<tr class="${mk === 'Sí' ? 'cf-ok' : mk === 'No' ? 'cf-ko' : ''}">${cx(m, 'f', esc(fechaES(m.fecha)))}${cx(m, 'a', esc(m.asiento || ''))}${cx(m, 't', esc(m.desc || ''))}${cx(m, 'd', m.debe ? fmt(m.debe) : '', 'r')}${cx(m, 'h', m.haber ? fmt(m.haber) : '', 'r')}<td class="r" style="color:${saldo < 0 ? '#a32b2b' : 'inherit'}">${fmt(saldo)}</td><td class="noprint"><input type="checkbox" data-excomp="${esc(m.k)}" data-cv="Sí" ${mk === 'Sí' ? 'checked' : ''} title="Conciliada (fila en gris)"> <input type="checkbox" data-excomp="${esc(m.k)}" data-cv="No" ${mk === 'No' ? 'checked' : ''} title="Excepción (fila en rojo suave)"> ${m.man ? `<button class="btn" data-exdel="${esc(m.k)}" title="Quitar este asiento manual">✖</button>` : ''}</td></tr>`; }).join('');
       const tD = r2n(delEj.reduce((p, m) => p + m.debe, 0)), tH = r2n(delEj.reduce((p, m) => p + m.haber, 0)), saldoFin = r2n(saldoIni + tD - tH);
       const nCom = delEj.filter((m) => rev.marks[m.k] === 'Sí').length, nExc = delEj.filter((m) => rev.marks[m.k] === 'No').length, nPen = delEj.length - nCom - nExc;
       const cob = delEj.length ? (nCom + nExc) / delEj.length : 0, circ = 2 * Math.PI * 26, arco = cob * circ, cobPct = Math.round(cob * 1000) / 10;
@@ -1170,6 +1171,25 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  A.querySelectorAll('td[data-exk]').forEach((td) => {
+    let ant = '';
+    td.onfocus = () => { ant = td.textContent; };
+    td.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); td.blur(); } else if (ev.key === 'Escape') { td.textContent = ant; td.blur(); } };
+    td.onblur = async () => {
+      const t = td.textContent.trim(); if (t === ant.trim()) return;
+      const m = ((estado.mayor || {})[S.empresa] || {})[td.dataset.exk]; if (!m) return;
+      const c = td.dataset.exc;
+      if (c === 'f') {
+        const f = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(t), iso = f ? `${f[3]}-${f[2].padStart(2, '0')}-${f[1].padStart(2, '0')}` : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '';
+        if (!iso) { toast('Fecha no válida: usa dd/mm/aaaa'); td.textContent = ant; return; }
+        m.f = iso;
+      } else if (c === 'a') m.a = t;
+      else if (c === 't') m.t = t;
+      else { const n = t === '' ? 0 : parseFloat(t.replace(/\./g, '').replace(',', '.')); if (Number.isNaN(n)) { toast('Importe no válido'); td.textContent = ant; return; } m[c] = Math.round(n * 100) / 100; }
+      (m.ed ||= {})[c] = true;
+      await guardar(); render(); toast('Corregido');
+    };
+  });
   on('#ctaCopiar', 'onclick', async () => {
     const e = estado.empresas[S.empresa], src = S.ctaSel, cfg = (e.resumen || {})[src] || [];
     if (!cfg.some((c) => c && c.tipo)) { toast('Esta cuenta aún no tiene columnas en su resumen'); return; }
