@@ -262,7 +262,7 @@ details.rc > summary { cursor: pointer; font-size: 12px; color: #153e66; }
 .resm th.rt { font-size: 13px; }
 .resm th.rc2 small { color: #153e66; }
 .resm th.rl { width: 130px; }
-.resm tr.tt th, .resm tr.tt td { background: #e6f3fc; color: #153e66; border-top: 2px solid #153e66; }
+.resm tr.tt th, .resm tr.tt td { background: #ccffcc; color: #153e66; border-top: 2px solid #153e66; }
 .resm tr:hover td { background: #f0f8fe; }
 
 .resm.vacia { opacity: .55; }
@@ -273,7 +273,7 @@ details.rc > summary { cursor: pointer; font-size: 12px; color: #153e66; }
 .pdfmenu { position: fixed; z-index: 50; background: #fff; border: 1px solid #cfe6f5; border-radius: 14px; padding: 8px; box-shadow: 0 6px 24px rgba(47,132,192,.25); display: flex; flex-direction: column; gap: 6px; }
 
 small.sub { display: block; font-weight: 400; font-size: 10px; color: #153e66; white-space: normal; max-width: 150px; margin-left: auto; }
-table.t tr.nb td { background: #f5fafd; }
+table.t tr.nb td { background: #ccffcc; }
 
 /* almacenamiento */
 .opcs { display: grid; gap: 10px; margin: 10px 0; }
