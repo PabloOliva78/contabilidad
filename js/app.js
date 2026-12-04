@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.39', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.40', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -465,6 +465,7 @@ function ejercicioCalculo(emp) {
   return ys.size ? Math.max(...ys) : +(S.sel || '').slice(0, 4) || new Date().getFullYear();
 }
 // tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
+const rcAnchos = () => { try { return JSON.parse(localStorage.getItem('anchos-rc') || '{}'); } catch { return {}; } };
 function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
   const clsCol = (c) => (!colores ? '' : /^Diferencia/i.test(c.nom || '') ? ' col-dif' : (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && /saldo/i.test(c.nom || '') ? ' col-sal' : '');
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
@@ -476,7 +477,7 @@ function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
   const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
   const conTotal = tipoPer === 'Meses' || tipoPer === 'Trimestres';
   const ap = usadas.some(([c, i]) => (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && r.apertura[i]) ? `<div class="muted">Saldo de partida (ejercicios anteriores): ${usadas.filter(([c]) => c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado').map(([c, i]) => `${esc(c.nom || 'Col. ' + (i + 1))} <b>${fmt(r.apertura[i])}</b>`).join(' · ')}</div>` : '';
-  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t"><tr><th>Periodo</th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
+  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t${colores ? ' rcres' : ''}">${colores ? `<colgroup><col style="width:${rcAnchos()[x.c + '|p'] || 110}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${rcAnchos()[x.c + '|' + i] || 150}px">`).join('')}</colgroup>` : ''}<tr><th>Periodo${colores ? '<span class="rzc" data-rcz="p"></span>' : ''}</th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small>${colores ? `<span class="rzc" data-rcz="${i}"></span>` : ''}</th>`).join('')}</tr>
     ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
     ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
 }// miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
@@ -1132,6 +1133,16 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  A.querySelectorAll('.rcres .rzc').forEach((h) => (h.onpointerdown = (ev) => {
+    ev.preventDefault(); h.setPointerCapture(ev.pointerId);
+    const th = h.parentElement, tabla = th.closest('table'), j = h.dataset.rcz, cuenta = S.ctaSel;
+    const sel = j === 'p' ? 'col:first-child' : `col[data-rcw="${cuenta}|${j}"]`;
+    const col = tabla.querySelector('colgroup ' + sel) || tabla.querySelector('colgroup col:first-child');
+    const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
+    document.body.classList.add('ew');
+    h.onpointermove = (e2) => { const w = Math.max(50, Math.round(w0 + e2.clientX - x0)); A.querySelectorAll('.rcres colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); };
+    h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const g = rcAnchos(), w = Math.round(th.getBoundingClientRect().width); g[cuenta + '|' + j] = w; localStorage.setItem('anchos-rc', JSON.stringify(g)); };
+  }));
   on('#movJsonElegir', 'onclick', () => $('#movJson').click());
   on('#movJson', 'onchange', async (ev) => {
     const f = ev.target.files[0]; if (!f) return;

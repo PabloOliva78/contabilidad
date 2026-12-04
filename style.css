@@ -535,3 +535,10 @@ table.libro td { padding-top: 4px; padding-bottom: 4px; }
 .ctasext tr.addrow td { background: #f0f7fd; }
 .ctasext input[type=checkbox] { width: 16px; height: 16px; }
 .ctasres th.col-dif, .ctasres td.col-dif { background: #fff7d6; } .ctasres th.col-sal, .ctasres td.col-sal { background: #e0f5d3; }
+
+/* resumen calculado del bloque Cuentas contables: columnas de ancho ajustable; al estrecharlas los títulos pasan a dos o tres filas */
+table.rcres { table-layout: fixed; width: max-content; min-width: 0; }
+table.rcres th { white-space: normal; overflow-wrap: break-word; word-break: normal; vertical-align: bottom; position: relative; padding-right: 10px; }
+table.rcres td { overflow: hidden; text-overflow: ellipsis; }
+table.rcres th .rzc { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
+table.rcres th .rzc:hover { background: #153e6633; }
