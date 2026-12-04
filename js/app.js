@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.30', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.32', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -465,7 +465,8 @@ function ejercicioCalculo(emp) {
   return ys.size ? Math.max(...ys) : +(S.sel || '').slice(0, 4) || new Date().getFullYear();
 }
 // tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
-function htmlCalculado(emp, x, cols, ej, desf) {
+function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
+  const clsCol = (c) => (!colores ? '' : /^Diferencia/i.test(c.nom || '') ? ' col-dif' : (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && /saldo/i.test(c.nom || '') ? ' col-sal' : '');
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
@@ -475,8 +476,8 @@ function htmlCalculado(emp, x, cols, ej, desf) {
   const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
   const conTotal = tipoPer === 'Meses' || tipoPer === 'Trimestres';
   const ap = usadas.some(([c, i]) => (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && r.apertura[i]) ? `<div class="muted">Saldo de partida (ejercicios anteriores): ${usadas.filter(([c]) => c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado').map(([c, i]) => `${esc(c.nom || 'Col. ' + (i + 1))} <b>${fmt(r.apertura[i])}</b>`).join(' · ')}</div>` : '';
-  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t"><tr><th>Periodo</th>${usadas.map(([c, i]) => `<th class="r">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
-    ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([, i]) => `<td class="r">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
+  return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t"><tr><th>Periodo</th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
+    ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
     ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
 }// miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
 function htmlMini(emp, x, cols, ej, desf) {
@@ -596,19 +597,33 @@ function vEmpresaPag() {
     const barraMayor = `<div class="bar noprint"><button class="btn p" id="mayorElegir">Importar mayor (PDF de D365)</button><input id="mayorFile" type="file" accept="application/pdf" multiple hidden>
       Ejercicio del resumen <select id="ctaEj">${añosCalc.map((a) => `<option ${a === ejCalc ? 'selected' : ''}>${a}</option>`).join('')}</select>
       <span class="muted"><b>${S.empresa ? hayMayor(S.empresa) : 0}</b> movimientos del mayor cargados${S.mayorMsg ? ' · ' + esc(S.mayorMsg) : ''}</span>${S.empresa && hayMayor(S.empresa) ? '<button class="btn peligro" id="mayorBorrar">Quitar el mayor de esta empresa</button>' : ''}</div>`;
-    // bloque «Cuentas contables» del menú: cada cuenta marcada en Empresa › Cuentas contables es una pestaña, con su extracto y su resumen al lado
+    // bloque «Cuentas contables» del menú (diseño de ContaGestión): cada cuenta marcada en Empresa es una pestaña con cabecera, totales, extracto y resumen
     if (S.vista === 'ctas') {
       const marcadas = todas.filter((x) => sel[x.c]);
       if (!marcadas.length) return `${cab}<div class="warn">Marca cuentas en Empresa › Cuentas contables y aparecerán aquí como pestañas, con su extracto y su resumen.</div>`;
       const x = marcadas.find((m) => m.c === S.ctaSel) || marcadas[0]; S.ctaSel = x.c;
-      const movs = movsDe(S.empresa, x.c).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      const rev = ((e.ctaRev ||= {})[x.c] ||= { balance: null, marks: {} });
+      const movs = movsDe(S.empresa, x.c).sort((p, q) => String(p.fecha).localeCompare(String(q.fecha)));
       const previo = movs.filter((m) => +String(m.fecha).slice(0, 4) < +ejCalc), delEj = movs.filter((m) => +String(m.fecha).slice(0, 4) === +ejCalc);
-      let saldo = r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0));
-      const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); return `<tr><td>${esc(fechaES(m.fecha))}</td><td>${esc(m.asiento || '')}</td><td>${esc(m.desc || '')}</td><td class="r">${fmt(m.debe)}</td><td class="r">${fmt(m.haber)}</td><td class="r">${fmt(saldo)}</td><td class="noprint">${m.man ? `<button class="btn" data-exdel="${esc(m.k)}" title="Quitar este asiento manual">Quitar</button>` : ''}</td></tr>`; }).join('');
-      const tD = r2n(delEj.reduce((a, m) => a + m.debe, 0)), tH = r2n(delEj.reduce((a, m) => a + m.haber, 0));
-      const filaAdd = `<tr class="addrow noprint"><td><input type="date" id="exF" value="${ejCalc}-01-01"></td><td><input id="exA" placeholder="Asiento" size="10"></td><td><input id="exT" placeholder="Descripción" size="20"></td><td><input id="exD" placeholder="Debe" size="8" class="r"></td><td><input id="exH" placeholder="Haber" size="8" class="r"></td><td></td><td><button class="btn p" id="exAdd">Añadir</button></td></tr>`;
-      const extracto = `<h3 style="margin-top:0">Extracto · ${esc(x.c)} · ejercicio ${ejCalc}</h3>${true ? `<div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th class="noprint"></th></tr>${filaAdd}${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0)))}</td><td class="noprint"></td></tr>` : ''}${filasEx}<tr class="nb"><td colspan="3"><b>Total del ejercicio</b></td><td class="r"><b>${fmt(tD)}</b></td><td class="r"><b>${fmt(tH)}</b></td><td class="r"><b>${fmt(saldo)}</b></td><td class="noprint"></td></tr></table></div>` : ''}`;
-      return `${cab}${pestañas('ctas', marcadas.map((m) => [m.c, `${m.c} ${m.n.length > 22 ? m.n.slice(0, 22) + '…' : m.n}`]), x.c, 'data-ctap')}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen · ${esc(x.c)} ${esc(x.n)}</h3>${htmlCalculado(S.empresa, x, (e.resumen || {})[x.c] || [], ejCalc, desfaseDe(e, x.c)) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>'}<div class="muted">El resumen sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
+      const saldoIni = r2n(previo.reduce((p, m) => p + m.debe - m.haber, 0));
+      let saldo = saldoIni;
+      const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); const mk = rev.marks[m.k] || '';
+        return `<tr class="${mk === 'Sí' ? 'cf-ok' : mk === 'No' ? 'cf-ko' : ''}"><td>${esc(fechaES(m.fecha))}</td><td>${esc(m.asiento || '')}</td><td>${esc(m.desc || '')}</td><td class="r">${m.debe ? fmt(m.debe) : ''}</td><td class="r">${m.haber ? fmt(m.haber) : ''}</td><td class="r" style="color:${saldo < 0 ? '#a32b2b' : 'inherit'}">${fmt(saldo)}</td><td class="noprint"><input type="checkbox" data-excomp="${esc(m.k)}" data-cv="Sí" ${mk === 'Sí' ? 'checked' : ''} title="Comprobada (fila en verde)"> <input type="checkbox" data-excomp="${esc(m.k)}" data-cv="No" ${mk === 'No' ? 'checked' : ''} title="Excepción (fila en rojo suave)"></td><td class="noprint">${m.man ? `<button class="btn" data-exdel="${esc(m.k)}" title="Quitar este asiento manual">✖</button>` : ''}</td></tr>`; }).join('');
+      const tD = r2n(delEj.reduce((p, m) => p + m.debe, 0)), tH = r2n(delEj.reduce((p, m) => p + m.haber, 0)), saldoFin = r2n(saldoIni + tD - tH);
+      const nCom = delEj.filter((m) => rev.marks[m.k] === 'Sí').length, nExc = delEj.filter((m) => rev.marks[m.k] === 'No').length, nPen = delEj.length - nCom - nExc;
+      const cob = delEj.length ? (nCom + nExc) / delEj.length : 0, circ = 2 * Math.PI * 26, arco = cob * circ, cobPct = Math.round(cob * 1000) / 10;
+      const bal = rev.balance, dif = bal === null || bal === undefined ? null : r2n(saldoFin - bal);
+      const kp = (tit, val, col, extra = '') => `<div class="xc-k" style="border-top-color:${col}"><div class="xc-kt">${tit}</div><div class="xc-kv">${val}</div>${extra}</div>`;
+      const banner = `<div class="xc-cab"><div class="xc-top"><div class="xc-ruta">Cuentas contables › Extracto · ${esc(x.c)} · ${esc(S.empresa)}${e.nombre ? ' · ' + esc(e.nombre) : ''}${e.nif ? ' · ' + esc(e.nif) : ''}</div>
+        <div class="xc-fila"><div class="xc-izq"><div class="xc-tit">Extracto de cuenta contable</div><div class="xc-sub">Formato auditoría · papel de trabajo: movimientos, saldo acumulado y controles de revisión</div>
+          <div class="xc-sel"><span class="xc-p">${esc(x.c)} ${esc(x.n)}</span><span class="xc-p">Ejercicio <b>${ejCalc}</b></span><span class="xc-p">Saldo según balance <input class="xc-balin" id="ctaBal" inputmode="decimal" value="${bal === null || bal === undefined ? '' : fmt(bal)}" placeholder="-"></span></div></div>
+          <div class="xc-rev"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cobertura de la revisión ${cobPct} por ciento"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="#7be0b4" stroke-width="7" stroke-linecap="round" stroke-dasharray="${arco.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" fill="#fff" font-size="13">${cobPct} %</text></svg>
+          <div class="xc-rt"><b>Revisión</b><div>${nCom} de ${delEj.length} comprobadas</div><div>${nPen} pendientes</div><div>${nExc} con excepción</div></div></div></div></div>
+        <div class="xc-kg">${kp('Saldo inicial', fmt(saldoIni), '#98a2b3')}${kp('Total debe', `<span style="color:#1d4ed8">${fmt(tD)}</span>`, '#2f6df0')}${kp('Total haber', `<span style="color:#5b3fd0">${fmt(tH)}</span>`, '#7a5af8')}${kp('Saldo final calculado', `<span style="color:#17703a">${fmt(saldoFin)}</span>`, '#19b36b')}${kp('Frente al balance', dif === null ? '-' : `<span style="color:${dif === 0 ? '#17703a' : '#a32b2b'}">${fmt(dif)}</span>`, dif === 0 ? '#19b36b' : '#e0334c', dif === null ? '' : `<span class="xc-est ${dif === 0 ? 'ok' : 'ko'}">${dif === 0 ? 'Cuadra' : 'Revisar diferencia'}</span>`)}</div></div>`;
+      const filaAdd = `<tr class="addrow noprint"><td><input type="date" id="exF" value="${ejCalc}-01-01"></td><td><input id="exA" placeholder="Asiento" size="10"></td><td><input id="exT" placeholder="Descripción" size="20"></td><td><input id="exD" placeholder="Debe" size="8" class="r"></td><td><input id="exH" placeholder="Haber" size="8" class="r"></td><td></td><td colspan="2"><button class="btn p" id="exAdd">Registrar</button></td></tr>`;
+      const extracto = `<h3 style="margin-top:0">Extracto</h3><div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th class="noprint">✓ / ✗</th><th class="noprint"></th></tr>${filaAdd}${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(saldoIni)}</td><td class="noprint" colspan="2"></td></tr>` : ''}${filasEx}<tr class="nb"><td colspan="3"><b>Total del ejercicio</b></td><td class="r"><b>${fmt(tD)}</b></td><td class="r"><b>${fmt(tH)}</b></td><td class="r"><b>${fmt(saldo)}</b></td><td class="noprint" colspan="2"></td></tr></table></div>`;
+      const resumenCalc = htmlCalculado(S.empresa, x, (e.resumen || {})[x.c] || [], ejCalc, desfaseDe(e, x.c), true) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
+      return `${cab}${barraMayor}${pestañas('ctas', marcadas.map((m) => [m.c, `${m.c} ${m.n.length > 22 ? m.n.slice(0, 22) + '…' : m.n}`]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
     }
     return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
@@ -1113,6 +1128,16 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  A.querySelectorAll('[data-excomp]').forEach((c) => (c.onchange = async () => {
+    const r = ((estado.empresas[S.empresa].ctaRev ||= {})[S.ctaSel] ||= { balance: null, marks: {} }), k = c.dataset.excomp;
+    if (c.checked) r.marks[k] = c.dataset.cv; else delete r.marks[k];
+    await guardar(); render();
+  }));
+  on('#ctaBal', 'onchange', async (ev) => {
+    const r = ((estado.empresas[S.empresa].ctaRev ||= {})[S.ctaSel] ||= { balance: null, marks: {} }), t = ev.target.value.trim();
+    r.balance = t === '' ? null : (parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0);
+    await guardar(); render();
+  });
   on('#exAdd', 'onclick', async () => {
     const f = $('#exF').value, num = (s) => parseFloat(String(s).trim().replace(/\./g, '').replace(',', '.')) || 0;
     const d = num($('#exD').value), h = num($('#exH').value);
