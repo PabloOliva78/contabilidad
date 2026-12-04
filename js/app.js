@@ -7,7 +7,7 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
-import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=2';
+import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=3';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.80', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.81', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -541,13 +541,15 @@ function ejercicioCalculo(emp) {
 // tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
 const rcAnchos = () => leerAj('anchos-rc', {});
 // color de las columnas del resumen por su nombre: diferencias en gris, saldo mes en rosa palo, saldo cuenta en verde y total diferencias en rojo muy suave
+// en las cuentas con pago diferido un mes (grandes empresas), las columnas de PAGOS del tipo Debe cogen los movimientos del mes siguiente salvo que se elija otra cosa
+const colsConMov = (cols, desf) => cols.map((c) => (c && c.tipo === 'Debe' && c.mov === undefined && desf === -1 && /pago/i.test(c.nom || '') ? { ...c, mov: 'sig' } : c));
 const clsColRc = (c) => { if (c.tipo === 'Importe de nómina' || c.tipo === 'Importe de impuesto') return ' col-ext'; /* columnas que traen impuestos, Seguridad Social o nóminas: amarillo */ const n = String(c.nom || ''); if (/total\s+diferencias?/i.test(n)) return ' col-totdif'; if (/^\s*(dif\b|dif\.|diferenc)/i.test(n)) return ' col-dif'; if (/saldo\s+mes/i.test(n)) return ' col-salmes'; if (/saldo\s+cuenta/i.test(n)) return ' col-sal'; return ''; };
 function htmlCalculado(emp, x, cols, ej, desf, colores = false, pintar = colores) {
   const clsCol = (c) => (pintar ? clsColRc(c) : '');
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
   const tipoPer = ((estado.empresas[emp] || {}).resumenPer || {})[x.c] || 'Meses';
   const filas = agrupar(r.filas, completas, tipoPer);
   const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
@@ -568,7 +570,7 @@ function htmlCalculadoTodos(emp, x, cols, años, desf) {
   const anch = rcAnchos();
   let cuerpo = '';
   for (const y of años) {
-    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y), origenAnt: (z) => origenDe(emp, z) });
+    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y), origenAnt: (z) => origenDe(emp, z) });
     const grupos = GRUPOS[tipoPer] || GRUPOS.Meses;
     // solo los periodos con movimientos de la cuenta: los meses vacíos no salen
     const filas = agrupar(r.filas, completas, tipoPer).filter((fl, k) => grupos[k][1].some((m) => r.filas[m - 1].hay > 0));
@@ -581,7 +583,7 @@ function htmlMini(emp, x, cols, ej, desf) {
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo).slice(0, 5);
   if (!usadas.length) return '<div class="mini vacio">Sin resumen</div>';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
   const f = (v) => (v === null || v === undefined ? '–' : fmt(v));
   const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   return `<div class="mini"><table><tr><th></th>${usadas.map(([c, i]) => `<th>${esc((c.nom || 'Col. ' + (i + 1)).slice(0, 11))}</th>`).join('')}</tr>${r.filas.map((fl, k) => `<tr><td>${M[k]}</td>${usadas.map(([, i]) => `<td>${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}<tr class="nb"><td>Total</td>${usadas.map(([, i]) => `<td>${f(r.total[i])}</td>`).join('')}</tr></table></div>`;
@@ -680,6 +682,7 @@ function vEmpresaPag() {
         ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" class="rcn">`)}
         ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}">`)}
         ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+        ${fila('mov', 'Mes de los movimientos', (i) => { const ef = colsConMov([col(i)], desf)[0].mov || ''; return `<select data-rc="${esc(x.c)}|${i}|mov"><option value="" ${!ef ? 'selected' : ''}>el mismo mes</option><option value="sig" ${ef === 'sig' ? 'selected' : ''}>el mes siguiente</option></select>`; })}
         ${fila('nomi', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nomi"><option value=""></option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
         <div class="rcl">Importe de la nómina (mes de la liquidación)</div>${Array.from({ length: 12 }, (_, i) => `<div class="rcv" data-rcv="${esc(x.c)}|${i}">${valorNominaTxt(col(i).nomi, desf)}</div>`).join('')}
         ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value=""></option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}

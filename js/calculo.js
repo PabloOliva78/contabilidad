@@ -48,6 +48,12 @@ export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen, ori
     for (let mes = 1; mes <= 12; mes++) {
       const delMes = conPref.filter((x) => mesDe(x.m.fecha, y) === mes);
       const vals = valoresAsientos(cols, delMes);
+      // columnas con «mes de los movimientos = mes siguiente»: los pagos de diciembre, por ejemplo, son los contabilizados en enero
+      if (cols.some((c) => c.mov === 'sig')) {
+        const delSig = conPref.filter((x) => (mes === 12 ? mesDe(x.m.fecha, y + 1) === 1 : mesDe(x.m.fecha, y) === mes + 1));
+        const vSig = valoresAsientos(cols, delSig);
+        cols.forEach((c, i) => { if (c.mov === 'sig' && ['Debe', 'Haber', 'Suma', 'Resta'].includes(c.tipo)) vals[i] = vSig[i]; });
+      }
       const saldoMes = r2(delMes.reduce((p, x) => p + x.m.debe - x.m.haber, 0));
       cols.forEach((c, i) => {
         const t = c.tipo || '';
