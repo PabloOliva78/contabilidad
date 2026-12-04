@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.75', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.76', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -1681,6 +1681,8 @@ function enlazar() {
   const rcgAnchos = () => leerAj('rc-grid', {});
   const aplicaRcg = () => { const g = rcgAnchos(); A.querySelectorAll('.rcg').forEach((el) => { if (g.rclw) el.style.setProperty('--rclw', g.rclw + 'px'); if (g.rcw) el.style.setProperty('--rcw', g.rcw + 'px'); }); };
   aplicaRcg();
+  // todos los enunciados de la columna de la izquierda llevan tirador (también «Importe de la nómina…» y los que no salen de la misma plantilla)
+  A.querySelectorAll('.rcg .rcl').forEach((el) => { if (!el.querySelector('.rclz')) el.insertAdjacentHTML('beforeend', '<span class="rclz" data-rcgz="rclw" title="Arrastra para cambiar el ancho de los enunciados"></span>'); });
   A.querySelectorAll('.rclz').forEach((h) => (h.onpointerdown = (ev) => {
     ev.preventDefault(); ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
     const clave = h.dataset.rcgz, cel = h.parentElement, x0 = ev.clientX, w0 = cel.getBoundingClientRect().width;
