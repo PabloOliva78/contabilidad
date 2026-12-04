@@ -558,3 +558,8 @@ table.rcres th .rzc { width: 10px; right: -2px; z-index: 4; }
 table.rsz { min-width: 0 !important; }
 .scroll:has(table.rsz) { padding-right: 22px; scrollbar-gutter: stable; }
 table.rsz th .rz { z-index: 5; width: 10px; right: -3px; }
+
+/* la barra de desplazamiento queda pegada a la última columna (sin hueco) y el tirador de esa columna va dentro de ella */
+.ctasext .scroll, .ctasres .scroll { padding-right: 0; scrollbar-gutter: auto; width: fit-content; max-width: 100%; }
+.scroll:has(table.rsz) { padding-right: 0; scrollbar-gutter: auto; }
+table.rcres th .rzc, table.rsz th .rz { right: 0; width: 8px; }
