@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.55', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.56', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -465,7 +465,7 @@ function ejercicioCalculo(emp) {
   return ys.size ? Math.max(...ys) : +(S.sel || '').slice(0, 4) || new Date().getFullYear();
 }
 // tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
-const rcAnchos = () => { try { return JSON.parse(localStorage.getItem('anchos-rc') || '{}'); } catch { return {}; } };
+const rcAnchos = () => leerAj('anchos-rc', {});
 function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
   const clsCol = (c) => (!colores ? '' : /^Diferencia/i.test(c.nom || '') ? ' col-dif' : (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && /saldo/i.test(c.nom || '') ? ' col-sal' : '');
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
@@ -752,7 +752,7 @@ function vResumenes() {
   S.anio = año;
   const tipo = e.tipo || '';
   const ASP = [['clasico', 'Clásico'], ['barras', 'Barras en la celda'], ['calor', 'Mapa de calor'], ['pildoras', 'Píldoras'], ['limpio', 'Limpio, sin colores']];
-  const asp = ASP.some((x) => x[0] === S.resAsp) ? S.resAsp : (localStorage.getItem('res-aspecto') || 'pildoras');
+  const asp = ASP.some((x) => x[0] === S.resAsp) ? S.resAsp : (aj()['res-aspecto'] || localStorage.getItem('res-aspecto') || 'pildoras');
   return `<div class="bar noprint">Ejercicio: <select id="resAnio">${años.map((a) => `<option ${a === año ? 'selected' : ''}>${a}</option>`).join('')}</select>
     Aspecto: <select id="resAsp">${ASP.map(([k, n]) => `<option value="${k}" ${k === asp ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <span class="muted">${tipo ? `${esc(tipo)}: ${tipo === 'PYME' ? 'filas por trimestres' : 'filas por meses'}` : 'Sin tipo de empresa (Empresa › Datos generales): filas por meses o trimestres según lo presentado'} · casillas leídas de las autoliquidaciones presentadas${pres.length ? ` (${pres.length})` : ''}.</span></div>
@@ -852,6 +852,20 @@ function postRender() {
 // Se arrastra el borde derecho de cualquier campo, de cualquier título de columna o del modelo.
 let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
+// Los anchos que ajustas se guardan CON LOS DATOS (estado.ajustes: en el destino o en la base de datos del navegador), no solo en el navegador:
+// así no se pierden al cambiar de versión, de navegador o de equipo. localStorage queda como copia y para recuperar lo que ya tenías.
+const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro'];
+const aj = () => (estado.ajustes ||= {});
+let tAj = 0;
+const guardarAj = (k, v) => { aj()[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} clearTimeout(tAj); tAj = setTimeout(() => guardar(), 500); };
+const leerAj = (k, def) => { const v = aj()[k]; if (v !== undefined) return v; try { const l = localStorage.getItem(k); if (l !== null) return JSON.parse(l); } catch {} return def; };
+let ajRef;
+function cargarAjustes() {
+  let migrado = false;
+  for (const k of AJ_CLAVES) if (aj()[k] === undefined) { try { const l = localStorage.getItem(k); if (l !== null) { aj()[k] = JSON.parse(l); migrado = true; } } catch {} }
+  if (migrado) guardar();
+  anchos = leerAj('anchos-v1', {}); cwSii = leerAj('cw-sii-v1', {}); S.cw = leerAj('cw-libro', {});
+}
 // Todo lo que hay en la aplicación se puede ensanchar o estrechar arrastrando su borde derecho (campos, columnas, modelos y bloques)
 const BLOQUES = '.card, .resm, .btn, .tb a, .nav, .nav a, .opc, details.grp, details.rc, details.rcalc, .scroll, .drop, .warn, .ok, .fld, pre.arbol, .bar, .rcg, h2, h3, .ctaBlk';
 const OBJ = 'input:not([type=checkbox]):not([type=file]):not([type=radio]), select, .aeat, table.t:not(.rsz) th, ' + BLOQUES;
@@ -929,17 +943,18 @@ function aplicarAnchos() {
   // las cajas con scroll (tablas) llevan un tirador nativo en la esquina inferior derecha: al soltarlo se guarda su ancho
   document.addEventListener('pointerup', () => {
     if (arr) return;
-    document.querySelectorAll('#app .scroll').forEach((el) => { const w = parseInt(el.style.width, 10); if (w) { anchos[claveAncho(el)] = w; try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} } });
+    document.querySelectorAll('#app .scroll').forEach((el) => { const w = parseInt(el.style.width, 10); if (w) { anchos[claveAncho(el)] = w; guardarAj('anchos-v1', anchos); } });
   });
   document.addEventListener('pointerup', () => {
     if (!arr) return;
-    if (arr.w && arr.g) { anchos[arr.k] = arr.frs.map((x) => +x.toFixed(4)); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
-    else if (arr.w) { anchos[arr.k] = Math.round(arr.w); try { localStorage.setItem('anchos-v1', JSON.stringify(anchos)); } catch {} }
+    if (arr.w && arr.g) { anchos[arr.k] = arr.frs.map((x) => +x.toFixed(4)); guardarAj('anchos-v1', anchos); }
+    else if (arr.w) { anchos[arr.k] = Math.round(arr.w); guardarAj('anchos-v1', anchos); }
     arr = null; document.body.classList.remove('ew');
   });
 })();
 
 function render() {
+  if (estado.ajustes !== ajRef) { ajRef = estado.ajustes; cargarAjustes(); }
   if (S.vista === 'almacen') { S.vista = 'empresa'; S.empTab = 'alm'; } // enlaces antiguos al bloque Almacenamiento
   const emps = Object.keys(estado.empresas);
   if (!S.empresa || !estado.empresas[S.empresa]) S.empresa = emps[0] || '';
@@ -1179,7 +1194,7 @@ function enlazar() {
     const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
     document.body.classList.add('ew');
     h.onpointermove = (e2) => { const w = Math.max(40, Math.round(w0 + e2.clientX - x0)); tabla.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(tabla); if (!tabla.dataset.rck) A.querySelectorAll('.rcres:not([data-rck])').forEach((t) => { t.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(t); }); };
-    h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const g = rcAnchos(), w = Math.round(th.getBoundingClientRect().width); g[cuenta + '|' + j] = w; localStorage.setItem('anchos-rc', JSON.stringify(g)); };
+    h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const g = rcAnchos(), w = Math.round(th.getBoundingClientRect().width); g[cuenta + '|' + j] = w; guardarAj('anchos-rc', g); };
   }));
   on('#movJsonElegir', 'onclick', () => $('#movJson').click());
   on('#movJson', 'onchange', async (ev) => {
@@ -1232,7 +1247,7 @@ function enlazar() {
     const tb = h.closest('table'), j = +h.dataset.sz, col = tb.querySelectorAll('col')[j], nombre = h.parentElement.getAttribute('title'), x0 = e.clientX, w0 = col.offsetWidth, tw0 = tb.offsetWidth;
     h.setPointerCapture(e.pointerId);
     h.onpointermove = (m) => { const w = Math.max(40, w0 + m.clientX - x0); col.style.width = w + 'px'; tb.style.width = (tw0 + w - w0) + 'px'; cwSii[nombre] = w; };
-    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; try { localStorage.setItem('cw-sii-v1', JSON.stringify(cwSii)); } catch {} };
+    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; guardarAj('cw-sii-v1', cwSii); };
   }));
   // edición de celdas del libro SII: Intro acepta, Esc deshace; se guarda al salir de la celda
   const ts = A.querySelector('table.sii');
@@ -1326,7 +1341,7 @@ function enlazar() {
     const i = +h.dataset.rz, col = h.closest('table').querySelectorAll('col')[i], x0 = e.clientX, w0 = col.offsetWidth || CW[i];
     h.setPointerCapture(e.pointerId);
     h.onpointermove = (m) => { const w = Math.max(40, w0 + m.clientX - x0); col.style.width = w + 'px'; S.cw[i] = w; };
-    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; };
+    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; guardarAj('cw-libro', S.cw); };
   }));
   on('#quitaFiltros', 'onclick', () => { S.f = nuevoF(); render(); });
   // Libros (emitidas / recibidas): todas las celdas se pueden editar; se guarda al salir de la celda (Intro = aceptar, Esc = deshacer)
@@ -1418,7 +1433,7 @@ function enlazar() {
     A.querySelectorAll('.ctaBlk').forEach((l) => (l.style.display = !q || l.dataset.txt.includes(q) ? '' : 'none'));
   });
   on('#resAnio', 'onchange', (ev) => { S.anio = ev.target.value; render(); });
-  on('#resAsp', 'onchange', (ev) => { S.resAsp = ev.target.value; try { localStorage.setItem('res-aspecto', S.resAsp); } catch {} render(); });
+  on('#resAsp', 'onchange', (ev) => { S.resAsp = ev.target.value; try { localStorage.setItem('res-aspecto', S.resAsp); } catch {} aj()['res-aspecto'] = S.resAsp; guardar(); render(); });
   on('#pAdd', 'onclick', async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
     const periodo = $('#pPeriodo').value.trim(), fecha = $('#pFecha').value;
