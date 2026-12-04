@@ -163,7 +163,7 @@ input[type=text], input[type=search], input:not([type]), select { border-color: 
 .card, .drop, .scroll, .tile, .sum span { border-radius: 14px; border-color: #cfe6f5; }
 .card, .tile { box-shadow: 0 2px 10px #153e661a; }
 .tile .num { border-radius: 12px; }
-table.t th { background: #e6f3fc; color: #153e66; border-bottom-color: #cfe6f5; }
+table.t th { background: #ffffcc; color: #153e66; border-bottom-color: #cfe6f5; }
 table.t td { border-bottom-color: #e6f3fc; }
 .sum span { border-radius: 50px; }
 .chip { border-radius: 50px; }
@@ -258,7 +258,7 @@ details.rc > summary { cursor: pointer; font-size: 12px; color: #153e66; }
 /* resúmenes: mismo estilo azul de la app (sustituye a los colores crema) */
 .resg { grid-template-columns: 1fr; }
 .resm { border: 1px solid #cfe6f5; border-radius: 14px; box-shadow: 0 2px 10px rgba(21, 62, 102,.12); }
-.resm th.rl, .resm th.rt, .resm th.rc2 { background: #e6f3fc; color: #153e66; }
+.resm th.rl, .resm th.rt, .resm th.rc2 { background: #ffffcc; color: #153e66; }
 .resm th.rt { font-size: 13px; }
 .resm th.rc2 small { color: #153e66; }
 .resm th.rl { width: 130px; }
@@ -426,7 +426,7 @@ h1, h2, h3, strong, b { color: inherit; }
 .resm.a-pildoras table { border-collapse: separate; border-spacing: 6px 5px; }
 .resm.a-pildoras th, .resm.a-pildoras td { border: 0; border-radius: 20px; }
 .resm.a-pildoras td { background: #fff; border: 0.5px solid #cfe6f5; }
-.resm.a-pildoras th.rl, .resm.a-pildoras th.rt, .resm.a-pildoras th.rc2 { background: #e6f3fc; }
+.resm.a-pildoras th.rl, .resm.a-pildoras th.rt, .resm.a-pildoras th.rc2 { background: #ffffcc; }
 .resm.a-pildoras tr.tt th, .resm.a-pildoras tr.tt td { background: #153e66; color: #fff; border-top: 0; }
 .resm.a-limpio { border: 0; box-shadow: none; border-radius: 0; background: none; }
 .resm.a-limpio th.rl, .resm.a-limpio th.rt, .resm.a-limpio th.rc2 { background: none; border-bottom: 2px solid #153e66; }
