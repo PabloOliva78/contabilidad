@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.25', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.26', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -220,7 +220,7 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', '']];
+const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -542,7 +542,7 @@ function vEmpresaPag() {
        <div><label class="btn" for="neLogo">Subir logo</label><input id="neLogo" type="file" accept="image/*" hidden></div></div></div>
       <div class="bar"><button class="btn p" id="neCrear">Crear</button>${Object.keys(estado.empresas).length ? '<button class="btn" id="neCancelar">Cancelar</button>' : ''}<span class="muted" id="neMsg"></span></div></div>`;
   const nueva = (S.crearEmpresa || !Object.keys(estado.empresas).length) ? formNueva : '';
-  const cab = `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button>${S.empresa ? `<button class="btn peligro" id="neBorrar">Borrar empresa ${esc(S.empresa)}</button>` : ''}</div>${nueva}`;
+  const cab = S.vista === 'ctas' ? `<h2>Cuentas contables${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>` : `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button>${S.empresa ? `<button class="btn peligro" id="neBorrar">Borrar empresa ${esc(S.empresa)}</button>` : ''}</div>${nueva}`;
   if (S.empTab === 'usr') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vUsuarios()}`;
   // Almacenamiento: dónde se guardan los datos y documentos de toda la aplicación (no depende de la empresa elegida)
   if (S.empTab === 'alm') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vAlmacenamiento()}`;
@@ -894,6 +894,7 @@ function render() {
   else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else if (S.vista === 'ss') cuerpo = vSeguridadSocial();
   else if (S.vista === 'sii') cuerpo = vSii();
+  else if (S.vista === 'ctas') { const t = S.empTab; S.empTab = 'cta'; cuerpo = vEmpresaPag(); S.empTab = t; } // bloque propio: la misma pantalla de cuentas contables, sin las pestañas de Empresa
   else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
