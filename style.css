@@ -452,3 +452,7 @@ h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lb
 .top select, .top button { font-size: 17px; padding: 8px 18px; }
 .top .usr { font-size: 15px; padding: 7px 16px; }
 .top #salir { padding: 8px 20px; }
+
+/* logo de la empresa en la barra superior */
+.top .toplogo { background: #fff; border-radius: 12px; padding: 4px 12px; display: flex; align-items: center; height: 52px; box-sizing: border-box; }
+.top .toplogo img { max-height: 44px; max-width: 220px; display: block; }
