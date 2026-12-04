@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.74', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.75', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -671,16 +671,16 @@ function vEmpresaPag() {
       const rc = (e.resumen || {})[x.c] || [];
       const col = (i) => rc[i] || {};
       const desf = desfaseDe(e, x.c);
-      const fila = (campo, t, f) => `<div class="rcl">${t}</div>${Array.from({ length: 12 }, (_, i) => `<div>${f(i, col(i)[campo] || '')}</div>`).join('')}`;
+      const fila = (campo, t, f) => `<div class="rcl">${t}<span class="rclz" data-rcgz="rclw" title="Arrastra para cambiar el ancho de los enunciados"></span></div>${Array.from({ length: 12 }, (_, i) => `<div>${f(i, col(i)[campo] || '')}</div>`).join('')}`;
       return `<details class="rc" open><summary>Resumen contable · ${esc(x.c)}</summary><div class="rcg">
-        <div><select data-rp="${esc(x.c)}" title="Periodos del resumen">${Object.keys(PERIODOS_RC).map((k) => `<option ${((e.resumenPer || {})[x.c] || '') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>${Array.from({ length: 12 }, (_, i) => `<div class="rch">Col. ${i + 1}</div>`).join('')}
-        ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" placeholder="p. ej. Facturas, Pagos…" class="rcn">`)}
-        ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}" placeholder="p. ej. HER, FV">`)}
-        ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t || '—'}</option>`).join('')}</select>`)}
-        ${fila('nomi', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nomi"><option value="">— elegir concepto —</option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
+        <div><select data-rp="${esc(x.c)}" title="Periodos del resumen">${Object.keys(PERIODOS_RC).map((k) => `<option ${((e.resumenPer || {})[x.c] || '') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>${Array.from({ length: 12 }, (_, i) => `<div class="rch">Col. ${i + 1}<span class="rclz" data-rcgz="rcw" title="Arrastra para cambiar el ancho de las columnas"></span></div>`).join('')}
+        ${fila('nom', 'Nombre de la columna', (i, v) => `<input data-rc="${esc(x.c)}|${i}|nom" value="${esc(v)}" class="rcn">`)}
+        ${fila('sig', 'Siglas de los asientos', (i, v) => `<input data-rc="${esc(x.c)}|${i}|sig" value="${esc(v)}">`)}
+        ${fila('tipo', 'Va al / Operación', (i, v) => `<select data-rc="${esc(x.c)}|${i}|tipo">${TIPOS.map((t) => `<option value="${t}" ${v === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+        ${fila('nomi', 'Nómina que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|nomi"><option value=""></option>${NOMINA_CONCEPTOS.map(([id, t]) => `<option value="${id}" ${v === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
         <div class="rcl">Importe de la nómina (mes de la liquidación)</div>${Array.from({ length: 12 }, (_, i) => `<div class="rcv" data-rcv="${esc(x.c)}|${i}">${valorNominaTxt(col(i).nomi, desf)}</div>`).join('')}
-        ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value="">— elegir impuesto —</option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}
-        ${fila('form', 'Cómo se calcula (fórmula del mes / saldo / acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" placeholder="C1+C2-C3-C4" class="${['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(col(i).tipo) ? 'calc' : ''}">`)}
+        ${fila('imp', 'Impuesto que aporta el importe', (i, v) => `<select data-rc="${esc(x.c)}|${i}|imp"><option value=""></option>${(v && !IMPUESTOS.includes(v) ? [...IMPUESTOS, v] : IMPUESTOS).map((t) => `<option ${v === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="__nuevo__">+ Nuevo impuesto…</option></select>`)}
+        ${fila('form', 'Cómo se calcula (fórmula del mes / saldo / acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" class="${['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div>
       <div class="rcdes">Mes del importe: <select data-rd="${esc(x.c)}"><option value="0" ${desf === 0 ? 'selected' : ''}>el de la liquidación del mismo mes</option><option value="-1" ${desf === -1 ? 'selected' : ''}>el de la liquidación del mes anterior (el pago se hace al mes siguiente)</option></select>
        <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf) : ''}</details>`;
@@ -928,7 +928,7 @@ let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Los anchos que ajustas se guardan CON LOS DATOS (estado.ajustes: en el destino o en la base de datos del navegador), no solo en el navegador:
 // así no se pierden al cambiar de versión, de navegador o de equipo. localStorage queda como copia y para recuperar lo que ya tenías.
-const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro'];
+const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid'];
 const aj = () => (estado.ajustes ||= {});
 let tAj = 0;
 const guardarAj = (k, v) => { aj()[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} clearTimeout(tAj); tAj = setTimeout(() => guardar(), 500); };
@@ -1677,6 +1677,17 @@ function enlazar() {
     const viejo = det.querySelector('details.rcalc'); if (viejo) viejo.remove();
     const rcdes = det.querySelector('.rcdes'); if (rcdes && html) rcdes.insertAdjacentHTML('afterend', html);
   };
+  // anchos de la rejilla de configuración: enunciados (columna de la izquierda) y columnas; valen para todas las cuentas y se guardan con los datos
+  const rcgAnchos = () => leerAj('rc-grid', {});
+  const aplicaRcg = () => { const g = rcgAnchos(); A.querySelectorAll('.rcg').forEach((el) => { if (g.rclw) el.style.setProperty('--rclw', g.rclw + 'px'); if (g.rcw) el.style.setProperty('--rcw', g.rcw + 'px'); }); };
+  aplicaRcg();
+  A.querySelectorAll('.rclz').forEach((h) => (h.onpointerdown = (ev) => {
+    ev.preventDefault(); ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
+    const clave = h.dataset.rcgz, cel = h.parentElement, x0 = ev.clientX, w0 = cel.getBoundingClientRect().width;
+    document.body.classList.add('ew');
+    h.onpointermove = (m) => { const w = Math.max(50, Math.round(w0 + m.clientX - x0)); A.querySelectorAll('.rcg').forEach((el) => el.style.setProperty('--' + clave, w + 'px')); };
+    h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const w = Math.round(cel.getBoundingClientRect().width), g = { ...rcgAnchos() }; g[clave] = w; guardarAj('rc-grid', g); };
+  }));
   let tRc = 0, tRcGuardar = 0;
   A.querySelectorAll('input[data-rc]').forEach((i) => (i.oninput = () => {
     const e = emp(); if (!e) return;

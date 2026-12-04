@@ -233,7 +233,7 @@ label.cta b { color: #153e66; min-width: 44px; }
 .ctas:has(.ctaBlk) { display: block; max-height: none; }
 details.rc { margin: 4px 0 0 22px; }
 details.rc > summary { cursor: pointer; font-size: 12px; color: #153e66; }
-.rcg { display: grid; grid-template-columns: 150px repeat(12, 130px); gap: 4px; overflow-x: auto; padding: 6px 0; align-items: center; width: max-content; max-width: 100%; }
+.rcg { display: grid; grid-template-columns: var(--rclw, 150px) repeat(12, var(--rcw, 130px)); gap: 4px; overflow-x: auto; padding: 6px 0; align-items: center; width: max-content; max-width: 100%; }
 .rcg input, .rcg select { width: 100%; box-sizing: border-box; font-size: 12px; padding: 3px 6px; }
 .rch { font-size: 11px; font-weight: 600; color: #153e66; text-align: center; }
 .rcl { font-size: 11px; color: #666; }
@@ -573,3 +573,8 @@ table.rcres th .rzc, table.rsz th .rz { right: 0; width: 8px; }
 /* tablas cuyas columnas se han ajustado a mano (nóminas, costes salariales…): al estrecharlas, los enunciados pasan a dos o más filas y las celdas recortan con puntos suspensivos */
 table.t[style*="table-layout: fixed"] th { white-space: normal; overflow-wrap: break-word; word-break: normal; vertical-align: bottom; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
 table.t[style*="table-layout: fixed"] td { overflow: hidden; text-overflow: ellipsis; }
+
+/* tiradores de ancho de la rejilla de configuración del resumen (enunciados y columnas) */
+.rcl, .rch { position: relative; }
+.rclz { position: absolute; right: -3px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }
+.rclz:hover { background: #153e6633; }
