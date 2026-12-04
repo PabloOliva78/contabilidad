@@ -1,12 +1,12 @@
 // Libros registro del SII (consulta de facturas de la Sede de la AEAT): lector del Excel/CSV de emitidas y recibidas.
 // Basado en el lector de ContaGestión: el total de base y de cuota es la suma de los desgloses de la propia descarga.
 const r2 = (x) => Math.round(x * 100) / 100 + 0;
-const numero = (v) => {
+export const numero = (v) => {
   if (typeof v === 'number') return v;
   const s = String(v ?? '').trim();
   return (s.includes(',') ? parseFloat(s.replace(/\./g, '').replace(',', '.')) : parseFloat(s)) || 0;
 };
-function fechaIso(v) {
+export function fechaIso(v) {
   if (v === null || v === undefined || v === '') return '';
   if (typeof v === 'number') return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000).toISOString().slice(0, 10);
   const s = String(v).trim();

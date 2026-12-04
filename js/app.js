@@ -10,7 +10,8 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar } from './calculo.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
-import { leerSII, leerCsv, vigente, recalcular } from './sii.js';
+import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
+import { calcularPre303, CASILLAS, PERIODOS } from './pre303.js?v=1';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
 import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js';
 
@@ -23,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.23', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.24', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -345,7 +346,24 @@ function vSeguridadSocial() {
 let cwSii = {}; try { cwSii = JSON.parse(localStorage.getItem('cw-sii-v1') || '{}'); } catch {}
 const anchoSii = (c) => cwSii[c] || (/nombre|raz/i.test(c) ? 260 : /factura|serie/i.test(c) ? 150 : /fecha/i.test(c) ? 170 : /nif|identificador/i.test(c) ? 120 : 120);
 let siiVista = []; // registros que se ven ahora en la tabla (para editarlos)
-const SII_TABS = [['imp', 'Importar'], ['E', 'Emitidas'], ['R', 'Recibidas']];
+const SII_TABS = [['imp', 'Importar'], ['E', 'Emitidas'], ['R', 'Recibidas'], ['P', 'Pre-303 desde SII']];
+// 303 precumplimentado con las reglas de la AEAT (ejercicio 2026) a partir de los libros SII importados
+function vPre303(cab) {
+  const E = siiDe(S.empresa, 'E').flatMap(([, x]) => x.registros), R = siiDe(S.empresa, 'R').flatMap(([, x]) => x.registros);
+  if (!E.length && !R.length) return `${cab}<div class="warn">No hay libros del SII cargados: usa la pestaña Importar.</div>`;
+  const ejs = [...new Set([...E, ...R].map((r) => r.ej).filter(Boolean))].sort();
+  const P = S.pre || (S.pre = { ej: String(ejs[ejs.length - 1] || ''), per: '1T', k: '' });
+  const c = calcularPre303(E, R, P.ej, P.per);
+  const fila = ([k, , cb, cc, t]) => { const f = c.filas[k]; return `<tr class="${P.k === k ? 'sel' : ''}" data-pre="${k}"><td>${cb || ''}${cb && cc ? ' / ' : ''}${cc}</td><td>${esc(t)}</td><td class="r">${cb ? fmt(f.base) : ''}</td><td class="r">${fmt(f.cuota)}</td><td class="r">${f.det.length}</td></tr>`; };
+  const bloque = (b, tit, tot) => `<h3>${tit}</h3><table class="t pre303"><tr><th>Casilla</th><th>Concepto</th><th class="r">Base</th><th class="r">Cuota</th><th class="r">Facturas</th></tr>${CASILLAS.filter((x) => x[1] === b).map(fila).join('')}<tr class="nb"><td></td><td>${b === 'dev' ? 'Total cuota devengada (casilla 27)' : 'Total a deducir (casilla 45)'}</td><td></td><td class="r">${fmt(tot)}</td><td></td></tr></table>`;
+  const sel = P.k ? c.filas[P.k] : null, def = P.k ? CASILLAS.find((x) => x[0] === P.k) : null;
+  const detalle = sel ? `<h3>Facturas de ${esc(def[2] || def[3])}${def[2] && def[3] ? ' / ' + def[3] : ''} · ${esc(def[4])}</h3><div class="scroll"><table class="t"><tr><th>Factura</th><th>NIF</th><th>Nombre</th><th>Tipo</th><th>Periodo</th><th class="r">Base</th><th class="r">Cuota</th><th>Nota</th></tr>${sel.det.slice(0, 500).map((d) => `<tr><td>${esc(d.r.factura)}</td><td>${esc(d.r.nif)}</td><td>${esc(d.r.nombre)}</td><td>${esc(d.r.tipo)}</td><td>${d.r.ej} ${esc(d.r.per)}</td><td class="r">${fmt(d.base)}</td><td class="r">${fmt(d.cuota)}</td><td>${esc(d.nota)}</td></tr>`).join('')}</table></div>` : '<div class="muted">Pulsa una casilla para ver de qué facturas sale.</div>';
+  return `${cab}<div class="bar"><select id="preEj">${ejs.map((e) => `<option ${String(e) === String(P.ej) ? 'selected' : ''}>${e}</option>`).join('')}</select>
+    <select id="prePer">${PERIODOS.map(([v, t]) => `<option value="${v}" ${v === P.per ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <span class="sp"></span><span class="muted">Reglas de la AEAT «pre-303» 2026 sobre los libros SII · réplica, contrasta con la Sede</span></div>
+  ${bloque('dev', 'IVA devengado', c.totDev)}${bloque('ded', 'IVA deducible', c.totDed)}
+  <h3>Resultado (casilla 27 − 45)</h3><div class="card"><b>${fmt(c.dif)}</b> <span class="muted">${c.dif >= 0 ? 'a ingresar (antes de otros ajustes)' : 'a compensar o devolver'}</span></div>${detalle}`;
+}
 const siiDe = (emp, sentido) => Object.entries(estado.sii || {}).filter(([, x]) => x.empresa === emp && (!sentido || x.sentido === sentido));
 function vSii() {
   const cab = `<h2>Libros agregados SII${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('sii', SII_TABS, S.siiTab || 'imp', 'data-sii')}`;
@@ -358,6 +376,7 @@ function vSii() {
     <h3>Cargado</h3>${lista.length ? `<table class="t"><tr><th>Libro</th><th>Archivo</th><th class="r">Registros</th><th class="r">Base</th><th class="r">Cuota</th><th></th></tr>
     ${lista.map(([k, x]) => `<tr><td>${x.sentido === 'E' ? 'Emitidas' : 'Recibidas'}</td><td>${esc(x.archivo)}</td><td class="r">${x.registros.length}</td><td class="r">${fmt(r2n(x.registros.filter(vigente).reduce((a, r) => a + r.base, 0)))}</td><td class="r">${fmt(r2n(x.registros.filter(vigente).reduce((a, r) => a + r.cuota, 0)))}</td><td><button class="btn" data-siidel="${esc(k)}">Quitar</button></td></tr>`).join('')}</table>` : '<div class="muted">Nada importado todavía.</div>'}`;
   }
+  if (tab === 'P') return vPre303(cab);
   // un registro por factura (si un archivo repite una factura, vale la del último)
   const mapa = new Map();
   for (const [, x] of siiDe(S.empresa, tab)) for (const r of x.registros) mapa.set([r.ej, r.per, r.factura, r.nif].join('|'), r);
@@ -1068,6 +1087,8 @@ function enlazar() {
   });
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
+  { const a = $('#preEj'), b = $('#prePer'); if (a) a.onchange = () => { S.pre.ej = a.value; S.pre.k = ''; render(); }; if (b) b.onchange = () => { S.pre.per = b.value; S.pre.k = ''; render(); };
+    A.querySelectorAll('tr[data-pre]').forEach((tr) => (tr.onclick = () => { S.pre.k = S.pre.k === tr.dataset.pre ? '' : tr.dataset.pre; render(); })); }
   const siiRe = (k, v) => { (S.siiF ||= { ej: '', per: '', q: '', est: '' })[k] = v; if (k === 'ej') S.siiF.per = ''; render(); };
   on('#siiEj', 'onchange', (ev) => siiRe('ej', ev.target.value));
   on('#siiPer', 'onchange', (ev) => siiRe('per', ev.target.value));
