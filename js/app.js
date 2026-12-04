@@ -6,13 +6,13 @@ import * as AL from './almacen.js';
 import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
-import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
+import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
-import { calcularPre303, CASILLAS, PERIODOS } from './pre303.js?v=1';
+import { calcularPre303, CASILLAS, PERIODOS, mesesDe as mesesDePre } from './pre303.js?v=1';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
 import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js?v=2';
 
@@ -25,7 +25,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.85', VERSION_FECHA = '04/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.86', VERSION_FECHA = '04/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -230,7 +230,7 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', '']];
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -455,6 +455,123 @@ function vConciliacionSS() {
       <th class="r">IT descontada en el RLC<small class="sub">incapacidad temporal · gestoría · lo escribes tú</small></th><th class="r">Bonificaciones<small class="sub">cursos FUNDAE · se rellena sola · puedes cambiarla</small></th>
       <th class="r">A pagar<small class="sub">contabilizado − IT − bonif.</small></th><th class="r">Diferencia<small class="sub">PAGOS SS − a pagar</small></th></tr>${filas}</table></div>
     <div class="muted">La gestoría descuenta en el pago la IT (incapacidad temporal) de los trabajadores de ese mes y los cursos bonificados, que en contabilidad van como subvenciones recibidas (grupo 7). Lo que escribes en IT y Bonificaciones se guarda con los datos de la empresa.</div>${asientoIT}${panelFundae(ej, cursos)}`;
+}
+// ---------- Panel de la empresa (pantalla de inicio): impuestos del periodo, conciliaciones, saldos cruzados con los impuestos, pendientes y tareas de fin de mes ----------
+// SS de un mes: contabilizado (haber 4760.01), pago (debe del mes siguiente) y lo que debería pagarse tras IT y bonificaciones
+function ssMes(emp, ym) {
+  const y = +ym.slice(0, 4), m = +ym.slice(5), movs = movsDe(emp, '4760.01'), x = ((estado.empresas[emp] || {}).ssConc || {})[ym] || {};
+  const suma = (yy, mm, lado) => r2n(movs.filter((q) => String(q.fecha).slice(0, 7) === `${yy}-${String(mm).padStart(2, '0')}`).reduce((s, q) => s + (lado === 'h' ? q.haber : q.debe), 0));
+  const cont = suma(y, m, 'h'), pag = m === 12 ? suma(y + 1, 1, 'd') : suma(y, m + 1, 'd');
+  const bon = x.bon !== undefined && x.bon !== null && x.bon !== '' ? x.bon : r2n(cursosFundae(emp).filter((c) => c.mes === ym).reduce((s, c) => s + c.coste, 0));
+  const esperado = r2n(cont - (x.it || 0) - (bon || 0));
+  return { cont, pag, esperado, dif: r2n(pag - esperado) };
+}
+const TAREAS_MES = [
+  ['libros', 'Libros de IVA del mes importados (soportado y repercutido)', (c) => c.libros],
+  ['mayor', 'Mayor de las cuentas contables cargado hasta fin de mes', (c) => c.mayor],
+  ['nomina', 'Nómina del mes cargada', (c) => c.nomina],
+  ['asiento', 'Asiento de nómina contabilizado', null],
+  ['sii', 'Libros del SII del mes cargados', (c) => c.sii],
+  ['conc', 'Conciliaciones cuadradas (111, 115, 303 · SII, Seguridad Social)', (c) => c.conc],
+  ['ctas', 'Saldos de las cuentas 47x cruzados con los impuestos', (c) => c.ctas],
+  ['pres', 'Liquidaciones del periodo presentadas', (c) => c.pres],
+  ['copia', 'Copia de seguridad hecha', null],
+];
+function vPanel() {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const meses = S.sel ? mesesDeSel(emp, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
+  if (!meses.length) return `<h2>Panel · ${esc(emp)}</h2><div class="warn">Todavía no hay periodos: <a class="lnk" data-v="importar">importa los libros de IVA</a> y el panel se rellenará.</div>`;
+  const ym = meses[meses.length - 1], ej = +ym.slice(0, 4), mm = +ym.slice(5), per = periodoES(S.sel);
+  const hay = (v) => v !== undefined && v !== null, g = (v) => (hay(v) && !Number.isNaN(v) ? fmt(v) : '—');
+  const ok = (t = 'Cuadra') => `<span class="d-ok">✓ ${esc(t)}</span>`, ko = (t = 'Descuadre') => `<span class="d-ko">✕ ${esc(t)}</span>`, nd = (t = 'Sin datos') => `<span class="d-nd">• ${esc(t)}</span>`;
+  const idx = crearIndice(e.presentadas || []);
+  const cas = (modelo) => meses.map((m) => casillasMes(idx, modelo, +m.slice(0, 4), +m.slice(5))).filter(Boolean);
+  const pres = (modelo, claves) => { const cs = cas(modelo); let any = false, s = 0; for (const c of cs) { const vs = claves.map((k) => c[k]).filter((v) => typeof v === 'number'); if (vs.length) { any = true; s += vs.reduce((a, b) => a + b, 0); } } return any ? r2n(s) : null; };
+  const presentado = (modelo) => cas(modelo).length > 0;
+  const historia = (modelo) => (e.presentadas || []).some((p) => p.modelo === modelo);
+  // lo calculado desde los libros de IVA y las nóminas
+  let d = null; try { d = datos(); } catch { /* sin libros */ }
+  const L = d && d.lineas && d.lineas.length ? d.lineas : null;
+  const nomR = meses.map((m) => (estado.nominas || {})[`${emp}|${m}`]).filter(Boolean);
+  const calc = {};
+  try {
+    if (L) { calc['111'] = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0) + calcular111(L).ret); calc['115'] = calcular115(L).ret; calc['123'] = calcular123(L).ret; calc['303'] = calcular303(L).c['46']; calc['349'] = calcular349(L, estado.terceros || {}).importe; }
+    else if (nomR.length) calc['111'] = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0));
+  } catch { /* sin datos suficientes */ }
+  const tarjeta = (go, tit, cuerpo) => `<div class="dash-c" data-go="${go}"><div class="dash-t">${esc(tit)}</div>${cuerpo}</div>`;
+  // 1) impuestos del periodo
+  const MODS = [['111', 'Modelo 111', ['03', '06', '09']], ['115', 'Modelo 115', ['03']], ['123', 'Modelo 123', ['09']], ['303', 'Modelo 303', ['46']], ['349', 'Modelo 349', ['02']], ['592', 'Modelo 592', ['08']], ['INTRASTAT', 'Intrastat', ['EXP', 'INT']]];
+  const presM = {}; MODS.forEach(([m, , cl]) => { presM[m] = pres(m, cl); });
+  const imps = MODS.filter(([m]) => ['111', '115', '303'].includes(m) || historia(m) || hay(calc[m]) && Math.abs(calc[m]) > 0.005).map(([m, tit]) => {
+    const c = calc[m], pr = presM[m], info = m === '349' || m === 'INTRASTAT', val = hay(c) ? c : pr;
+    const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
+    const cu = !presentado(m) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado') : ko(`Presentado ${g(pr)}`);
+    return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`);
+  });
+  // 2) conciliaciones
+  const conc = [];
+  ['111', '115'].forEach((m) => {
+    const pr = presM[m], c = calc[m]; let st = nd(), dif = '';
+    if (pr !== null && hay(c)) { const df = r2n(pr - c); st = Math.abs(df) > 1 ? ko() : ok(); if (Math.abs(df) > 1) dif = `<div class="dash-s">Presentado − libros: ${g(df)} €</div>`; }
+    conc.push(tarjeta('autoliq|modelo|' + m, 'Conciliación ' + m, `<div class="dash-s">${st}</div>${dif}`));
+  });
+  { let st = nd(), dif = '';
+    try {
+      const E = siiDe(emp, 'E').flatMap(([, x]) => x.registros), R = siiDe(emp, 'R').flatMap(([, x]) => x.registros), pr = presM['303'];
+      const p = meses.length === 1 ? String(mm).padStart(2, '0') : meses.length === 3 && mm % 3 === 0 ? `${mm / 3}T` : '';
+      if ((E.length || R.length) && p && pr !== null) { const c = calcularPre303(E, R, String(ej), p), df = r2n(pr - c.dif); st = Math.abs(df) > 1 ? ko() : ok(); if (Math.abs(df) > 1) dif = `<div class="dash-s">Presentado − SII: ${g(df)} €</div>`; }
+    } catch { /* sin SII */ }
+    conc.push(tarjeta('sii|siiTab|P', 'Conciliación 303 · SII', `<div class="dash-s">${st}</div>${dif}`)); }
+  { let st = nd(), det = '';
+    try {
+      const mal = [], cal = meses.map((m) => [m, ssMes(emp, m)]).filter(([, x]) => x.cont && x.pag);
+      cal.forEach(([m, x]) => { if (Math.abs(x.dif) > 1) mal.push(`<div class="dash-s">${esc(MESES[+m.slice(5) - 1])}: descuadra ${g(x.dif)}</div>`); });
+      if (cal.length) { st = mal.length ? ko() : ok(); det = mal.slice(0, 6).join(''); }
+    } catch { /* sin mayor */ }
+    conc.push(tarjeta('ss|ssTab|con', 'Conciliación Seguridad Social', `<div class="dash-s">${st}</div>${det}`)); }
+  const nMal = conc.filter((c) => c.includes('d-ko')).length;
+  // 3) saldos de las cuentas contables a fin del periodo, cruzados con el impuesto presentado
+  const neg = (v) => (v === null ? null : r2n(-v));
+  const v303 = presM['303'], ssx = ssMes(emp, ym);
+  const CTAS = [
+    ['4700.01', 'H.P. deudora por IVA · Modelo 303', 'MODELO 303 IVA A COMPENSAR', () => (v303 === null ? null : r2n(v303 < 0 ? -v303 : 0))],
+    ['4750.01', 'H.P. acreedora por IVA · Modelo 303', 'MODELO 303 IVA A INGRESAR', () => (v303 === null ? null : r2n(-Math.max(0, v303)))],
+    ['4751.01', 'H.P. acreedora por retenciones · modelo 111', 'MODELO 111 RETENCIONES RDTOS DEL TRABAJO Y ACTIV. ECONOMICAS', () => neg(presM['111'])],
+    ['4751.02', 'H.P. acreedora por retenciones · modelo 115', 'MODELO 115 RETENCIONES DEL CAPITAL INMOBILIARIO', () => neg(presM['115'])],
+    ['4751.04', 'H.P. acreedora por retenciones · modelo 123', 'MODELO 123 RETENCIONES DEL CAPITAL MOBILIARIO', () => neg(presM['123'])],
+    ['4760.01', 'Organismos de la Seguridad Social, acreedores', 'SEGURIDAD SOCIAL MES EN CURSO', () => (ssx.cont ? r2n(-ssx.esperado) : null)],
+  ];
+  const corte = `${ym}-31`;
+  const filasC = CTAS.map(([c, nom, mod, fi]) => {
+    const mv = movsDe(emp, c); if (!mv.length) return null;
+    const saldo = r2n(mv.filter((q) => String(q.fecha) <= corte).reduce((s, q) => s + q.debe - q.haber, 0)), imp = fi(), df = imp === null ? null : r2n(saldo - imp);
+    return `<tr data-go="ctas|ctaSel|${c}"><td>${esc(c)} · ${esc(nom)}</td><td class="gris">${esc(mod)}</td><td class="n">${g(saldo)}</td><td class="n">${g(imp)}</td><td class="n"><b>${g(df)}</b></td><td>${imp === null ? nd('Sin declaración') : Math.abs(df) <= 1 ? ok() : ko()}</td></tr>`;
+  }).filter(Boolean);
+  const ctas = filasC.length ? `<table class="dash-tab dash-sal"><thead><tr><th>Cuenta</th><th>Modelo</th><th>Saldo</th><th>Impuesto</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${filasC.join('')}</tbody></table>` : '<p class="hint">Carga el mayor de las cuentas (Cuentas contables) para ver los saldos.</p>';
+  // 4) liquidaciones pendientes de presentar: modelos que la empresa ya presentó otras veces y faltan en el periodo
+  const modoDe = (m) => { const ps = (e.presentadas || []).filter((p) => p.modelo === m).map((p) => String(ejPer(p).per)); return ps.some((x) => /^\d\d$/.test(x)) ? 'M' : ps.some((x) => /^[1-4]T$/.test(x)) ? 'T' : ''; };
+  const pend = [];
+  ['111', '115', '123', '303', '349', 'INTRASTAT', '592'].filter(historia).forEach((m) => {
+    const modo = modoDe(m); if (!modo) return;
+    meses.forEach((x) => { const mo = +x.slice(5), yy = +x.slice(0, 4); if (modo === 'T' && mo % 3) return; if (!casillasMes(idx, m, yy, mo)) pend.push({ mod: m, per: modo === 'T' ? `${mo / 3}T/${yy}` : `${String(mo).padStart(2, '0')}/${yy}`, imp: m === 'INTRASTAT' ? null : hay(calc[m]) ? calc[m] : null }); });
+  });
+  const siiN = (s) => siiDe(emp, s).flatMap(([, x]) => x.registros).filter((r) => Number(r.ej) === ej && mesesDePre(r.per).some((q) => meses.some((x) => +x.slice(5) === q))).length;
+  const siiTxt = [];
+  [['E', 'SII emitidas'], ['R', 'SII recibidas']].forEach(([s, n]) => { const c = siiN(s); if (c) siiTxt.push(ok(`${n}: cargado (${c} registros)`)); else if (siiDe(emp, s).length) pend.push({ mod: n, per: `${String(mm).padStart(2, '0')}/${ej}`, imp: null }); });
+  const liq = (siiTxt.length ? `<p class="dash-s">${siiTxt.join(' &nbsp; ')}</p>` : '')
+    + (pend.length ? `<table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Importe</th></tr></thead><tbody>${pend.map((f) => `<tr data-go="autoliq"><td class="c">${/^\d+$/.test(f.mod) ? 'Modelo ' + esc(f.mod) : esc(f.mod)}</td><td class="c">${esc(f.per)}</td><td class="n">${g(f.imp)}</td></tr>`).join('')}</tbody></table><p class="hint">${pend.length} liquidación(es) sin presentar en el periodo.</p>` : (e.presentadas || []).length ? `<p>${ok('Todas las liquidaciones del periodo están presentadas')}</p>` : '<p class="hint">Todavía no hay autoliquidaciones presentadas cargadas (Autoliquidaciones): sin ellas no se sabe qué falta.</p>');
+  // 5) tareas de fin de mes (algunas se marcan solas al detectar los datos; todas se pueden marcar a mano)
+  const man = ((e.tareasMes || {})[ym]) || {};
+  const auto = { libros: !!L, mayor: movsDe(emp, '4760.01').some((q) => String(q.fecha).slice(0, 7) === ym) || Object.values((estado.mayor || {})[emp] || {}).some((q) => String(q.f).slice(0, 7) === ym), nomina: nomR.length > 0, sii: siiN('E') + siiN('R') > 0, conc: conc.length > 0 && nMal === 0 && conc.some((c) => c.includes('d-ok')), ctas: filasC.length > 0 && !filasC.some((f) => f.includes('d-ko')), pres: pend.length === 0 && (e.presentadas || []).length > 0 };
+  const tareas = TAREAS_MES.map(([id, txt, f]) => { const a = f ? !!f(auto) : false, v = man[id] === undefined ? a : man[id]; return `<label class="tarea${v ? ' hecha' : ''}"><input type="checkbox" data-tarea="${id}|${ym}"${v ? ' checked' : ''}> ${esc(txt)}${f ? ` <small class="muted">${a ? '· detectado' : '· no detectado'}</small>` : ''}</label>`; }).join('');
+  const hechas = TAREAS_MES.filter(([id, , f]) => (man[id] === undefined ? (f ? !!f(auto) : false) : man[id])).length;
+  return `<div class="inicio"><h2>Panel · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h2>
+    <section class="dsec"><h3>Impuestos del periodo · ${esc(per)}</h3><div class="dash-g">${imps.join('')}</div></section>
+    <section class="dsec"><h3>Conciliaciones</h3><div class="conc-resumen ${nMal ? 'd-ko' : 'd-ok'}">${nMal ? `✕ ${nMal} conciliación${nMal > 1 ? 'es' : ''} con descuadre` : '✓ Ninguna conciliación con descuadre'}</div><div class="dash-g">${conc.join('')}</div></section>
+    <div class="dash-2"><section class="dsec"><h3>Saldos de las cuentas contables · a fin de ${esc(mesES(ym))}</h3>${ctas}</section><section class="dsec"><h3>Liquidaciones a presentar pendientes</h3>${liq}</section></div>
+    <section class="dsec"><h3>Tareas de fin de mes · ${esc(mesES(ym))} <small class="muted">(${hechas} de ${TAREAS_MES.length})</small></h3><div class="tareas">${tareas}</div></section>
+    <p class="hint">Pincha en cualquier recuadro o fila para ir a su pestaña. El periodo se elige arriba.</p></div>`;
 }
 function vSeguridadSocial() {
   return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'con' ? vConciliacionSS() : S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
@@ -1135,6 +1252,7 @@ function render() {
   const sinDatos = '<div class="warn noprint">Todavía no hay datos: <a class="lnk" data-v="importar">importa los libros de IVA</a> y esta página se rellenará.</div>';
   if (S.vista === 'importar') cuerpo = tabsLibros(d ? d.avisos.length : 0) + vImportar().replace(/^<h2>[^<]*<\/h2>/, '');
   else if (S.vista === 'libros') cuerpo = (hayDatos ? '' : sinDatos) + vLibrosPag(d || vacio);
+  else if (S.vista === 'panel') cuerpo = vPanel();
   else if (S.vista === 'empresa') cuerpo = vEmpresaPag();
   else if (S.vista === 'ss') cuerpo = vSeguridadSocial();
   else if (S.vista === 'sii') cuerpo = vSii();
@@ -1148,7 +1266,7 @@ function render() {
   if (estadoCarga.login) { $('#app').innerHTML = vLogin(); enlazarLogin(); return; }
   const ses = AL.cfg.modo === 'local' || AL.cfg.modo === 'supabase' ? AL.sesion() : null;
   const logoTop = estado.empresas[S.empresa]?.logo; // el logo de la empresa sustituye al título; sin logo se ve «Contabilidad»
-  $('#app').innerHTML = `<div class="top"><div class="tl">${logoTop ? `<span class="toplogo"><img src="${logoTop}" alt="Logo"></span>` : ''}</div>
+  $('#app').innerHTML = `<div class="top"><div class="tl">${logoTop ? `<span class="toplogo" data-v="panel" title="Ir al panel de la empresa" style="cursor:pointer"><img src="${logoTop}" alt="Logo"></span>` : ''}</div>
    <b class="toptit">ContaGestión</b>
    <div class="tr"><select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
@@ -1571,7 +1689,13 @@ function enlazar() {
   A.querySelectorAll('[data-mod]').forEach((e) => (e.onclick = () => { S.modelo = e.dataset.mod; S.cas = ''; render(); }));
   A.querySelectorAll('[data-cod]').forEach((e) => (e.onclick = () => { S.cod = S.cod === e.dataset.cod ? '' : e.dataset.cod; render(); }));
   A.querySelectorAll('[data-cas]').forEach((e) => (e.onclick = () => { S.cas = S.cas === e.dataset.cas ? '' : e.dataset.cas; render(); }));
-  on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; render(); });
+  on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; S.vista = 'panel'; render(); }); // al elegir una empresa se ve su panel
+  A.querySelectorAll('[data-go]').forEach((el) => (el.onclick = () => {
+    const [v, k, val] = el.dataset.go.split('|'); S.vista = v; S.cas = '';
+    if (k === 'ssTab') S.ssTab = val; else if (k === 'siiTab') S.siiTab = val; else if (k === 'ctaSel') S.ctaSel = val; else if (k === 'modelo') S.modelo = val;
+    render();
+  }));
+  A.querySelectorAll('[data-tarea]').forEach((c) => (c.onchange = async () => { const [id, ym] = c.dataset.tarea.split('|'), e = estado.empresas[S.empresa]; if (!e) return; (((e.tareasMes ||= {})[ym]) ||= {})[id] = c.checked; await guardar(); render(); }));
   on('#selPer', 'onchange', (e) => { S.sel = e.target.value; render(); });
   A.querySelectorAll('[data-rz]').forEach((h) => (h.onpointerdown = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -1939,7 +2063,7 @@ function enlazar() {
   if (AL.cfg.modo === 'local') await AL.arrancarLocal(8); // si hay que usar el servidor de este equipo y no está en marcha, se arranca solo
   await cargar();
   const emps = Object.keys(estado.empresas);
-  S.vista = 'empresa';
+  S.vista = 'panel'; // al abrir la aplicación se ve el panel de la empresa
   render();
   window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
 })();
