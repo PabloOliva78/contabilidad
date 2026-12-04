@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.37', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.38', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -604,7 +604,8 @@ function vEmpresaPag() {
       const x = marcadas.find((m) => m.c === S.ctaSel) || marcadas[0]; S.ctaSel = x.c;
       const rev = ((e.ctaRev ||= {})[x.c] ||= { balance: null, marks: {} });
       const movs = movsDe(S.empresa, x.c).sort((p, q) => String(p.fecha).localeCompare(String(q.fecha)));
-      const previo = movs.filter((m) => +String(m.fecha).slice(0, 4) < +ejCalc), delEj = movs.filter((m) => +String(m.fecha).slice(0, 4) === +ejCalc);
+      const todoExt = S.ctaAmb !== 'ej';
+      const previo = todoExt ? [] : movs.filter((m) => +String(m.fecha).slice(0, 4) < +ejCalc), delEj = todoExt ? movs : movs.filter((m) => +String(m.fecha).slice(0, 4) === +ejCalc);
       const saldoIni = r2n(previo.reduce((p, m) => p + m.debe - m.haber, 0));
       let saldo = saldoIni;
       const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); const mk = rev.marks[m.k] || '';
@@ -616,7 +617,7 @@ function vEmpresaPag() {
       const kp = (tit, val, col, extra = '') => `<div class="xc-k" style="border-top-color:${col}"><div class="xc-kt">${tit}</div><div class="xc-kv">${val}</div>${extra}</div>`;
       const banner = `<div class="xc-cab"><div class="xc-top"><div class="xc-ruta">Cuentas contables › Extracto · ${esc(normCuenta(x.c))} · ${esc(S.empresa)}${e.nombre ? ' · ' + esc(e.nombre) : ''}${e.nif ? ' · ' + esc(e.nif) : ''}</div>
         <div class="xc-fila"><div class="xc-izq"><div class="xc-tit">Extracto de cuenta contable</div><div class="xc-sub">Formato auditoría · papel de trabajo: movimientos, saldo acumulado y controles de revisión</div>
-          <div class="xc-sel"><span class="xc-p">${esc(normCuenta(x.c))} ${esc(x.n)}</span><span class="xc-p">Ejercicio <b>${ejCalc}</b></span><span class="xc-p">Saldo según balance <input class="xc-balin" id="ctaBal" inputmode="decimal" value="${bal === null || bal === undefined ? '' : fmt(bal)}" placeholder="-"></span></div></div>
+          <div class="xc-sel"><span class="xc-p">${esc(normCuenta(x.c))} ${esc(x.n)}</span><span class="xc-p">Ejercicio del resumen <b>${ejCalc}</b></span><span class="xc-p">Extracto <select id="ctaAmb"><option value="todo" ${todoExt ? 'selected' : ''}>Todos los ejercicios</option><option value="ej" ${todoExt ? '' : 'selected'}>Solo ${ejCalc}</option></select></span><span class="xc-p">Saldo según balance <input class="xc-balin" id="ctaBal" inputmode="decimal" value="${bal === null || bal === undefined ? '' : fmt(bal)}" placeholder="-"></span></div></div>
           <div class="xc-rev"><svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cobertura de la revisión ${cobPct} por ciento"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="#7be0b4" stroke-width="7" stroke-linecap="round" stroke-dasharray="${arco.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" fill="#fff" font-size="13">${cobPct} %</text></svg>
           <div class="xc-rt"><b>Revisión</b><div>${nCom} de ${delEj.length} comprobadas</div><div>${nPen} pendientes</div><div>${nExc} con excepción</div></div></div></div></div>
         <div class="xc-kg">${kp('Saldo inicial', fmt(saldoIni), '#98a2b3')}${kp('Total debe', `<span style="color:#1d4ed8">${fmt(tD)}</span>`, '#2f6df0')}${kp('Total haber', `<span style="color:#5b3fd0">${fmt(tH)}</span>`, '#7a5af8')}${kp('Saldo final calculado', `<span style="color:#17703a">${fmt(saldoFin)}</span>`, '#19b36b')}${kp('Frente al balance', dif === null ? '-' : `<span style="color:${dif === 0 ? '#17703a' : '#a32b2b'}">${fmt(dif)}</span>`, dif === 0 ? '#19b36b' : '#e0334c', dif === null ? '' : `<span class="xc-est ${dif === 0 ? 'ok' : 'ko'}">${dif === 0 ? 'Cuadra' : 'Revisar diferencia'}</span>`)}</div></div>`;
@@ -1007,6 +1008,7 @@ function enlazar() {
   // Mayor contable en PDF (D365): se lee, se guarda por empresa y alimenta el resumen calculado de cada cuenta
   on('#mayorElegir', 'onclick', () => $('#mayorFile').click());
   on('#ctaEj', 'onchange', (ev) => { S.ctaEj = ev.target.value; render(); });
+  on('#ctaAmb', 'onchange', (ev) => { S.ctaAmb = ev.target.value; render(); });
   on('#mayorFile', 'onchange', async (ev) => {
     if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
     let nuevos = 0, repetidos = 0, ficheros = 0;
