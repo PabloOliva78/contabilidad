@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.29', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.30', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -453,7 +453,7 @@ function origenDe(emp, ej) {
 // movimientos del mayor de una cuenta de una empresa
 function movsDe(emp, cuenta) {
   const todos = (estado.mayor || {})[emp] || {}, c = normCuenta(cuenta), out = [];
-  for (const m of Object.values(todos)) if (m.c === c) out.push({ fecha: m.f, cuenta: m.c, debe: m.d, haber: m.h, asiento: m.a, desc: m.t, centro: m.ce });
+  for (const [k, m] of Object.entries(todos)) if (m.c === c) out.push({ fecha: m.f, cuenta: m.c, debe: m.d, haber: m.h, asiento: m.a, desc: m.t, centro: m.ce, k, man: !!m.man });
   return out;
 }
 const hayMayor = (emp) => Object.keys((estado.mayor || {})[emp] || {}).length;
@@ -604,10 +604,11 @@ function vEmpresaPag() {
       const movs = movsDe(S.empresa, x.c).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
       const previo = movs.filter((m) => +String(m.fecha).slice(0, 4) < +ejCalc), delEj = movs.filter((m) => +String(m.fecha).slice(0, 4) === +ejCalc);
       let saldo = r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0));
-      const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); return `<tr><td>${esc(fechaES(m.fecha))}</td><td>${esc(m.asiento || '')}</td><td>${esc(m.desc || '')}</td><td class="r">${fmt(m.debe)}</td><td class="r">${fmt(m.haber)}</td><td class="r">${fmt(saldo)}</td></tr>`; }).join('');
+      const filasEx = delEj.slice(0, 1500).map((m) => { saldo = r2n(saldo + m.debe - m.haber); return `<tr><td>${esc(fechaES(m.fecha))}</td><td>${esc(m.asiento || '')}</td><td>${esc(m.desc || '')}</td><td class="r">${fmt(m.debe)}</td><td class="r">${fmt(m.haber)}</td><td class="r">${fmt(saldo)}</td><td class="noprint">${m.man ? `<button class="btn" data-exdel="${esc(m.k)}" title="Quitar este asiento manual">Quitar</button>` : ''}</td></tr>`; }).join('');
       const tD = r2n(delEj.reduce((a, m) => a + m.debe, 0)), tH = r2n(delEj.reduce((a, m) => a + m.haber, 0));
-      const extracto = `<h3 style="margin-top:0">Extracto · ${esc(x.c)} · ejercicio ${ejCalc}</h3>${hayMayor(S.empresa) ? `<div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th></tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0)))}</td></tr>` : ''}${filasEx}<tr class="nb"><td colspan="3"><b>Total del ejercicio</b></td><td class="r"><b>${fmt(tD)}</b></td><td class="r"><b>${fmt(tH)}</b></td><td class="r"><b>${fmt(saldo)}</b></td></tr></table></div>` : '<div class="muted">No hay mayor importado: impórtalo en Empresa › Cuentas contables.</div>'}`;
-      return `${cab}${pestañas('ctas', marcadas.map((m) => [m.c, `${m.c} ${m.n.length > 22 ? m.n.slice(0, 22) + '…' : m.n}`]), x.c, 'data-ctap')}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">${esc(x.c)} ${esc(x.n)}</h3>${resumen(x)}</div></div>`;
+      const filaAdd = `<tr class="addrow noprint"><td><input type="date" id="exF" value="${ejCalc}-01-01"></td><td><input id="exA" placeholder="Asiento" size="10"></td><td><input id="exT" placeholder="Descripción" size="20"></td><td><input id="exD" placeholder="Debe" size="8" class="r"></td><td><input id="exH" placeholder="Haber" size="8" class="r"></td><td></td><td><button class="btn p" id="exAdd">Añadir</button></td></tr>`;
+      const extracto = `<h3 style="margin-top:0">Extracto · ${esc(x.c)} · ejercicio ${ejCalc}</h3>${true ? `<div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th class="noprint"></th></tr>${filaAdd}${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(r2n(previo.reduce((a, m) => a + m.debe - m.haber, 0)))}</td><td class="noprint"></td></tr>` : ''}${filasEx}<tr class="nb"><td colspan="3"><b>Total del ejercicio</b></td><td class="r"><b>${fmt(tD)}</b></td><td class="r"><b>${fmt(tH)}</b></td><td class="r"><b>${fmt(saldo)}</b></td><td class="noprint"></td></tr></table></div>` : ''}`;
+      return `${cab}${pestañas('ctas', marcadas.map((m) => [m.c, `${m.c} ${m.n.length > 22 ? m.n.slice(0, 22) + '…' : m.n}`]), x.c, 'data-ctap')}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen · ${esc(x.c)} ${esc(x.n)}</h3>${htmlCalculado(S.empresa, x, (e.resumen || {})[x.c] || [], ejCalc, desfaseDe(e, x.c)) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>'}<div class="muted">El resumen sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
     }
     return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
@@ -1015,7 +1016,7 @@ function enlazar() {
   });
   on('#mayorBorrar', 'onclick', async () => {
     if (!confirm(`Se quitarán de la aplicación los movimientos del mayor de ${S.empresa}. ¿Continuar?`)) return;
-    delete estado.mayor[S.empresa]; S.mayorMsg = ''; await guardar(); render();
+    { const man = Object.fromEntries(Object.entries(estado.mayor[S.empresa] || {}).filter(([, m]) => m.man)); if (Object.keys(man).length) estado.mayor[S.empresa] = man; else delete estado.mayor[S.empresa]; } S.mayorMsg = ''; await guardar(); render(); // los asientos metidos a mano se conservan
   });
   // Centros de coste de la empresa
   const ccLista = () => { const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return null; } return (e.centros ||= centrosPorDefecto(S.empresa)); };
@@ -1112,6 +1113,15 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  on('#exAdd', 'onclick', async () => {
+    const f = $('#exF').value, num = (s) => parseFloat(String(s).trim().replace(/\./g, '').replace(',', '.')) || 0;
+    const d = num($('#exD').value), h = num($('#exH').value);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { toast('Pon la fecha del asiento'); return; }
+    if (!d && !h) { toast('Pon un importe en el debe o en el haber'); return; }
+    ((estado.mayor ||= {})[S.empresa] ||= {})[`M|${Date.now()}|${Math.random().toString(36).slice(2, 6)}`] = { f, c: normCuenta(S.ctaSel), d, h, a: $('#exA').value.trim(), t: $('#exT').value.trim(), ce: '', man: 1 };
+    await guardar(); render(); toast('Asiento añadido');
+  });
+  A.querySelectorAll('[data-exdel]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Quitar este asiento manual?')) return; delete estado.mayor[S.empresa][b.dataset.exdel]; await guardar(); render(); }));
   { const a = $('#preEj'), b = $('#prePer'); if (a) a.onchange = () => { S.pre.ej = a.value; S.pre.k = ''; render(); }; if (b) b.onchange = () => { S.pre.per = b.value; S.pre.k = ''; render(); };
     A.querySelectorAll('tr[data-pre]').forEach((tr) => (tr.onclick = () => { S.pre.k = S.pre.k === tr.dataset.pre ? '' : tr.dataset.pre; render(); })); }
   const siiRe = (k, v) => { (S.siiF ||= { ej: '', per: '', q: '', est: '' })[k] = v; if (k === 'ej') S.siiF.per = ''; render(); };
