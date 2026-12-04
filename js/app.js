@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.67', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.69', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -283,7 +283,7 @@ Cabeceras CORS: Access-Control-Allow-Origin (el de la aplicación), -Methods GET
   return `${pestañas('almacen', AL_TABS, S.alTab, 'data-al-tab')}${tab}`;
 }
 // Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
-const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales']];
+const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales'], ['con', 'Conciliación Seg. Social']];
 // Nóminas: resumen contable de nómina por empresa, centros y mes (del Excel de costes salariales)
 // Asiento contable de la nómina del mes, con una línea por cada celda de los conceptos que van por centro de coste
 const CTA_NOM = { dev: ['640.01', 'Sueldos y salarios'], km: ['640.02', 'Kilometraje'], die: ['640.03', 'Manutención'], totss: ['642.01', 'Seguridad Social a cargo de la empresa'], ss: ['4760.01', 'Organismos de la Seguridad Social, acreedores'], irpf: ['4751.01', 'Hacienda Pública, acreedora por retenciones IRPF'], emb: ['4620.01', 'Embargos'], ant: ['460.01', 'Anticipos de remuneraciones'], liq: ['4650.01', 'Remuneraciones pendientes de pago'] };
@@ -368,8 +368,37 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
   return modo === 'cos' ? `${barra}${t2}${t3}` : `${barra}${t1}${r ? htmlAsiento(r, listaCC, mesTxt) : ''}`;
 }
 const r2n = (x) => Math.round(x * 100) / 100;
+// Conciliación de la Seguridad Social: lo contabilizado en el HABER de la 4760.01 menos lo que la gestoría descuenta (IT de los trabajadores de ese mes y cursos bonificados) debe coincidir con lo pagado (DEBE de la 4760.01 del mes siguiente)
+function vConciliacionSS() {
+  if (!S.empresa) return '<div class="warn">Elige una empresa.</div>';
+  const e = estado.empresas[S.empresa] || {}, movs = movsDe(S.empresa, '4760.01');
+  const años = [...new Set([...movs.map((m) => +String(m.fecha).slice(0, 4)), ...Object.values(estado.nominas || {}).filter((r) => r.siglas === S.empresa).map((r) => r.ej)])].filter(Boolean).sort();
+  if (!años.length) return '<div class="warn">No hay movimientos de la 4760.01 ni nóminas de esta empresa: importa el mayor (Cuentas contables) y las nóminas.</div>';
+  const ej = años.includes(+S.ssConEj) ? +S.ssConEj : años[años.length - 1];
+  const man = (e.ssConc || {});
+  const suma = (anio, mes, lado) => r2n(movs.filter((m) => String(m.fecha).slice(0, 7) === `${anio}-${String(mes).padStart(2, '0')}`).reduce((s, m) => s + (lado === 'h' ? m.haber : m.debe), 0));
+  const nomina = (mes) => { const r = (estado.nominas || {})[`${S.empresa}|${ej}-${String(mes).padStart(2, '0')}`]; return r ? r2n((tot(r, 'totss') || 0) + (tot(r, 'ss') || 0)) : null; };
+  const num = (v) => (v === null || v === undefined || v === '' ? null : v);
+  const celda = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
+  const dif = (v) => (v === null ? '<span class="rz0">–</span>' : `<span class="${Math.abs(v) > 0.05 ? 'warn' : 'ok'}" style="padding:1px 8px;border-radius:50px">${fmt(v)}</span>`);
+  const filas = MESES.map((n, i) => {
+    const m = i + 1, k = `${ej}-${String(m).padStart(2, '0')}`, x = man[k] || {};
+    const cont = suma(ej, m, 'h'), nom = nomina(m), pag = m === 12 ? suma(ej + 1, 1, 'd') : suma(ej, m + 1, 'd');
+    const it = num(x.it), bon = num(x.bon);
+    const esperado = r2n(cont - (it || 0) - (bon || 0));
+    return `<tr><td>${n}</td><td class="r">${cont ? fmt(cont) : celda(null)}</td><td class="r">${celda(nom)}</td><td class="r">${nom === null || !cont ? celda(null) : dif(r2n(cont - nom))}</td>
+      <td class="in"><input class="r" data-sscon="it" data-m="${k}" value="${it === null ? '' : fmt(it)}" placeholder="-" size="11"></td><td class="in"><input class="r" data-sscon="bon" data-m="${k}" value="${bon === null ? '' : fmt(bon)}" placeholder="-" size="11"></td>
+      <td class="r">${cont ? fmt(esperado) : celda(null)}</td><td class="r">${pag ? fmt(pag) : celda(null)}</td><td class="r">${!cont || !pag ? celda(null) : dif(r2n(pag - esperado))}</td></tr>`;
+  }).join('');
+  return `<div class="bar noprint">Ejercicio <select id="ssConEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    <span class="muted">${movs.length} movimientos de la 4760.01 · el pago de un mes se busca en el DEBE del mes siguiente</span></div>
+    <div class="scroll"><table class="t"><tr><th>Mes</th><th class="r">Contabilizado<small class="sub">haber 4760.01</small></th><th class="r">Según nómina<small class="sub">S.S. empresa + trabajador</small></th><th class="r">Dif. contab. − nómina</th>
+      <th class="r">IT descontada<small class="sub">incapacidad temporal · gestoría · lo escribes tú</small></th><th class="r">Bonificaciones<small class="sub">cursos · grupo 7 · lo escribes tú</small></th>
+      <th class="r">A pagar<small class="sub">contabilizado − IT − bonif.</small></th><th class="r">Pagado<small class="sub">debe 4760.01 mes siguiente</small></th><th class="r">Diferencia<small class="sub">pagado − a pagar</small></th></tr>${filas}</table></div>
+    <div class="muted">La gestoría descuenta en el pago la IT (incapacidad temporal) de los trabajadores de ese mes y los cursos bonificados, que en contabilidad van como subvenciones recibidas (grupo 7). Lo que escribes en IT y Bonificaciones se guarda con los datos de la empresa.</div>`;
+}
 function vSeguridadSocial() {
-  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
+  return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'con' ? vConciliacionSS() : S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
 }
 // ---------- Libros agregados SII: libros registro de emitidas y recibidas descargados de la Sede de la AEAT ----------
 // ancho de cada columna del libro SII (por nombre de columna; se recuerda en este navegador)
@@ -1201,6 +1230,14 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  on('#ssConEj', 'onchange', (ev) => { S.ssConEj = ev.target.value; render(); });
+  A.querySelectorAll('[data-sscon]').forEach((i) => (i.onchange = async () => {
+    const t = i.value.trim(), n = t === '' ? null : parseFloat(t.replace(/\./g, '').replace(',', '.'));
+    if (n !== null && Number.isNaN(n)) { toast('Importe no válido'); render(); return; }
+    const x = (((estado.empresas[S.empresa] ||= {}).ssConc ||= {})[i.dataset.m] ||= {});
+    if (n === null) delete x[i.dataset.sscon]; else x[i.dataset.sscon] = n;
+    await guardar(); render();
+  }));
   A.querySelectorAll('td[data-exk]').forEach((td) => {
     let ant = '';
     td.onfocus = () => { ant = td.textContent; };
