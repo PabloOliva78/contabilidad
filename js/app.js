@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.78', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.79', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -540,8 +540,10 @@ function ejercicioCalculo(emp) {
 }
 // tabla con el resumen calculado de una cuenta (por meses, trimestres, año o periodos del 202 según lo elegido) y sus columnas configuradas
 const rcAnchos = () => leerAj('anchos-rc', {});
-function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
-  const clsCol = (c) => (!colores ? '' : /^Diferencia/i.test(c.nom || '') ? ' col-dif' : (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && /saldo/i.test(c.nom || '') ? ' col-sal' : '');
+// color de las columnas del resumen por su nombre: diferencias en gris, saldo mes en rosa palo, saldo cuenta en verde y total diferencias en rojo muy suave
+const clsColRc = (c) => { const n = String(c.nom || ''); if (/total\s+diferencias?/i.test(n)) return ' col-totdif'; if (/^\s*(dif\b|dif\.|diferenc)/i.test(n)) return ' col-dif'; if (/saldo\s+mes/i.test(n)) return ' col-salmes'; if (/saldo\s+cuenta/i.test(n)) return ' col-sal'; return ''; };
+function htmlCalculado(emp, x, cols, ej, desf, colores = false, pintar = colores) {
+  const clsCol = (c) => (pintar ? clsColRc(c) : '');
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
@@ -556,7 +558,7 @@ function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
     ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
 }// resumen calculado de TODOS los ejercicios en una sola tabla (cada año con su fila de total); columnas de ancho ajustable
 function htmlCalculadoTodos(emp, x, cols, años, desf) {
-  const clsCol = (c) => (/^Diferencia/i.test(c.nom || '') ? ' col-dif' : (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && /saldo/i.test(c.nom || '') ? ' col-sal' : '');
+  const clsCol = clsColRc;
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
@@ -684,7 +686,7 @@ function vEmpresaPag() {
         ${fila('form', 'Cómo se calcula (fórmula del mes / saldo / acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" class="${['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div>
       <div class="rcdes">Mes del importe: <select data-rd="${esc(x.c)}"><option value="0" ${desf === 0 ? 'selected' : ''}>el de la liquidación del mismo mes</option><option value="-1" ${desf === -1 ? 'selected' : ''}>el de la liquidación del mes anterior (el pago se hace al mes siguiente)</option></select>
-       <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf) : ''}</details>`;
+       <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf, false, true) : ''}</details>`;
     };
     const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><div class="ctaTop"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label></div>${resumen(x)}</div>`;
     const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
@@ -1685,7 +1687,7 @@ function enlazar() {
   const refrescaCalculado = (c) => {
     const e = emp(); if (!e) return;
     const det = (A.querySelector(`details.rc [data-rc^="${c}|"]`) || {}).closest ? A.querySelector(`details.rc [data-rc^="${c}|"]`).closest('details.rc') : null; if (!det) return;
-    const html = htmlCalculado(S.empresa, { c }, (e.resumen || {})[c] || [], ejercicioCalculo(S.empresa), desfaseDe(e, c));
+    const html = htmlCalculado(S.empresa, { c }, (e.resumen || {})[c] || [], ejercicioCalculo(S.empresa), desfaseDe(e, c), false, true);
     const viejo = det.querySelector('details.rcalc'); if (viejo) viejo.remove();
     const rcdes = det.querySelector('.rcdes'); if (rcdes && html) rcdes.insertAdjacentHTML('afterend', html);
   };

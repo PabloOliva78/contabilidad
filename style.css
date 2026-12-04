@@ -338,7 +338,7 @@ table.libro td, table.libro th { font-size: 15px; }
 table.libro td[contenteditable] { cursor: text; }
 table.libro td[contenteditable]:hover { background: #f0f8fe; }
 table.libro td[contenteditable]:focus { outline: 2px solid #153e66; outline-offset: -2px; background: #fff; white-space: normal; }
-table.libro td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
+/* las celdas modificadas no se marcan */
 
 /* cabecera y fila de filtros fijas al desplazarse por el libro */
 table.libro tr:first-child th { position: sticky; top: 0; z-index: 3; }
@@ -357,7 +357,7 @@ table.sii th:last-child, table.sii td:last-child { border-right: 0; }
 table.sii td[contenteditable] { cursor: text; }
 table.sii td[contenteditable]:hover { background: #f0f8fe; }
 table.sii td[contenteditable]:focus { outline: 2px solid #153e66; outline-offset: -2px; background: #fff; white-space: normal; }
-table.sii td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
+/* las celdas modificadas no se marcan */
 table.sii tr:first-child th { position: sticky; top: 0; z-index: 3; }
 .scroll:has(table.sii) { max-height: calc(100vh - 190px); }
 
@@ -534,7 +534,7 @@ table.libro td { padding-top: 4px; padding-bottom: 4px; }
 .ctasext tr.cf-ok td { background: #e6e6e6; color: #5a5a5a; } .ctasext tr.cf-ko td { background: #fde8ea; }
 .ctasext tr.addrow td { background: #f0f7fd; }
 .ctasext input[type=checkbox] { width: 16px; height: 16px; }
-.ctasres th.col-dif, .ctasres td.col-dif { background: #fff7d6; } .ctasres th.col-sal, .ctasres td.col-sal { background: #e0f5d3; }
+table.t th.col-dif, table.t td.col-dif { background: #e6e6e6; } table.t th.col-salmes, table.t td.col-salmes { background: #fbe3e8; } table.t th.col-sal, table.t td.col-sal { background: #e0f5d3; } table.t th.col-totdif, table.t td.col-totdif { background: #fdeaea; }
 
 /* resumen calculado del bloque Cuentas contables: columnas de ancho ajustable; al estrecharlas los títulos pasan a dos o tres filas */
 table.rcres { table-layout: fixed; width: max-content; min-width: 0; }
@@ -564,11 +564,11 @@ table.rsz th .rz { z-index: 5; width: 10px; right: -3px; }
 .scroll:has(table.rsz) { padding-right: 0; scrollbar-gutter: auto; }
 table.rcres th .rzc, table.rsz th .rz { right: 0; width: 8px; }
 
-/* campos del extracto editables: haz clic en una celda; las corregidas llevan una marca amarilla */
+/* campos del extracto editables: haz clic en una celda (lo modificado no se marca) */
 .ctasext td[contenteditable] { cursor: text; }
 .ctasext td[contenteditable]:hover { background: #f0f8fe; }
 .ctasext td[contenteditable]:focus { outline: 2px solid #153e66; outline-offset: -2px; background: #fff; white-space: normal; }
-.ctasext td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
+/* las celdas modificadas no se marcan */
 
 /* tablas cuyas columnas se han ajustado a mano (nóminas, costes salariales…): al estrecharlas, los enunciados pasan a dos o más filas y las celdas recortan con puntos suspensivos */
 table.t[style*="table-layout: fixed"] th { white-space: normal; overflow-wrap: break-word; word-break: normal; vertical-align: bottom; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
