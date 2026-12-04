@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.72', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.73', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -1657,7 +1657,7 @@ function enlazar() {
   A.querySelectorAll('[data-rp]').forEach((s) => (s.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); s.value = ''; return; }
     (e.resumenPer ||= {})[s.dataset.rp] = s.value; await guardar();
-    render(); toast('Guardado'); // se vuelve a pintar para que el resumen calculado use el nuevo periodo
+    refrescaCalculado(s.dataset.rp); toast('Guardado'); // el resumen calculado usa el nuevo periodo al instante
   }));
   // mes del importe: el de la liquidación del mismo mes o el del mes anterior (pagos de modelos y Seguridad Social)
   A.querySelectorAll('[data-rd]').forEach((s) => (s.onchange = async () => {
@@ -1665,7 +1665,27 @@ function enlazar() {
     const c = s.dataset.rd, d = +s.value; (e.resumenDesfase ||= {})[c] = d; await guardar();
     const l = A.querySelector(`[data-rdl="${c}"]`); if (l) l.textContent = mesDesfasado(S.sel, d) ? `· para ${periodoES(S.sel)} se toma ${mesES(mesDesfasado(S.sel, d))}` : '';
     A.querySelectorAll(`[data-rcv^="${c}|"]`).forEach((cel) => { const i = +cel.dataset.rcv.split('|')[1]; cel.innerHTML = valorNominaTxt((((e.resumen || {})[c] || [])[i] || {}).nomi, d); });
+    refrescaCalculado(c);
     toast('Guardado');
+  }));
+  // lo que programas en las columnas se aplica al instante en el resumen calculado de esa cuenta (sin repintar la pantalla ni perder el cursor)
+  const refrescaCalculado = (c) => {
+    const e = emp(); if (!e) return;
+    const det = (A.querySelector(`details.rc [data-rc^="${c}|"]`) || {}).closest ? A.querySelector(`details.rc [data-rc^="${c}|"]`).closest('details.rc') : null; if (!det) return;
+    const html = htmlCalculado(S.empresa, { c }, (e.resumen || {})[c] || [], ejercicioCalculo(S.empresa), desfaseDe(e, c));
+    const viejo = det.querySelector('details.rcalc'); if (viejo) viejo.remove();
+    const rcdes = det.querySelector('.rcdes'); if (rcdes && html) rcdes.insertAdjacentHTML('afterend', html);
+  };
+  let tRc = 0, tRcGuardar = 0;
+  A.querySelectorAll('input[data-rc]').forEach((i) => (i.oninput = () => {
+    const e = emp(); if (!e) return;
+    const [c, n, campo] = i.dataset.rc.split('|'); if (!['nom', 'sig', 'form'].includes(campo)) return;
+    const arr = ((e.resumen ||= {})[c] ||= Array.from({ length: 12 }, () => ({})));
+    let v = i.value.trim();
+    if (campo === 'form') { v = v.toUpperCase().replace(/\s+/g, '').replace(/−/g, '-'); if (v && !/^[+-]?C(?:[1-9]|1[0-2])(?:[+-]C(?:[1-9]|1[0-2]))*$/.test(v)) return; } // una fórmula a medio escribir no se aplica hasta que sea válida
+    arr[+n][campo] = v;
+    clearTimeout(tRc); tRc = setTimeout(() => refrescaCalculado(c), 150);
+    clearTimeout(tRcGuardar); tRcGuardar = setTimeout(() => guardar(), 800);
   }));
   A.querySelectorAll('[data-rc]').forEach((i) => (i.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); i.value = ''; return; }
@@ -1696,6 +1716,7 @@ function enlazar() {
     if (campo === 'tipo') {
       const f = A.querySelector(`[data-rc="${c}|${n}|form"]`); if (f) f.classList.toggle('calc', ['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(v));
     }
+    refrescaCalculado(c);
     toast('Guardado');
   }));
   const masivo = (v) => async () => {
