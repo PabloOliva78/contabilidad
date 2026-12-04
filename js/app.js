@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.82', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.83', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -1039,7 +1039,39 @@ function aplicarAnchos() {
   });
 })();
 
+// Al repintar la pantalla (tras modificar una celda, un filtro…) se conserva dónde estabas: desplazamiento de la página y de las tablas, y la celda en que ibas a escribir
+const claveVistaScroll = () => [S.vista, S.libro, S.modelo, S.empTab, S.ssTab, S.siiTab, S.siiF && S.siiF.ej, S.ctaSel, S.nomEj, S.nomMes, S.sel, S.empresa].join('|');
+const idFoco = (el) => {
+  if (!el || !el.closest) return null;
+  const td = el.closest('td[data-exk], td[data-c]');
+  if (td) { const tr = td.closest('tr'), t = td.closest('table'); return td.dataset.exk ? ['exk', td.dataset.exk, td.dataset.exc] : ['c', t.classList.contains('sii') ? 'sii' : 'libro', [...t.rows].indexOf(tr), td.dataset.c]; }
+  if (el.dataset && el.dataset.sscon) return ['ss', el.dataset.m, el.dataset.sscon];
+  return null;
+};
+function capturaScroll() {
+  const main = document.querySelector('.main');
+  return { clave: claveVistaScroll(), y: window.scrollY, main: main ? main.scrollTop : 0, cajas: [...document.querySelectorAll('#app .scroll, #app .rcg')].map((e) => [e.scrollLeft, e.scrollTop]), foco: idFoco(document.activeElement) };
+}
+function restauraScroll(c) {
+  if (!c || c.clave !== claveVistaScroll()) return; // si has cambiado de pantalla, empieza arriba como siempre
+  const poner = () => {
+    const main = document.querySelector('.main'); if (main) main.scrollTop = c.main;
+    [...document.querySelectorAll('#app .scroll, #app .rcg')].forEach((e, i) => { if (c.cajas[i]) { e.scrollLeft = c.cajas[i][0]; e.scrollTop = c.cajas[i][1]; } });
+    window.scrollTo(window.scrollX, c.y);
+  };
+  poner();
+  const f = c.foco;
+  if (f) {
+    let el = null;
+    if (f[0] === 'exk') el = document.querySelector(`td[data-exk="${CSS.escape(f[1])}"][data-exc="${f[2]}"]`);
+    else if (f[0] === 'c') { const t = document.querySelector(f[1] === 'sii' ? 'table.sii' : 'table.libro'); const tr = t && t.rows[f[2]]; el = tr && tr.querySelector(`td[data-c="${CSS.escape(f[3])}"]`); }
+    else if (f[0] === 'ss') el = document.querySelector(`input[data-sscon="${f[2]}"][data-m="${f[1]}"]`);
+    if (el) el.focus({ preventScroll: true });
+  }
+  requestAnimationFrame(poner);
+}
 function render() {
+  const _sc = capturaScroll();
   if (estado.ajustes !== ajRef) { ajRef = estado.ajustes; cargarAjustes(); }
   if (S.vista === 'almacen') { S.vista = 'empresa'; S.empTab = 'alm'; } // enlaces antiguos al bloque Almacenamiento
   const emps = Object.keys(estado.empresas);
@@ -1087,6 +1119,7 @@ function render() {
   alinearTitulos();
   postRender();
   aplicarRol();
+  restauraScroll(_sc);
 }
 
 // ---------- Inicio de sesión (servidor con usuarios) ----------
