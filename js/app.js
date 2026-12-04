@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.73', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.74', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -515,6 +515,7 @@ function origenDe(emp, ej) {
     impuesto: (nombre, mes) => {
       const [y, m] = mesReal(ej, mes);
       if (nombre === 'Seguridad Social a cargo de la empresa') { const r = (estado.nominas || {})[`${emp}|${y}-${String(m).padStart(2, '0')}`]; return r ? tot(r, 'totss') : null; }
+      if (nombre === 'Seguridad Social empresa + trabajador') { const r = (estado.nominas || {})[`${emp}|${y}-${String(m).padStart(2, '0')}`]; return r ? Math.round(((tot(r, 'totss') || 0) + (tot(r, 'ss') || 0)) * 100) / 100 : null; }
       if (nombre === 'Seguridad Social descontada al trabajador') { const r = (estado.nominas || {})[`${emp}|${y}-${String(m).padStart(2, '0')}`]; return r ? tot(r, 'ss') : null; }
       const [modelo, cas] = IMPUESTO_CASILLA[nombre] || []; if (!modelo) return null;
       const c = casillasMes(idx, modelo, y, m); if (!c) return null;
@@ -582,7 +583,7 @@ function htmlMini(emp, x, cols, ej, desf) {
   const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   return `<div class="mini"><table><tr><th></th>${usadas.map(([c, i]) => `<th>${esc((c.nom || 'Col. ' + (i + 1)).slice(0, 11))}</th>`).join('')}</tr>${r.filas.map((fl, k) => `<tr><td>${M[k]}</td>${usadas.map(([, i]) => `<td>${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}<tr class="nb"><td>Total</td>${usadas.map(([, i]) => `<td>${f(r.total[i])}</td>`).join('')}</tr></table></div>`;
 }// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
-const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador'];
+const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador', 'Seguridad Social empresa + trabajador'];
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
 // Usuarios y roles: los gestiona el servidor (modo «Otro servidor»); aquí solo se administran si eres administrador
 async function cargarUsuarios() {
