@@ -445,3 +445,10 @@ label input, label select, label textarea, .fld input, .fld select, .fld textare
 /* letra legible (Alegreya Sans; solo las cifras en KG) para enunciados de impuestos, cabeceras, menús, títulos y etiquetas; las celdas de las tablas y las casillas conservan KG Perfect Penmanship */
 h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lbl, .muted, .warn, .ok, .card > b, .opc,
 .aeat .lb, .aeat .hh, .aeat .stab, .aeat .ahd, .aeat .nj, .aeat .fld small, .aeat .ck, .aeat .cs i, .resm th, .resm th small, .chip { font-family: 'KG Numeros', 'Segoe UI Variable Text', 'Segoe UI', 'Poppins', sans-serif; }
+
+/* barra superior más alta y con letra más grande */
+.top { height: 68px; gap: 18px; font-size: 17px; }
+.top b { font-size: 22px; }
+.top select, .top button { font-size: 17px; padding: 8px 18px; }
+.top .usr { font-size: 15px; padding: 7px 16px; }
+.top #salir { padding: 8px 20px; }
