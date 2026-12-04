@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.66', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.67', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -303,7 +303,7 @@ function lineasAsiento(r, listaCC) {
   L.push({ cta: CTA_NOM.emb, centro: '', nom: 'Embargos', debe: 0, haber: t(F.emb), lado: 'H' });
   L.push({ cta: CTA_NOM.ant, centro: '', nom: 'Anticipos', debe: 0, haber: t(F.ant), lado: 'H' });
   L.push({ cta: CTA_NOM.liq, centro: '', nom: 'Líquido a percibir', debe: 0, haber: t(F.liq), lado: 'H' });
-  return L;
+  return L.filter((l) => l.debe !== 0 || l.haber !== 0); // el asiento no lleva líneas a cero
 }
 function htmlAsiento(r, listaCC, mesTxt) {
   const L = lineasAsiento(r, listaCC);
