@@ -531,7 +531,7 @@ table.libro td { padding-top: 4px; padding-bottom: 4px; }
 .xc-k { background: #fff; color: #153e66; border-radius: 12px; border-top: 4px solid; padding: 8px 12px; }
 .xc-kt { font-size: 12px; color: #5a7f99; } .xc-kv { font-size: 20px; }
 .xc-est { display: inline-block; font-size: 12px; border-radius: 50px; padding: 1px 10px; } .xc-est.ok { background: #e4f6ea; color: #17703a; } .xc-est.ko { background: #fde8ea; color: #a32b2b; }
-.ctasext tr.cf-ok td { background: #e4f6ea; } .ctasext tr.cf-ko td { background: #fde8ea; }
+.ctasext tr.cf-ok td { background: #e6e6e6; color: #5a5a5a; } .ctasext tr.cf-ko td { background: #fde8ea; }
 .ctasext tr.addrow td { background: #f0f7fd; }
 .ctasext input[type=checkbox] { width: 16px; height: 16px; }
 .ctasres th.col-dif, .ctasres td.col-dif { background: #fff7d6; } .ctasres th.col-sal, .ctasres td.col-sal { background: #e0f5d3; }
