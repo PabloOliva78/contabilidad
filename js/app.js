@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.61', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.62', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -885,7 +885,7 @@ function fijarTabla(t) {
   if (t.style.tableLayout === 'fixed') return;
   const ths = [...t.querySelector('tr').children], w = ths.map((h) => h.offsetWidth);
   ths.forEach((h, i) => (h.style.width = w[i] + 'px'));
-  t.style.tableLayout = 'fixed'; t.style.width = 'max-content'; t.style.minWidth = '100%';
+  t.style.tableLayout = 'fixed'; t.style.width = 'max-content'; t.style.minWidth = '0'; // sin min-width:100%: si no, al estrechar una columna el hueco se repartía entre las demás
 }
 function ponAncho(el, w) {
   if (el.matches('th')) { fijarTabla(el.closest('table')); el.style.width = w + 'px'; }

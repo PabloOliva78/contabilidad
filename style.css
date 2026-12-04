@@ -569,3 +569,7 @@ table.rcres th .rzc, table.rsz th .rz { right: 0; width: 8px; }
 .ctasext td[contenteditable]:hover { background: #f0f8fe; }
 .ctasext td[contenteditable]:focus { outline: 2px solid #153e66; outline-offset: -2px; background: #fff; white-space: normal; }
 .ctasext td.edit { background: #fff8e1; box-shadow: inset 3px 0 0 #f2c400; }
+
+/* tablas cuyas columnas se han ajustado a mano (nóminas, costes salariales…): al estrecharlas, los enunciados pasan a dos o más filas y las celdas recortan con puntos suspensivos */
+table.t[style*="table-layout: fixed"] th { white-space: normal; overflow-wrap: break-word; word-break: normal; vertical-align: bottom; line-height: 1.15; padding-top: 5px; padding-bottom: 5px; }
+table.t[style*="table-layout: fixed"] td { overflow: hidden; text-overflow: ellipsis; }
