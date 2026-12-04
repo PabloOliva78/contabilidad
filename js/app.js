@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.71', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.72', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -121,6 +121,15 @@ async function importarArchivos(files) {
   const t0 = Date.now();
   let lineasTotal = 0, hechos = 0;
   for (const f of files) {
+    if (/\.json$/i.test(f.name)) { // libros ya preparados (ContaGestión): {lotes: [{empresa, origen, periodo, archivo, lineas}]}
+      try {
+        const o = JSON.parse(await f.text()), ls = o.lotes || [];
+        for (const l of ls) ponerLote(l.empresa, l.origen, l.periodo, l.archivo, l.lineas);
+        if (ls.length) { S.empresa = ls[0].empresa; S.sel = ls.at(-1).periodo; await guardar(); }
+        out.push(`<div class="ok">${esc(f.name)}: ${ls.length} libros (${ls.reduce((s, l) => s + l.lineas.length, 0).toLocaleString('es-ES')} líneas) cargados en ${esc((ls[0] || {}).empresa || '')}</div>`);
+      } catch (e) { out.push(`<div class="warn">${esc(f.name)}: ${esc(e.message)}</div>`); }
+      hechos++; S.impPct = Math.round((100 * hechos) / files.length); continue;
+    }
     try {
       const r = await importarBuffer(f.name, await f.arrayBuffer(), empForz);
       lineasTotal += r.n;
@@ -150,7 +159,7 @@ function vImportar() {
   <div class="card">Sube los Excel de D365 (<b>Soportado</b> y <b>Repercutido</b>). El libro se detecta por el nombre (Soportado / Repercutido) y el <b>mes y el ejercicio por las fechas de las líneas</b>; la empresa, por el nombre, p. ej. <i>D365_HER_Soportado_2022-01.xlsx</i>.
   Los datos se guardan solo en este navegador. Volver a importar el mismo mes sustituye el anterior.</div>
   <div class="bar">Empresa (código): <input id="empImp" size="10" placeholder="auto del nombre" value="${esc(S.empresa)}"> <span class="muted">${emps.length ? 'Existentes: ' + esc(emps.join(', ')) : ''}</span></div>
-  <div id="drop" class="drop">Arrastra aquí los .xlsx o <button class="btn p ${S.imp ? 'imp-' + S.imp : ''}" id="elegir">${S.imp === 'cargando' ? '<span class="sx"></span> Importando…' : S.imp === 'listo' ? '✓ Listo' : 'Elegir archivos'}</button><input id="file" type="file" accept=".xlsx" multiple hidden></div>
+  <div id="drop" class="drop">Arrastra aquí los .xlsx o <button class="btn p ${S.imp ? 'imp-' + S.imp : ''}" id="elegir">${S.imp === 'cargando' ? '<span class="sx"></span> Importando…' : S.imp === 'listo' ? '✓ Listo' : 'Elegir archivos'}</button><input id="file" type="file" accept=".xlsx,.json" multiple hidden></div>
   ${S.imp ? `<div class="pbar"><i id="pb" style="width:${S.impPct}%"></i></div><div class="muted" id="pt">${esc(S.impTxt)}</div>` : ''}
   ${S.msg}
   <h3>Cargado</h3>
@@ -1296,8 +1305,11 @@ function enlazar() {
       const o = JSON.parse(await f.text()), movs = Array.isArray(o) ? o : (o.movs || []), emp = (!Array.isArray(o) && o.empresa && estado.empresas[o.empresa]) ? o.empresa : S.empresa;
       if (!emp) { toast('Primero elige la empresa'); return; }
       const dest = ((estado.mayor ||= {})[emp] ||= {}); let nuevos = 0, repes = 0;
-      movs.forEach((x, i) => { const k = ['CG', x.f, x.a, x.d, x.h, x.t, x.c, i].join('|'); if (dest[k]) repes++; else { dest[k] = { f: x.f, c: normCuenta(x.c), d: +x.d || 0, h: +x.h || 0, a: x.a || '', t: x.t || '', ce: x.ce || '' }; nuevos++; } });
-      await guardar(); render(); toast(`${nuevos} movimientos importados en ${emp}${repes ? `, ${repes} ya estaban` : ''}`);
+      // las cuentas del archivo sustituyen a lo que ya había importado de ContaGestión de esas mismas cuentas (no se tocan los asientos manuales ni los del PDF de D365)
+      const ctasArch = new Set(movs.map((x) => normCuenta(x.c)));
+      for (const k of Object.keys(dest)) if (k.startsWith('CG|') && ctasArch.has(dest[k].c)) { delete dest[k]; repes++; }
+      movs.forEach((x, i) => { const k = ['CG', x.f, x.a, x.d, x.h, x.t, x.c, i].join('|'); dest[k] = { f: x.f, c: normCuenta(x.c), d: +x.d || 0, h: +x.h || 0, a: x.a || '', t: x.t || '', ce: x.ce || '' }; nuevos++; });
+      await guardar(); render(); toast(`${nuevos} movimientos importados en ${emp}${repes ? ` (sustituyen a ${repes} que ya había)` : ''}`);
     } catch (e) { toast('No se pudo leer el archivo: ' + e.message); }
   });
   A.querySelectorAll('[data-excomp]').forEach((c) => (c.onchange = async () => {
