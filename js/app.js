@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.81', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.82', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -558,7 +558,13 @@ function htmlCalculado(emp, x, cols, ej, desf, colores = false, pintar = colores
   return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t${colores ? ' rcres' : ''}">${colores ? `<colgroup><col style="width:${rcAnchos()[x.c + '|p'] || 110}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${rcAnchos()[x.c + '|' + i] || 150}px">`).join('')}</colgroup>` : ''}<tr><th>Periodo${colores ? '<span class="rzc" data-rcz="p"></span>' : ''}</th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small>${colores ? `<span class="rzc" data-rcz="${i}"></span>` : ''}</th>`).join('')}</tr>
     ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
     ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
-}// resumen calculado de TODOS los ejercicios en una sola tabla (cada año con su fila de total); columnas de ancho ajustable
+}// el resumen calculado de una cuenta con todos los ejercicios, dentro de su apartado plegable (Empresa › Cuentas contables)
+function htmlCalcTodosDet(emp, x, cols, desf) {
+  const movs = movsDe(emp, x.c), años = [...new Set([...movs.map((m) => +String(m.fecha).slice(0, 4)), +ejercicioCalculo(emp)])].filter(Boolean).sort((p, q) => p - q);
+  const t = htmlCalculadoTodos(emp, x, cols, años, desf);
+  return t ? `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · todos los ejercicios · meses</summary>${t}</details>` : '';
+}
+// resumen calculado de TODOS los ejercicios en una sola tabla (cada año con su fila de total); columnas de ancho ajustable
 function htmlCalculadoTodos(emp, x, cols, años, desf) {
   const clsCol = clsColRc;
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
@@ -576,7 +582,7 @@ function htmlCalculadoTodos(emp, x, cols, años, desf) {
     const filas = agrupar(r.filas, completas, tipoPer).filter((fl, k) => grupos[k][1].some((m) => r.filas[m - 1].hay > 0));
     cuerpo += filas.map((fl) => `<tr><td>${esc(fl.etiqueta)} ${y}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('');
   }
-  return `<div class="scroll"><table class="t rcres"><colgroup><col style="width:${anch[x.c + '|p'] || 130}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${anch[x.c + '|' + i] || 150}px">`).join('')}</colgroup><tr><th>Periodo<span class="rzc" data-rcz="p"></span></th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small><span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${cuerpo}</table></div>`;
+  return `<div class="scroll"><table class="t rcres" data-rcc="${esc(x.c)}"><colgroup><col style="width:${anch[x.c + '|p'] || 130}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${anch[x.c + '|' + i] || 150}px">`).join('')}</colgroup><tr><th>Periodo<span class="rzc" data-rcz="p"></span></th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small><span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${cuerpo}</table></div>`;
 }
 // miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
 function htmlMini(emp, x, cols, ej, desf) {
@@ -689,7 +695,7 @@ function vEmpresaPag() {
         ${fila('form', 'Cómo se calcula (fórmula del mes / saldo / acumulado)', (i, v) => `<input data-rc="${esc(x.c)}|${i}|form" value="${esc(v)}" class="${['Saldo cuenta', 'Acumulado', 'Fórmula del mes'].includes(col(i).tipo) ? 'calc' : ''}">`)}
       </div><div class="rcper" data-rpl="${esc(x.c)}">${esc(PERIODOS_RC[(e.resumenPer || {})[x.c] || ''] || '')}</div>
       <div class="rcdes">Mes del importe: <select data-rd="${esc(x.c)}"><option value="0" ${desf === 0 ? 'selected' : ''}>el de la liquidación del mismo mes</option><option value="-1" ${desf === -1 ? 'selected' : ''}>el de la liquidación del mes anterior (el pago se hace al mes siguiente)</option></select>
-       <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf, false, true) : ''}</details>`;
+       <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalcTodosDet(S.empresa, x, rc, desf) : ''}</details>`;
     };
     const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><div class="ctaTop"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label></div>${resumen(x)}</div>`;
     const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
@@ -1306,16 +1312,17 @@ function enlazar() {
   });
   const ajustaAnchoTabla = (t) => { t.style.width = [...t.querySelectorAll('colgroup col')].reduce((s, c) => s + (parseFloat(c.style.width) || 0), 0) + 'px'; };
   A.querySelectorAll('table.rcres, table.rsz.libro').forEach(ajustaAnchoTabla);
-  A.querySelectorAll('.rcres .rzc').forEach((h) => (h.onpointerdown = (ev) => {
+  const ligaRcres = (raiz) => raiz.querySelectorAll('.rcres .rzc').forEach((h) => (h.onpointerdown = (ev) => {
     ev.preventDefault(); h.setPointerCapture(ev.pointerId);
-    const th = h.parentElement, tabla = th.closest('table'), j = h.dataset.rcz, cuenta = tabla.dataset.rck || S.ctaSel;
+    const th = h.parentElement, tabla = th.closest('table'), j = h.dataset.rcz, cuenta = tabla.dataset.rck || tabla.dataset.rcc || S.ctaSel;
     const sel = j === 'p' ? 'col:first-child' : `col[data-rcw="${cuenta}|${j}"]`;
     const col = tabla.querySelector('colgroup ' + sel) || tabla.querySelector('colgroup col:first-child');
     const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
     document.body.classList.add('ew');
-    h.onpointermove = (e2) => { const w = Math.max(40, Math.round(w0 + e2.clientX - x0)); tabla.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(tabla); if (!tabla.dataset.rck) A.querySelectorAll('.rcres:not([data-rck])').forEach((t) => { t.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(t); }); };
+    h.onpointermove = (e2) => { const w = Math.max(40, Math.round(w0 + e2.clientX - x0)); tabla.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(tabla); if (!tabla.dataset.rck) A.querySelectorAll(tabla.dataset.rcc ? `.rcres[data-rcc="${tabla.dataset.rcc}"]` : '.rcres:not([data-rck])').forEach((t) => { t.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(t); }); };
     h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const g = rcAnchos(), w = Math.round(th.getBoundingClientRect().width); g[cuenta + '|' + j] = w; guardarAj('anchos-rc', g); };
   }));
+  ligaRcres(A);
   on('#movJsonElegir', 'onclick', () => $('#movJson').click());
   on('#movJson', 'onchange', async (ev) => {
     const f = ev.target.files[0]; if (!f) return;
@@ -1690,9 +1697,9 @@ function enlazar() {
   const refrescaCalculado = (c) => {
     const e = emp(); if (!e) return;
     const det = (A.querySelector(`details.rc [data-rc^="${c}|"]`) || {}).closest ? A.querySelector(`details.rc [data-rc^="${c}|"]`).closest('details.rc') : null; if (!det) return;
-    const html = htmlCalculado(S.empresa, { c }, (e.resumen || {})[c] || [], ejercicioCalculo(S.empresa), desfaseDe(e, c), false, true);
+    const html = htmlCalcTodosDet(S.empresa, { c }, (e.resumen || {})[c] || [], desfaseDe(e, c));
     const viejo = det.querySelector('details.rcalc'); if (viejo) viejo.remove();
-    const rcdes = det.querySelector('.rcdes'); if (rcdes && html) rcdes.insertAdjacentHTML('afterend', html);
+    const rcdes = det.querySelector('.rcdes'); if (rcdes && html) { rcdes.insertAdjacentHTML('afterend', html); det.querySelectorAll('table.rcres').forEach(ajustaAnchoTabla); ligaRcres(det); }
   };
   // anchos de la rejilla de configuración: enunciados (columna de la izquierda) y columnas; valen para todas las cuentas y se guardan con los datos
   const rcgAnchos = () => leerAj('rc-grid', {});
