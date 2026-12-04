@@ -549,3 +549,7 @@ table.rcres th .rzc:hover { background: #153e6633; }
 .scroll > table.t { overflow: visible !important; }
 table.rcres th { position: sticky; top: 0; z-index: 3; }
 .ctasext table.t th, .ctasres table.t th { position: sticky; top: 0; z-index: 3; }
+
+/* los tiradores de las últimas columnas quedan libres de la barra de desplazamiento */
+.ctasext .scroll, .ctasres .scroll { padding-right: 22px; scrollbar-gutter: stable; }
+table.rcres th .rzc { width: 10px; right: -2px; z-index: 4; }

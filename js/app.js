@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.45', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.47', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -641,7 +641,7 @@ function vEmpresaPag() {
           <div class="xc-rt"><b>Revisión</b><div>${nCom} de ${delEj.length} comprobadas</div><div>${nPen} pendientes</div><div>${nExc} con excepción</div></div></div></div></div>
         <div class="xc-kg">${kp('Saldo inicial', fmt(saldoIni), '#98a2b3')}${kp('Total debe', `<span style="color:#1d4ed8">${fmt(tD)}</span>`, '#2f6df0')}${kp('Total haber', `<span style="color:#5b3fd0">${fmt(tH)}</span>`, '#7a5af8')}${kp('Saldo final calculado', `<span style="color:#17703a">${fmt(saldoFin)}</span>`, '#19b36b')}${kp('Frente al balance', dif === null ? '-' : `<span style="color:${dif === 0 ? '#17703a' : '#a32b2b'}">${fmt(dif)}</span>`, dif === 0 ? '#19b36b' : '#e0334c', dif === null ? '' : `<span class="xc-est ${dif === 0 ? 'ok' : 'ko'}">${dif === 0 ? 'Cuadra' : 'Revisar diferencia'}</span>`)}</div></div>`;
       const filaAdd = `<div class="filtros noprint"><input type="date" id="exF" value="${ejCalc}-01-01" title="Fecha"><input id="exA" placeholder="Asiento" size="10"><input id="exT" placeholder="Descripción" size="24"><input id="exD" placeholder="Debe" size="9"><input id="exH" placeholder="Haber" size="9"><button class="btn p" id="exAdd">Registrar asiento</button></div>`;
-      const extracto = `<h3 style="margin-top:0">Extracto Contable · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3><div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th class="noprint">✓ / ✗</th><th class="noprint"></th></tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(saldoIni)}</td><td class="noprint" colspan="2"></td></tr>` : ''}${filasEx}</table></div>${filaAdd}`;
+      const extracto = `<h3 style="margin-top:0">Extracto Contable · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3><div class="scroll"><table class="t rcres" data-rck="ext"><colgroup>${[100, 120, 280, 120, 120, 130, 80, 56].map((w, i) => `<col data-rcw="ext|${i}" style="width:${rcAnchos()['ext|' + i] || w}px">`).join('')}</colgroup><tr>${[['Fecha', ''], ['Asiento', ''], ['Descripción', ''], ['Debe', 'r'], ['Haber', 'r'], ['Saldo', 'r'], ['✓ / ✗', 'noprint'], ['', 'noprint']].map(([t, c], i) => `<th class="${c}">${t}<span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(saldoIni)}</td><td class="noprint" colspan="2"></td></tr>` : ''}${filasEx}</table></div>${filaAdd}`;
       const añosRes = [...new Set([...movs.map((m) => +String(m.fecha).slice(0, 4)), +ejCalc])].filter(Boolean).sort((p, q) => p - q); // todos los ejercicios con movimientos
       const resumenCalc = htmlCalculadoTodos(S.empresa, x, (e.resumen || {})[x.c] || [], añosRes, desfaseDe(e, x.c)) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
       const barraImp = `<div class="bar noprint"><button class="btn" id="movJsonElegir">Importar movimientos (.json)</button><input id="movJson" type="file" accept=".json,application/json" hidden><span class="muted">Movimientos de cuentas sacados de ContaGestión; no se duplican si ya están.</span></div>`;
@@ -1153,14 +1153,16 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  const ajustaAnchoTabla = (t) => { t.style.width = [...t.querySelectorAll('colgroup col')].reduce((s, c) => s + (parseFloat(c.style.width) || 0), 0) + 'px'; };
+  A.querySelectorAll('table.rcres').forEach(ajustaAnchoTabla);
   A.querySelectorAll('.rcres .rzc').forEach((h) => (h.onpointerdown = (ev) => {
     ev.preventDefault(); h.setPointerCapture(ev.pointerId);
-    const th = h.parentElement, tabla = th.closest('table'), j = h.dataset.rcz, cuenta = S.ctaSel;
+    const th = h.parentElement, tabla = th.closest('table'), j = h.dataset.rcz, cuenta = tabla.dataset.rck || S.ctaSel;
     const sel = j === 'p' ? 'col:first-child' : `col[data-rcw="${cuenta}|${j}"]`;
     const col = tabla.querySelector('colgroup ' + sel) || tabla.querySelector('colgroup col:first-child');
     const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
     document.body.classList.add('ew');
-    h.onpointermove = (e2) => { const w = Math.max(50, Math.round(w0 + e2.clientX - x0)); A.querySelectorAll('.rcres colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); };
+    h.onpointermove = (e2) => { const w = Math.max(40, Math.round(w0 + e2.clientX - x0)); tabla.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(tabla); if (!tabla.dataset.rck) A.querySelectorAll('.rcres:not([data-rck])').forEach((t) => { t.querySelectorAll('colgroup ' + sel).forEach((c) => (c.style.width = w + 'px')); ajustaAnchoTabla(t); }); };
     h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const g = rcAnchos(), w = Math.round(th.getBoundingClientRect().width); g[cuenta + '|' + j] = w; localStorage.setItem('anchos-rc', JSON.stringify(g)); };
   }));
   on('#movJsonElegir', 'onclick', () => $('#movJson').click());
