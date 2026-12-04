@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.24', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.25', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -194,11 +194,12 @@ function vLibros(d) {
   const tb = vis.slice(0, 1500);
   const fi = (k, ph, r) => `<th class="fl${r ? ' r' : ''}"><input type="search" data-f="${k}" list="dl_${k}" placeholder="${ph}" value="${esc(F_[k])}"></th>`;
   const hay = Object.values(F_).some((v) => v);
-  return `<div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
+  const fb = (k, ph, r) => `<input type="search" data-f="${k}" list="dl_${k}" placeholder="${ph}" value="${esc(F_[k])}" class="ff${r ? ' r' : ''}">`;
+  return `${datalists}<div class="filtros noprint">${fb('asiento', 'Asiento')}${fb('doc', 'Documento')}${fb('fecha', 'Fecha')}${fb('fechaFac', 'F. factura')}${fb('nif', 'NIF')}${fb('pais', 'País')}${fb('nombre', 'Nombre')}${fb('base', 'Base', 1)}${fb('pct', '%', 1)}${fb('cuota', 'Cuota', 1)}${fb('cod', 'Código')}${fb('trat', 'Tratamiento')}${fb('exen', 'E1…E6')}</div>
+  <div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
   <div class="scroll"><table class="t rsz libro"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>
   <tr>${['Reg.', 'Asiento', 'Documento', 'Fecha', 'F. factura', 'NIF', 'País', 'Nombre', 'Base', '%', 'Cuota', 'Código', 'Tratamiento', 'Exención', 'Estado'].map((t, i) => `<th class="${[8, 9, 10].includes(i) ? 'r' : ''}"${i === 13 ? ` title="${esc(Object.entries(CAUSAS_EXENCION).map(([k, v]) => k + ' ' + v).join(' · '))}"` : ''}>${t}<span class="rz" data-rz="${i}"></span></th>`).join('')}</tr>
-  ${datalists}<tr class="frow"><th></th>${fi('asiento', 'Asiento')}${fi('doc', 'Documento')}${fi('fecha', 'Fecha')}${fi('fechaFac', 'F. fact.')}${fi('nif', 'NIF')}${fi('pais', 'País')}${fi('nombre', 'Nombre')}${fi('base', 'Base', 1)}${fi('pct', '%', 1)}${fi('cuota', 'Cuota', 1)}${fi('cod', 'Código')}${fi('trat', 'Tratamiento')}${fi('exen', 'E1…E6')}<th></th></tr>
   ${tb.map((l) => `<tr data-k="${esc(l._k || '')}" data-reg="${esc(l.reg)}"><td>${l.reg}</td>${ced(l, 'asiento', esc(l.asiento))}${ced(l, 'doc', esc(l.doc))}${ced(l, 'fecha', fechaES(l.fecha))}${ced(l, 'fechaFac', fechaES(l.fechaFac))}${ced(l, 'nif', esc(l.nif))}${ced(l, 'pais', esc(paisDe(l)))}${ced(l, 'nombre', esc(l.nombre))}${ced(l, 'base', fmt(l.base), 'r')}${ced(l, 'pct', fmtN(l.pct), 'r')}${ced(l, 'cuota', fmt(l.cuota), 'r')}${ced(l, 'cod', esc(l.cod))}<td class="muted">${esc(tratamiento(l.libro, l.cod))}</td><td class="${l.ed && l.ed.exen ? 'edit' : ''}"><select class="exsel" data-exen title="${esc(CAUSAS_EXENCION[exenDe(l)] || '')}"><option value=""></option>${Object.entries(CAUSAS_EXENCION).map(([k, v]) => `<option value="${esc(k)}" title="${esc(v)}"${k === exenDe(l) ? ' selected' : ''}>${esc(k)} · ${esc(v)}</option>`).join('')}</select></td>
    <td>${avisosSet.has(l.reg + l.origen) ? '<span class="chip w">AVISO</span> ' : ''}${l.cambios.map((c) => `<span class="chip c" title="${esc(c)}">corregido</span>`).join(' ')}</td></tr>`).join('')}</table></div>
   ${vis.length > tb.length ? `<div class="muted">Mostrando ${tb.length} de ${vis.length}; usa los filtros.</div>` : ''}`;
