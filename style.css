@@ -544,3 +544,8 @@ table.rcres th .rzc { position: absolute; right: 0; top: 0; bottom: 0; width: 8p
 table.rcres th .rzc:hover { background: #153e6633; }
 .ctasext .scroll { max-height: calc(100vh - 120px); }
 .ctasres .scroll { max-height: calc(100vh - 120px); overflow: auto; }
+
+/* enunciados fijos del extracto y del resumen al desplazar */
+.scroll > table.t { overflow: visible !important; }
+table.rcres th { position: sticky; top: 0; z-index: 3; }
+.ctasext table.t th, .ctasres table.t th { position: sticky; top: 0; z-index: 3; }
