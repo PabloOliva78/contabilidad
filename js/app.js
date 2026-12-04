@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.50', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.51', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -646,7 +646,7 @@ function vEmpresaPag() {
       const extracto = `<h3 style="margin-top:0">Extracto Contable · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3><div class="scroll"><table class="t rcres" data-rck="ext"><colgroup>${[100, 120, 280, 120, 120, 130, 80, 56].map((w, i) => `<col data-rcw="ext|${i}" style="width:${rcAnchos()['ext|' + i] || w}px">`).join('')}</colgroup><tr>${[['Fecha', ''], ['Asiento', ''], ['Descripción', ''], ['Debe', 'r'], ['Haber', 'r'], ['Saldo', 'r'], ['✓ / ✗', 'noprint'], ['', 'noprint']].map(([t, c], i) => `<th class="${c}">${t}<span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(saldoIni)}</td><td class="noprint" colspan="2"></td></tr>` : ''}${filasEx}</table></div>${filaAdd}`;
       const añosRes = [...new Set([...movs.map((m) => +String(m.fecha).slice(0, 4)), +ejCalc])].filter(Boolean).sort((p, q) => p - q); // todos los ejercicios con movimientos
       const resumenCalc = htmlCalculadoTodos(S.empresa, x, (e.resumen || {})[x.c] || [], añosRes, desfaseDe(e, x.c)) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
-      const barraImp = `<div class="bar noprint"><button class="btn" id="movJsonElegir">Importar movimientos (.json)</button><input id="movJson" type="file" accept=".json,application/json" hidden><span class="muted">Movimientos de cuentas sacados de ContaGestión; no se duplican si ya están.</span></div>`;
+      const barraImp = `<div class="bar noprint"><button class="btn" id="movJsonElegir">Importar movimientos (.json)</button><input id="movJson" type="file" accept=".json,application/json" hidden><span class="muted">Movimientos de cuentas sacados de ContaGestión; no se duplican si ya están.</span><button class="btn" id="ctaCopiar" title="Copia las columnas, siglas, fórmulas y periodos de esta cuenta a las que aún no tienen resumen">Copiar el resumen de ${esc(normCuenta(x.c))} a las demás cuentas</button></div>`;
       return `${cab}${barraMayor}${barraImp}${pestañas('ctas', marcadas.map((m) => [m.c, normCuenta(m.c)]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
     }
     return `${cab}<div class="card">${barraMayor}<div class="bar noprint"><input type="search" id="ctaBuscar" placeholder="Buscar cuenta por número o nombre…" size="36">
@@ -1155,6 +1155,20 @@ function enlazar() {
   // Libros agregados SII
   A.querySelectorAll('[data-sii]').forEach((e) => (e.onclick = () => { S.siiTab = e.dataset.sii; render(); }));
   A.querySelectorAll('[data-ctap]').forEach((e) => (e.onclick = () => { S.ctaSel = e.dataset.ctap; render(); }));
+  on('#ctaCopiar', 'onclick', async () => {
+    const e = estado.empresas[S.empresa], src = S.ctaSel, cfg = (e.resumen || {})[src] || [];
+    if (!cfg.some((c) => c && c.tipo)) { toast('Esta cuenta aún no tiene columnas en su resumen'); return; }
+    const destinos = [...CUENTAS_D365, ...(e.ctasExtra || [])].map((x) => x.c).filter((c) => c !== src && !((e.resumen || {})[c] || []).some((k) => k && k.tipo));
+    if (!destinos.length) { toast('Todas las demás cuentas ya tienen resumen'); return; }
+    if (!confirm(`Se copiará el resumen de ${normCuenta(src)} (columnas, siglas, tipos y fórmulas) a ${destinos.length} cuentas que aún no tienen resumen. Las que ya tienen no se tocan. ¿Continuar?`)) return;
+    const clon = (o) => JSON.parse(JSON.stringify(o));
+    for (const c of destinos) {
+      (e.resumen ||= {})[c] = clon(cfg);
+      if ((e.resumenPer || {})[src]) (e.resumenPer ||= {})[c] = e.resumenPer[src];
+      if ((e.resumenDesfase || {})[src] !== undefined) (e.resumenDesfase ||= {})[c] = e.resumenDesfase[src];
+    }
+    await guardar(); render(); toast(`Resumen copiado a ${destinos.length} cuentas`);
+  });
   const ajustaAnchoTabla = (t) => { t.style.width = [...t.querySelectorAll('colgroup col')].reduce((s, c) => s + (parseFloat(c.style.width) || 0), 0) + 'px'; };
   A.querySelectorAll('table.rcres').forEach(ajustaAnchoTabla);
   A.querySelectorAll('.rcres .rzc').forEach((h) => (h.onpointerdown = (ev) => {
