@@ -482,3 +482,8 @@ table.t:not(.libro):not(.sii) { border-collapse: separate; border-spacing: 0; bo
 .resm { border: 2px solid #000066; border-radius: 14px; }
 table.t tr.nb td { border-top: 1px solid #000066; }
 table.t th { border-bottom: 1px solid #000066; }
+
+/* líneas verticales finas entre columnas (azul grisáceo suave) */
+table.t th, table.t td, .resm th, .resm td { border-right: 1px solid #9aa6c4; }
+table.t th:last-child, table.t td:last-child, .resm th:last-child, .resm td:last-child { border-right: 0; }
+table.libro th, table.libro td, table.sii th, table.sii td { border-right: 1px solid #9aa6c4; }
