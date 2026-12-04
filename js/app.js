@@ -23,7 +23,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.22', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.23', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -892,7 +892,7 @@ function render() {
     return `<a data-v="${id}" class="${on ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
   }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>
   ${ses ? `<div class="usrbox noprint"><span class="usr">${esc(ses.usuario)} · ${esc(ses.rol)}</span><button class="btn" id="salir">Salir</button></div>` : ''}
-  <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA} · <a class="lnk" id="resetAnchos">Restablecer anchos</a></div>`;
+  <div class="ver noprint">Versión ${VERSION} · ${VERSION_FECHA}</div>`;
   ultimaVista = S.vista;
   document.title = S.empresa ? `Contabilidad · ${S.empresa}` : 'Contabilidad'; // título y icono de la pestaña: el logo de la empresa
   { let ic = document.querySelector('link[rel=icon]'); if (!ic) { ic = document.createElement('link'); ic.rel = 'icon'; document.head.appendChild(ic); } if (logoTop) ic.href = logoTop; }

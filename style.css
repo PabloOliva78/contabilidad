@@ -471,3 +471,6 @@ h1, h2, h3, h4, th, summary, label, legend, .top, .nav a, .tb a, .btn, .bar, .lb
 @media (max-width: 900px) { .top { height: auto; min-height: 68px; padding: 6px 10px; gap: 6px 10px; } .top .toptit { font-size: 18px; } .top .toplogo img { max-width: 150px; } .top select { font-size: 14px; padding: 6px 12px; } }
 @media (max-width: 620px) { .top { grid-template-columns: 1fr 1fr; } .top .toptit { grid-column: 1 / -1; order: 3; } .top .tr { justify-self: end; } }
 .top .toptit { text-transform: uppercase; letter-spacing: 3px; }
+
+/* correo y versión sin globos ni marcos */
+.usrbox, .ver { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
