@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.44', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.45', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -292,7 +292,7 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
   const delAño = N.filter((r) => r.ej === ej);
   const mesesHay = [...new Set(delAño.map((r) => r.mes))].sort((a, b) => a - b);
   const mes = mesesHay.includes(+S.nomMes) ? +S.nomMes : mesesHay[mesesHay.length - 1];
-  const barra = `<div class="drop noprint" id="dropNom">Arrastra aquí los Excel de <b>costes salariales</b> (uno o varios meses) o <button class="btn p" id="nomElegir">Elegir archivos</button><input id="nomFile" type="file" accept=".xlsx" multiple hidden>
+  const barra = `<div class="drop noprint" id="dropNom">Arrastra aquí los Excel de <b>costes salariales</b> (uno o varios meses) o <button class="btn p" id="nomElegir">Elegir archivos</button><input id="nomFile" type="file" accept=".xlsx,.json" multiple hidden>
     <div class="muted">Un archivo por mes (p. ej. «… COSTES SALARIALES GRUPO HEROGRA ENERO 2026.xlsx»), una hoja por empresa; la hoja se asigna a la empresa por sus siglas.</div></div>
     ${N.length ? `<div class="bar noprint">Ejercicio <select id="nomEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
     Mes <select id="nomMes">${mesesHay.map((m) => `<option value="${m}" ${m === mes ? 'selected' : ''}>${MESES[m - 1]}</option>`).join('')}</select></div>` : ''}`;
@@ -1122,7 +1122,7 @@ function enlazar() {
   if (dn) {
     dn.ondragover = (ev) => { ev.preventDefault(); dn.classList.add('over'); };
     dn.ondragleave = () => dn.classList.remove('over');
-    dn.ondrop = (ev) => { ev.preventDefault(); dn.classList.remove('over'); const fs = [...ev.dataTransfer.files].filter((f) => /\.xlsx$/i.test(f.name)); if (!fs.length) { toast('Solo se admiten archivos Excel (.xlsx)'); return; } importarNominas(fs); };
+    dn.ondrop = (ev) => { ev.preventDefault(); dn.classList.remove('over'); const fs = [...ev.dataTransfer.files].filter((f) => /\.(xlsx|json)$/i.test(f.name)); if (!fs.length) { toast('Solo se admiten archivos Excel (.xlsx) o .json'); return; } importarNominas(fs); };
   }
   on('#nomFile', 'onchange', (ev) => importarNominas([...ev.target.files]));
   async function importarNominas(files) {
@@ -1130,9 +1130,11 @@ function enlazar() {
     let hojas = 0, archivos = 0, ult = null;
     for (const f of files) {
       try {
-        const rs = leerNominas(await leerXlsxHojas(await f.arrayBuffer()), f.name);
+        const awaitedText = /\.json$/i.test(f.name) ? await f.text() : '';
+        // .json: nóminas sacadas de ContaGestión ({nominas: [...]}); se guardan igual que las del Excel
+        const rs = /\.json$/i.test(f.name) ? (() => { const o = JSON.parse(awaitedText); return Array.isArray(o) ? o : (o.nominas || []); })() : leerNominas(await leerXlsxHojas(await f.arrayBuffer()), f.name);
         for (const x of rs) { (estado.nominas ||= {})[clave(x)] = x; hojas++; ult = x; }
-        if (rs.length) copiaDoc({ empresa: 'GRUPO', ej: rs[0].ej, tipo: 'NOMINAS', nombre: f.name }, f);
+        if (rs.length && !/\.json$/i.test(f.name)) copiaDoc({ empresa: 'GRUPO', ej: rs[0].ej, tipo: 'NOMINAS', nombre: f.name }, f);
         archivos++;
       } catch (err) { toast(`No se pudo leer ${f.name}: ${err.message}`); }
     }
