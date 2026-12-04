@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.40', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.41', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -480,7 +480,26 @@ function htmlCalculado(emp, x, cols, ej, desf, colores = false) {
   return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t${colores ? ' rcres' : ''}">${colores ? `<colgroup><col style="width:${rcAnchos()[x.c + '|p'] || 110}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${rcAnchos()[x.c + '|' + i] || 150}px">`).join('')}</colgroup>` : ''}<tr><th>Periodo${colores ? '<span class="rzc" data-rcz="p"></span>' : ''}</th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small>${colores ? `<span class="rzc" data-rcz="${i}"></span>` : ''}</th>`).join('')}</tr>
     ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
     ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
-}// miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
+}// resumen calculado de TODOS los ejercicios en una sola tabla (cada año con su fila de total); columnas de ancho ajustable
+function htmlCalculadoTodos(emp, x, cols, años, desf) {
+  const clsCol = (c) => (/^Diferencia/i.test(c.nom || '') ? ' col-dif' : (c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado') && /saldo/i.test(c.nom || '') ? ' col-sal' : '');
+  const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
+  if (!usadas.length) return '';
+  const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
+  const tipoPer = ((estado.empresas[emp] || {}).resumenPer || {})[x.c] || 'Meses';
+  const conTotal = tipoPer === 'Meses' || tipoPer === 'Trimestres';
+  const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
+  const anch = rcAnchos();
+  let cuerpo = '';
+  for (const y of años) {
+    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y) });
+    const filas = agrupar(r.filas, completas, tipoPer);
+    cuerpo += filas.map((fl) => `<tr><td>${esc(fl.etiqueta)} ${y}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('');
+    if (conTotal) cuerpo += `<tr class="nb"><td><b>Total ${y}</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>`;
+  }
+  return `<div class="scroll"><table class="t rcres"><colgroup><col style="width:${anch[x.c + '|p'] || 130}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${anch[x.c + '|' + i] || 150}px">`).join('')}</colgroup><tr><th>Periodo<span class="rzc" data-rcz="p"></span></th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small><span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${cuerpo}</table></div>`;
+}
+// miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
 function htmlMini(emp, x, cols, ej, desf) {
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo).slice(0, 5);
   if (!usadas.length) return '<div class="mini vacio">Sin resumen</div>';
@@ -625,7 +644,7 @@ function vEmpresaPag() {
       const filaAdd = `<div class="filtros noprint"><input type="date" id="exF" value="${ejCalc}-01-01" title="Fecha"><input id="exA" placeholder="Asiento" size="10"><input id="exT" placeholder="Descripción" size="24"><input id="exD" placeholder="Debe" size="9"><input id="exH" placeholder="Haber" size="9"><button class="btn p" id="exAdd">Registrar asiento</button></div>`;
       const extracto = `<h3 style="margin-top:0">Extracto Contable · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${filaAdd}<div class="scroll"><table class="t"><tr><th>Fecha</th><th>Asiento</th><th>Descripción</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th><th class="noprint">✓ / ✗</th><th class="noprint"></th></tr>${previo.length ? `<tr><td colspan="5" class="muted">Saldo anterior (ejercicios previos)</td><td class="r">${fmt(saldoIni)}</td><td class="noprint" colspan="2"></td></tr>` : ''}${filasEx}</table></div>`;
       const añosRes = [...new Set([...movs.map((m) => +String(m.fecha).slice(0, 4)), +ejCalc])].filter(Boolean).sort((p, q) => p - q); // todos los ejercicios con movimientos
-      const resumenCalc = añosRes.map((y) => htmlCalculado(S.empresa, x, (e.resumen || {})[x.c] || [], y, desfaseDe(e, x.c), true)).join('') || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
+      const resumenCalc = htmlCalculadoTodos(S.empresa, x, (e.resumen || {})[x.c] || [], añosRes, desfaseDe(e, x.c)) || '<div class="muted">Esta cuenta aún no tiene columnas en su resumen contable. Configúralas en Empresa › Cuentas contables.</div>';
       const barraImp = `<div class="bar noprint"><button class="btn" id="movJsonElegir">Importar movimientos (.json)</button><input id="movJson" type="file" accept=".json,application/json" hidden><span class="muted">Movimientos de cuentas sacados de ContaGestión; no se duplican si ya están.</span></div>`;
       return `${cab}${barraMayor}${barraImp}${pestañas('ctas', marcadas.map((m) => [m.c, normCuenta(m.c)]), x.c, 'data-ctap')}${banner}<div class="ctasplit"><div class="ctasext">${extracto}</div><div class="ctasres"><h3 style="margin-top:0">Resumen por periodo · ${esc(normCuenta(x.c))} ${esc(x.n)}</h3>${resumenCalc}<div class="muted">Sale de lo que configuras en Empresa › Cuentas contables › Resumen contable y suma los asientos del extracto.</div></div></div>`;
     }

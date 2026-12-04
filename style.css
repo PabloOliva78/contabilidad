@@ -542,3 +542,5 @@ table.rcres th { white-space: normal; overflow-wrap: break-word; word-break: nor
 table.rcres td { overflow: hidden; text-overflow: ellipsis; }
 table.rcres th .rzc { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
 table.rcres th .rzc:hover { background: #153e6633; }
+.ctasext .scroll { max-height: calc(100vh - 120px); }
+.ctasres .scroll { max-height: calc(100vh - 120px); overflow: auto; }
