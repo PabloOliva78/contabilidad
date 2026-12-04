@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.62', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.64', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -285,6 +285,32 @@ Cabeceras CORS: Access-Control-Allow-Origin (el de la aplicación), -Methods GET
 // Bloque Seguridad Social: de momento la pestaña Nóminas (se irán añadiendo más)
 const SS_TABS = [['nom', 'Nóminas'], ['cos', 'Costes salariales']];
 // Nóminas: resumen contable de nómina por empresa, centros y mes (del Excel de costes salariales)
+// Asiento contable de la nómina del mes, con una línea por cada celda de los conceptos que van por centro de coste
+const CTA_NOM = { dev: ['640.01', 'Sueldos y salarios'], totss: ['642.01', 'Seguridad Social a cargo de la empresa'], ss: ['4760.01', 'Organismos de la Seguridad Social, acreedores'], irpf: ['4751.01', 'Hacienda Pública, acreedora por retenciones IRPF'], emb: ['4620.01', 'Embargos'], ant: ['460.01', 'Anticipos de remuneraciones'], liq: ['4650.01', 'Remuneraciones pendientes de pago'] };
+function lineasAsiento(r, listaCC) {
+  const fila = (id, re) => r.filas.find((f) => f.id === id) || (re ? r.filas.find((f) => re.test(f.k)) : null);
+  const F = { dev: fila('dev'), totss: fila('totss'), ss: fila('ss'), irpf: fila('irpf'), emb: fila('emb', /EMBARGO/i), ant: fila('ant', /ANTICIPO/i), liq: fila('liq') };
+  const L = [], v = (f, j) => r2n((f && f.v[j]) || 0), t = (f) => r2n(f ? (f.t || f.v.reduce((s, x) => s + x, 0)) : 0);
+  const cc = (c) => c.cod || codigoCentro(listaCC, c.n) || '';
+  // todas las líneas, aunque vengan a cero
+  r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.dev, centro: cc(c), nom: c.c, debe: v(F.dev, j), haber: 0, lado: 'D' }));
+  r.centros.forEach((c, j) => L.push({ cta: CTA_NOM.totss, centro: cc(c), nom: c.c, debe: v(F.totss, j), haber: 0, lado: 'D' }));
+  L.push({ cta: CTA_NOM.ss, centro: '', nom: 'Total S.S. empresa + descontada al trabajador', debe: 0, haber: r2n(t(F.totss) + t(F.ss)), lado: 'H' });
+  L.push({ cta: CTA_NOM.irpf, centro: '', nom: 'I.R.P.F.', debe: 0, haber: t(F.irpf), lado: 'H' });
+  L.push({ cta: CTA_NOM.emb, centro: '', nom: 'Embargos', debe: 0, haber: t(F.emb), lado: 'H' });
+  L.push({ cta: CTA_NOM.ant, centro: '', nom: 'Anticipos', debe: 0, haber: t(F.ant), lado: 'H' });
+  L.push({ cta: CTA_NOM.liq, centro: '', nom: 'Líquido a percibir', debe: 0, haber: t(F.liq), lado: 'H' });
+  return L;
+}
+function htmlAsiento(r, listaCC, mesTxt) {
+  const L = lineasAsiento(r, listaCC);
+  const D = r2n(L.reduce((s, l) => s + l.debe, 0)), H = r2n(L.reduce((s, l) => s + l.haber, 0)), dif = r2n(D - H);
+  S.asientoNom = L.map((l) => [l.cta[0], l.centro, l.nom, l.lado === 'D' ? String(l.debe).replace('.', ',') : '', l.lado === 'H' ? String(l.haber).replace('.', ',') : ''].join('\t')).join('\n');
+  return `<h3>Asiento de nómina · ${mesTxt}</h3><div class="scroll"><table class="t"><tr><th>Cuenta</th><th>Descripción</th><th>Centro de coste</th><th class="r">Debe</th><th class="r">Haber</th></tr>
+    ${L.map((l) => `<tr><td>${esc(l.cta[0])}</td><td>${esc(l.cta[1])}${l.nom && l.centro ? ' · ' + esc(l.nom) : l.nom ? ' · ' + esc(l.nom) : ''}</td><td>${esc(l.centro)}</td><td class="r">${l.lado === 'D' ? fmt(l.debe) : ''}</td><td class="r">${l.lado === 'H' ? fmt(l.haber) : ''}</td></tr>`).join('')}
+    <tr class="nb"><td colspan="3"><b>Total</b></td><td class="r"><b>${fmt(D)}</b></td><td class="r"><b>${fmt(H)}</b></td></tr></table></div>
+    <div class="bar noprint" style="margin-top:8px"><span class="${dif === 0 ? 'ok' : 'warn'}">${dif === 0 ? 'El asiento cuadra' : 'Diferencia debe − haber: ' + fmt(dif)}</span><span class="sp"></span><button class="btn" id="asiCopiar">Copiar el asiento</button></div>`;
+}
 function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos': costes salariales por meses y por empresa
   const N = Object.values(estado.nominas || {});
   const años = [...new Set(N.map((r) => r.ej))].sort();
@@ -336,7 +362,7 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
   // 3) todas las empresas del mes
   const delMes = delAño.filter((x) => x.mes === mes);
   const t3 = `<h3>Todas las empresas · ${mesTxt}</h3><div class="scroll">${tabla2(delMes.map((x) => [`${x.siglas} · ${x.empresa}`, x]), 'Empresa')}</div>`;
-  return modo === 'cos' ? `${barra}${t2}${t3}` : `${barra}${t1}`;
+  return modo === 'cos' ? `${barra}${t2}${t3}` : `${barra}${t1}${r ? htmlAsiento(r, listaCC, mesTxt) : ''}`;
 }
 const r2n = (x) => Math.round(x * 100) / 100;
 function vSeguridadSocial() {
@@ -1136,6 +1162,7 @@ function enlazar() {
   // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
   on('#imprimir', 'onclick', () => print());
   on('#nomElegir', 'onclick', () => $('#nomFile').click());
+  on('#asiCopiar', 'onclick', async () => { try { await navigator.clipboard.writeText(S.asientoNom || ''); toast('Asiento copiado: cuenta, centro de coste, descripción, debe y haber'); } catch { toast('No se pudo copiar'); } });
   const dn = $('#dropNom');
   if (dn) {
     dn.ondragover = (ev) => { ev.preventDefault(); dn.classList.add('over'); };
