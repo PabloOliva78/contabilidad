@@ -33,10 +33,13 @@ export async function cargar() {
   const e = await op('readonly', (s) => s.get('estado'));
   Object.assign(estado, VACIO(), e || {});
 }
-export const guardar = async () => {
+// los guardados se hacen de uno en uno (cola): dos a la vez sobre el mismo archivo podían dejar restos del anterior
+let colaGuardado = Promise.resolve();
+const guardarAhora = async () => {
   if (activo()) { if (estadoCarga.fallo) return; await guardarEstadoRemoto(estado); return; }
   return op('readwrite', (s) => s.put(JSON.parse(JSON.stringify(estado)), 'estado'));
 };
+export const guardar = () => (colaGuardado = colaGuardado.then(guardarAhora, guardarAhora));
 export async function borrarTodo() {
   Object.assign(estado, VACIO());
   await op('readwrite', (s) => s.delete('estado'));

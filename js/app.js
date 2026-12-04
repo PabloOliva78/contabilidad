@@ -1,7 +1,7 @@
 import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel, causaExencion, tratamiento, paisDeNif, CAUSAS_EXENCION } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
-import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js';
+import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js?v=2';
 import * as AL from './almacen.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.49', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.50', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)

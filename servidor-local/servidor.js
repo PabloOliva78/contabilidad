@@ -191,7 +191,7 @@ function crearServidor(raiz, opc = {}) {
     if (!puedeEscribir) { audit(quien, 'DENEGADO', `${req.method} ${ruta}`); return json(403, { error: 'Tu rol (' + rol + ') solo permite consultar' }); }
     if (req.method === 'PUT') {
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      const tmp = abs + '.subiendo';
+      const tmp = abs + '.' + Date.now() + '.' + Math.random().toString(36).slice(2) + '.subiendo'; // un nombre distinto por subida: dos guardados seguidos no se pisan y no dejan restos de uno en otro
       const out = fs.createWriteStream(tmp);
       let n = 0, roto = false;
       req.on('data', (c) => { n += c.length; if (n > MAX && !roto) { roto = true; out.destroy(); req.destroy(); fs.rm(tmp, { force: true }, () => {}); } });
