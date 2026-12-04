@@ -496,3 +496,7 @@ table.libro th, table.libro td, table.sii th, table.sii td { border-right: 1px s
 .filtros input.ff { width: 105px; }
 .filtros input.ff[data-f=nombre], .filtros input.ff[data-f=trat] { width: 170px; }
 .filtros input.ff[data-f=pais], .filtros input.ff[data-f=pct] { width: 70px; }
+
+/* desplegable de exención: la letra cabe entera dentro de su caja */
+select.exsel { font-size: 14px; line-height: 1.6; height: 32px; padding: 3px 24px 3px 10px; box-sizing: border-box; }
+table.libro td { padding-top: 4px; padding-bottom: 4px; }
