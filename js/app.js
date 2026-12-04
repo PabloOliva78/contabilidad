@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.77', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.78', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -486,7 +486,8 @@ const NOMINA_CONCEPTOS = [['dev', 'Total devengado'], ['base', 'Base IRPF'], ['i
 // Cuentas de pago de modelos y Seguridad Social: el pago se hace el mes SIGUIENTE al de la liquidación del impuesto,
 // así que el resumen contable de cada mes trae el importe de la liquidación del mes anterior (se puede cambiar por cuenta).
 const DESFASE_DEFECTO = { '4750.01': -1, '4751.01': -1, '4751.02': -1, '4751.04': -1, '4760.01': -1 };
-const desfaseDe = (e, cuenta) => { const d = (e.resumenDesfase || {})[cuenta]; return d === undefined ? (DESFASE_DEFECTO[cuenta] || 0) : d; };
+// el pago se difiere un mes en las grandes empresas (el pago de diciembre corresponde a noviembre); en una PYME no, salvo que se indique lo contrario
+const desfaseDe = (e, cuenta) => { const d = (e.resumenDesfase || {})[cuenta]; return d === undefined ? (e.tipo === 'PYME' ? 0 : (DESFASE_DEFECTO[cuenta] || 0)) : d; };
 // «2026-11» con desfase -1 → «2026-10»
 function mesDesfasado(sel, d) { const m = /^(\d{4})-(\d{2})$/.exec(sel || ''); if (!m) return ''; const t = (+m[1]) * 12 + (+m[2]) - 1 + d; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; }
 // importe de un concepto de la nómina de la empresa seleccionada en el mes de la liquidación (periodo elegido arriba ± desfase); null si no hay nómina cargada
