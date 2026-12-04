@@ -7,7 +7,7 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
-import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=3';
+import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.83', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.84', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -549,7 +549,7 @@ function htmlCalculado(emp, x, cols, ej, desf, colores = false, pintar = colores
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo);
   if (!usadas.length) return '';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), ov: ((estado.empresas[emp] || {}).resumenOv || {})[x.c], sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
   const tipoPer = ((estado.empresas[emp] || {}).resumenPer || {})[x.c] || 'Meses';
   const filas = agrupar(r.filas, completas, tipoPer);
   const f = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
@@ -576,20 +576,22 @@ function htmlCalculadoTodos(emp, x, cols, años, desf) {
   const anch = rcAnchos();
   let cuerpo = '';
   for (const y of años) {
-    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y), origenAnt: (z) => origenDe(emp, z) });
+    const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), ov: ((estado.empresas[emp] || {}).resumenOv || {})[x.c], sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y), origenAnt: (z) => origenDe(emp, z) });
     const grupos = GRUPOS[tipoPer] || GRUPOS.Meses;
     // solo los periodos con movimientos de la cuenta: los meses vacíos no salen
-    const filas = agrupar(r.filas, completas, tipoPer).filter((fl, k) => grupos[k][1].some((m) => r.filas[m - 1].hay > 0));
-    cuerpo += filas.map((fl) => `<tr><td>${esc(fl.etiqueta)} ${y}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('');
+    const filas = agrupar(r.filas, completas, tipoPer).map((fl, k) => ({ fl, k })).filter(({ k }) => grupos[k][1].some((m) => r.filas[m - 1].hay > 0));
+    // las celdas de las columnas de colores se pueden escribir a mano (solo en la vista por meses); vaciar la celda vuelve al valor calculado
+    cuerpo += filas.map(({ fl, k }) => { const clave = `${y}-${String(grupos[k][1][0]).padStart(2, '0')}`; return `<tr><td>${esc(fl.etiqueta)} ${y}</td>${usadas.map(([c, i]) => { const cl = clsCol(c); return `<td class="r${cl}"${cl && tipoPer === 'Meses' ? ` contenteditable="true" spellcheck="false" data-rov="${esc(x.c)}|${clave}|${i}"` : ''}>${f(fl.fl ? fl.fl.vals[i] : fl.vals[i])}</td>`; }).join('')}</tr>`; }).join('');
   }
-  return `<div class="scroll"><table class="t rcres" data-rcc="${esc(x.c)}"><colgroup><col style="width:${anch[x.c + '|p'] || 130}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${anch[x.c + '|' + i] || 150}px">`).join('')}</colgroup><tr><th>Periodo<span class="rzc" data-rcz="p"></span></th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small><span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${cuerpo}</table></div>`;
+  const hayOv = Object.keys(((estado.empresas[emp] || {}).resumenOv || {})[x.c] || {}).length > 0;
+  return `${hayOv ? `<div class="bar noprint"><button class="btn" data-rovreset="${esc(x.c)}">Volver a los valores calculados</button></div>` : ''}<div class="scroll"><table class="t rcres" data-rcc="${esc(x.c)}"><colgroup><col style="width:${anch[x.c + '|p'] || 130}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${anch[x.c + '|' + i] || 150}px">`).join('')}</colgroup><tr><th>Periodo<span class="rzc" data-rcz="p"></span></th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small><span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${cuerpo}</table></div>`;
 }
 // miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
 function htmlMini(emp, x, cols, ej, desf) {
   const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo).slice(0, 5);
   if (!usadas.length) return '<div class="mini vacio">Sin resumen</div>';
   const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
-  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: colsConMov(completas, desf), ov: ((estado.empresas[emp] || {}).resumenOv || {})[x.c], sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej), origenAnt: (y) => origenDe(emp, y) });
   const f = (v) => (v === null || v === undefined ? '–' : fmt(v));
   const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   return `<div class="mini"><table><tr><th></th>${usadas.map(([c, i]) => `<th>${esc((c.nom || 'Col. ' + (i + 1)).slice(0, 11))}</th>`).join('')}</tr>${r.filas.map((fl, k) => `<tr><td>${M[k]}</td>${usadas.map(([, i]) => `<td>${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}<tr class="nb"><td>Total</td>${usadas.map(([, i]) => `<td>${f(r.total[i])}</td>`).join('')}</tr></table></div>`;
@@ -1043,6 +1045,7 @@ function aplicarAnchos() {
 const claveVistaScroll = () => [S.vista, S.libro, S.modelo, S.empTab, S.ssTab, S.siiTab, S.siiF && S.siiF.ej, S.ctaSel, S.nomEj, S.nomMes, S.sel, S.empresa].join('|');
 const idFoco = (el) => {
   if (!el || !el.closest) return null;
+  const rov = el.closest('td[data-rov]'); if (rov) return ['rov', rov.dataset.rov];
   const td = el.closest('td[data-exk], td[data-c]');
   if (td) { const tr = td.closest('tr'), t = td.closest('table'); return td.dataset.exk ? ['exk', td.dataset.exk, td.dataset.exc] : ['c', t.classList.contains('sii') ? 'sii' : 'libro', [...t.rows].indexOf(tr), td.dataset.c]; }
   if (el.dataset && el.dataset.sscon) return ['ss', el.dataset.m, el.dataset.sscon];
@@ -1065,6 +1068,7 @@ function restauraScroll(c) {
     let el = null;
     if (f[0] === 'exk') el = document.querySelector(`td[data-exk="${CSS.escape(f[1])}"][data-exc="${f[2]}"]`);
     else if (f[0] === 'c') { const t = document.querySelector(f[1] === 'sii' ? 'table.sii' : 'table.libro'); const tr = t && t.rows[f[2]]; el = tr && tr.querySelector(`td[data-c="${CSS.escape(f[3])}"]`); }
+    else if (f[0] === 'rov') el = document.querySelector(`td[data-rov="${CSS.escape(f[1])}"]`);
     else if (f[0] === 'ss') el = document.querySelector(`input[data-sscon="${f[2]}"][data-m="${f[1]}"]`);
     if (el) el.focus({ preventScroll: true });
   }
@@ -1356,6 +1360,22 @@ function enlazar() {
     h.onpointerup = () => { document.body.classList.remove('ew'); h.onpointermove = h.onpointerup = null; const g = rcAnchos(), w = Math.round(th.getBoundingClientRect().width); g[cuenta + '|' + j] = w; guardarAj('anchos-rc', g); };
   }));
   ligaRcres(A);
+  A.querySelectorAll('td[data-rov]').forEach((td) => {
+    let ant = '';
+    td.onfocus = () => { ant = td.textContent; };
+    td.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); td.blur(); } else if (ev.key === 'Escape') { td.textContent = ant; td.blur(); } };
+    td.onblur = async () => {
+      const t = td.textContent.trim(); if (t === ant.trim()) return;
+      const e = emp(); if (!e) return;
+      const [c, clave, i] = td.dataset.rov.split('|'), o = ((e.resumenOv ||= {})[c] ||= {}), mm = (o[clave] ||= {});
+      if (t === '' || t === '–' || t === '-') delete mm[i];
+      else { const n = parseFloat(t.replace(/\./g, '').replace(',', '.')); if (Number.isNaN(n)) { toast('Importe no válido'); td.textContent = ant; return; } mm[i] = Math.round(n * 100) / 100; }
+      if (!Object.keys(mm).length) delete o[clave];
+      if (!Object.keys(o).length) delete e.resumenOv[c];
+      await guardar(); render();
+    };
+  });
+  A.querySelectorAll('[data-rovreset]').forEach((b) => (b.onclick = async () => { const e = emp(); if (!e || !e.resumenOv) return; if (!confirm('Se descartarán los importes escritos a mano en el resumen de esta cuenta y volverán los valores calculados. ¿Continuar?')) return; delete e.resumenOv[b.dataset.rovreset]; await guardar(); render(); toast('Valores calculados restaurados'); }));
   on('#movJsonElegir', 'onclick', () => $('#movJson').click());
   on('#movJson', 'onchange', async (ev) => {
     const f = ev.target.files[0]; if (!f) return;

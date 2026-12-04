@@ -10,8 +10,8 @@ export const FORMULA_OK = /^[+-]?C(?:[1-9]|1[0-2])(?:[+-]C(?:[1-9]|1[0-2]))*$/;
 const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const FLUJO = ['Debe', 'Haber', 'Suma', 'Resta', 'Importe de nómina', 'Importe de impuesto', 'Fórmula del mes'];
 // columnas «Fórmula del mes»: se calculan con los valores de las demás columnas del mismo mes (sin acumular); dos pasadas por si unas dependen de otras
-function aplicarFormulas(cols, vals) {
-  for (let pasada = 0; pasada < 2; pasada++) cols.forEach((c, i) => { if (c.tipo === 'Fórmula del mes' && c.form) { const v = evaluar(c.form, vals); if (v !== null) vals[i] = v; } });
+function aplicarFormulas(cols, vals, ovMes) {
+  for (let pasada = 0; pasada < 2; pasada++) cols.forEach((c, i) => { if (c.tipo === 'Fórmula del mes' && c.form) { const v = evaluar(c.form, vals); if (v !== null) vals[i] = ovMes && ovMes[i] !== undefined ? ovMes[i] : v; } else if (c.tipo === 'Fórmula del mes' && ovMes && ovMes[i] !== undefined) vals[i] = ovMes[i]; });
 }
 
 // valor de una fórmula del tipo C1+C2-C3 con los valores de la fila (los vacíos cuentan como 0)
@@ -39,7 +39,7 @@ function valoresAsientos(cols, pool) {
 
 // movs: movimientos de la cuenta (ya filtrados por cuenta y empresa); cols: las 12 columnas configuradas
 // origen: { nomina(mes, concepto), impuesto(nombre, mes) } con mes 1..12 del ejercicio (el llamador resuelve el año si se sale de 1..12)
-export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen, origenAnt }) {
+export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen, origenAnt, ov }) {
   const conPref = movs.map((m) => ({ m, pref: prefijoAsiento(m, sigla).toUpperCase() }));
   const esAcum = (c) => c.tipo === 'Saldo cuenta' || c.tipo === 'Acumulado';
   // recorre los 12 meses de un ejercicio partiendo de los acumulados con que empieza (saldo y acumulado van sumando mes a mes)
@@ -60,9 +60,11 @@ export function calcularCuenta({ movs, cols, sigla, ej, desfase = 0, origen, ori
         if (t === 'Importe de nómina' && c.nomi && org && org.nomina) vals[i] = org.nomina(mes + desfase, c.nomi);
         else if (t === 'Importe de impuesto' && c.imp && org && org.impuesto) vals[i] = org.impuesto(c.imp, mes + desfase);
       });
-      aplicarFormulas(cols, vals);
+      const ovMes = (ov && ov[`${y}-${String(mes).padStart(2, '0')}`]) || {}; // importes escritos a mano en el resumen
+      cols.forEach((c, i) => { if (ovMes[i] !== undefined && (c.tipo === 'Importe de nómina' || c.tipo === 'Importe de impuesto')) vals[i] = ovMes[i]; });
+      aplicarFormulas(cols, vals, ovMes);
       cols.forEach((c, i) => {
-        if (esAcum(c)) { const mov = c.form ? evaluar(c.form, vals) : saldoMes; acum[i] = r2(acum[i] + (mov || 0)); vals[i] = acum[i]; }
+        if (esAcum(c)) { const mov = c.form ? evaluar(c.form, vals) : saldoMes; acum[i] = ovMes[i] !== undefined ? ovMes[i] : r2(acum[i] + (mov || 0)); vals[i] = acum[i]; }
       });
       filas.push({ mes, vals, hay: delMes.length });
     }
