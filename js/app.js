@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.27', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.26', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -583,8 +583,6 @@ function vEmpresaPag() {
     };
     const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>${resumen(x)}</div>`;
     const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
-    // bloque «Cuentas contables»: el resumen calculado de todas las cuentas que tienen columnas configuradas, para ver cómo sale en cada una
-    const todosCalc = S.vista === 'ctas' ? `<details class="grp" open><summary><b>Resumen calculado de todas las cuentas</b></summary><div class="ctas">${todas.map((x) => { const h = S.empresa ? htmlCalculado(S.empresa, x, (e.resumen || {})[x.c] || [], ejercicioCalculo(S.empresa), desfaseDe(e, x.c)) : ''; return h ? `<div class="ctaBlk"><b>${esc(x.c)}</b> ${esc(x.n)}${h}</div>` : ''; }).join('') || '<div class="muted">Ninguna cuenta tiene columnas configuradas en su resumen contable.</div>'}</div></details>` : '';
     const ejCalc = ejercicioCalculo(S.empresa), añosCalc = [...new Set([ejCalc, new Date().getFullYear(), ...Object.values((estado.mayor || {})[S.empresa] || {}).map((m) => +m.f.slice(0, 4))])].sort();
     const barraMayor = `<div class="bar noprint"><button class="btn p" id="mayorElegir">Importar mayor (PDF de D365)</button><input id="mayorFile" type="file" accept="application/pdf" multiple hidden>
       Ejercicio del resumen <select id="ctaEj">${añosCalc.map((a) => `<option ${a === ejCalc ? 'selected' : ''}>${a}</option>`).join('')}</select>
@@ -593,7 +591,7 @@ function vEmpresaPag() {
       <button class="btn" id="ctaMarcar">Marcar visibles</button><button class="btn" id="ctaDesmarcar">Desmarcar visibles</button>
       <span class="muted"><b id="ctaTotal">${nSel}</b> cuentas seleccionadas para ${esc(S.empresa || 'la empresa')}</span></div>
       <div class="bar noprint">Añadir cuenta propia: <input id="ctaNum" placeholder="Nº (p. ej. 4730.06)" size="16"> <input id="ctaNom" placeholder="Nombre" size="34"> <button class="btn p" id="ctaAdd">Añadir</button></div>
-      ${grupos}${S.vista === 'ctas' ? todosCalc : ''}<div class="muted">Marca las cuentas que aparecerán en esta empresa. Se guarda al marcar.</div></div>`;
+      ${grupos}<div class="muted">Marca las cuentas que aparecerán en esta empresa. Se guarda al marcar.</div></div>`;
   }
   if (S.empTab === 'con') return `${cab}<div class="card"><h3 style="margin-top:0">Datos contables</h3><div class="fich">
     ${lista('plan', 'Plan contable', ['PGC general', 'PGC PYMES', 'PGC abreviado'])}${lista('erp', 'ERP', ['Dynamics 365 Finance & Operations (D365 FO)', 'Dynamics 365 Business Central (D365 BC)', 'Otro'])}
