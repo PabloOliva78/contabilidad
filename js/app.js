@@ -7,7 +7,7 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
-import { calcularCuenta, agrupar } from './calculo.js';
+import { calcularCuenta, agrupar, GRUPOS } from './calculo.js';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.47', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.48', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -493,7 +493,9 @@ function htmlCalculadoTodos(emp, x, cols, años, desf) {
   let cuerpo = '';
   for (const y of años) {
     const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej: y, desfase: desf, origen: origenDe(emp, y) });
-    const filas = agrupar(r.filas, completas, tipoPer);
+    const grupos = GRUPOS[tipoPer] || GRUPOS.Meses;
+    // solo los periodos con movimientos de la cuenta: los meses vacíos no salen
+    const filas = agrupar(r.filas, completas, tipoPer).filter((fl, k) => grupos[k][1].some((m) => r.filas[m - 1].hay > 0));
     cuerpo += filas.map((fl) => `<tr><td>${esc(fl.etiqueta)} ${y}</td>${usadas.map(([c, i]) => `<td class="r${clsCol(c)}">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('');
   }
   return `<div class="scroll"><table class="t rcres"><colgroup><col style="width:${anch[x.c + '|p'] || 130}px">${usadas.map(([, i]) => `<col data-rcw="${esc(x.c)}|${i}" style="width:${anch[x.c + '|' + i] || 150}px">`).join('')}</colgroup><tr><th>Periodo<span class="rzc" data-rcz="p"></span></th>${usadas.map(([c, i]) => `<th class="r${clsCol(c)}">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small><span class="rzc" data-rcz="${i}"></span></th>`).join('')}</tr>${cuerpo}</table></div>`;
