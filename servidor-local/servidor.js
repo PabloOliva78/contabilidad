@@ -175,6 +175,12 @@ function crearServidor(raiz, opc = {}) {
       return fin(405, 'Método no permitido');
     }
 
+    // nombres de los archivos de una carpeta (la aplicación lo usa para coger sola los listados de FUNDAE)
+    if (u.pathname === '/api/lista') {
+      const d = resolver(raiz, u.searchParams.get('ruta'));
+      if (!d) return fin(400, 'Ruta no válida');
+      return fs.readdir(d, { withFileTypes: true }, (e, l) => json(200, e ? [] : l.filter((x) => x.isFile() && !/\.subiendo$/.test(x.name)).map((x) => x.name)));
+    }
     if (u.pathname !== '/api/doc') return fin(404, 'No existe');
     const ruta = u.searchParams.get('ruta'), abs = resolver(raiz, ruta);
     if (!abs) return fin(400, 'Ruta no válida');

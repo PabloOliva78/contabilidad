@@ -183,6 +183,18 @@ export async function leerDoc(ruta) {
   if (cfg.modo === 'supabase') return leerSupabase(ruta);
   return null;
 }
+// nombres de los archivos de una carpeta del almacén (solo servidor local o carpeta del equipo; en los demás modos, ninguno)
+export async function listarDocs(ruta) {
+  try {
+    if (cfg.modo === 'local') { const r = await fetch(`${baseLocal()}/api/lista?ruta=${encodeURIComponent(ruta)}`, { headers: cabLocal() }); return r.ok ? await r.json() : []; }
+    if (cfg.modo === 'carpeta') {
+      if (!raiz && !(await reconectarCarpeta(false))) return [];
+      let d = raiz; for (const p of ruta.split('/').filter(Boolean)) d = await d.getDirectoryHandle(p);
+      const out = []; for await (const [n, h] of d.entries()) if (h.kind === 'file') out.push(n); return out;
+    }
+  } catch { /* la carpeta todavía no existe */ }
+  return [];
+}
 export async function guardarEstadoRemoto(estado) {
   if (cfg.modo === 'local') return escribirLocal('_datos/estado.json', new Blob([JSON.stringify(estado)], { type: 'application/json' }));
   if (cfg.modo === 'carpeta') return guardarDoc('_datos/estado.json', new Blob([JSON.stringify(estado)], { type: 'application/json' }));

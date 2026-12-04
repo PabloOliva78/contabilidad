@@ -1,8 +1,9 @@
-import { leerXlsx } from './xlsx.js';
+﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel, causaExencion, tratamiento, paisDeNif, CAUSAS_EXENCION } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js?v=2';
 import * as AL from './almacen.js';
+import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes } from './resumenes.js';
@@ -24,7 +25,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.84', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.85', VERSION_FECHA = '04/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -377,6 +378,46 @@ function vNominas(modo) { // modo 'nom': hoja del mes por centros · modo 'cos':
   return modo === 'cos' ? `${barra}${t2}${t3}` : `${barra}${t1}${r ? htmlAsiento(r, listaCC, mesTxt) : ''}`;
 }
 const r2n = (x) => Math.round(x * 100) / 100;
+// ---- cursos bonificados (FUNDAE): los dos Excel (grupos formativos y costes) se dejan en <EMPRESA>/<EJERCICIO>/FUNDAE y se enlazan solos ----
+const rutaFundae = (emp, ej) => `${emp}/${ej}/FUNDAE`;
+// cursos de la empresa: une los listados de todos los archivos leídos y enlaza grupos con costes
+function cursosFundae(emp) {
+  const fich = Object.values(((estado.fundae || {})[emp] || {}).fich || {}), g = new Map(), c = new Map();
+  for (const f of fich) { if (f.tipo === 'grupos') f.filas.forEach((x) => g.set(x.cod, x)); else if (f.tipo === 'costes') f.filas.forEach((x) => c.set(x.cod, x)); }
+  return cursosBonificados([...g.values()], [...c.values()]);
+}
+// guarda en el estado lo leído de unos archivos .xls (y devuelve cuántos listados nuevos o cambiados había)
+async function aprenderFundae(emp, archivos) {
+  let n = 0; const f = (((estado.fundae ||= {})[emp] ||= {}).fich ||= {});
+  for (const [nombre, buf] of archivos) {
+    try { const l = leerListadoFundae(buf), firma = JSON.stringify(l.filas); if (!f[nombre] || JSON.stringify(f[nombre].filas) !== firma) { f[nombre] = { tipo: l.tipo, nif: l.nif || '', razon: l.razon || '', filas: l.filas }; n++; } }
+    catch (e) { toast(`${nombre}: ${e.message}`); }
+  }
+  if (n) await guardar();
+  return n;
+}
+// lee la carpeta FUNDAE del ejercicio (servidor local o carpeta del equipo) y coge lo que haya nuevo
+async function leerCarpetaFundae(emp, ej, avisar) {
+  if (!AL.activo()) { if (avisar) toast('Para leer una carpeta hay que conectar el almacenamiento (Ajustes › Almacenamiento). Mientras, arrastra los dos Excel aquí.'); return; }
+  const nombres = (await AL.listarDocs(rutaFundae(emp, ej))).filter((x) => /\.xls$/i.test(x)), lote = [];
+  for (const nom of nombres) { const b = await AL.leerDoc(`${rutaFundae(emp, ej)}/${nom}`); if (b) lote.push([nom, await b.arrayBuffer()]); }
+  const n = await aprenderFundae(emp, lote);
+  if (n) render(); else if (avisar) toast(nombres.length ? 'La carpeta está al día' : `No hay archivos .xls en ${rutaFundae(emp, ej)}`);
+}
+async function subirFundae(emp, ej, ficheros) {
+  const lote = []; for (const f of ficheros) lote.push([f.name, await f.arrayBuffer()]);
+  const n = await aprenderFundae(emp, lote);
+  if (AL.activo()) for (const f of ficheros) { try { await AL.guardarDoc(`${rutaFundae(emp, ej)}/${f.name}`, f); } catch (e) { toast('No se pudo guardar en la carpeta: ' + e.message); } }
+  if (n) { toast('Listados de FUNDAE leídos'); render(); }
+}
+function panelFundae(ej, cursos) {
+  const sitio = AL.activo() && ['local', 'carpeta'].includes(AL.cfg.modo) ? `<b>${esc(rutaFundae(S.empresa, ej))}</b> (dentro de la carpeta de documentos, ${esc(AL.RUTA_ONEDRIVE)})` : `<b>${esc(rutaFundae(S.empresa, ej))}</b> de la carpeta de documentos cuando conectes el almacenamiento`;
+  const total = r2n(cursos.reduce((s, c) => s + c.coste, 0));
+  return `<h3>Cursos bonificados · FUNDAE</h3>
+    <div class="muted">Deja los dos Excel de FUNDAE (<i>Listado de grupos formativos</i> y <i>Listado de costes</i>) en ${sitio}: se leen solos al abrir esta pestaña, se enlazan por el código del grupo (AAFF/Grupo) y cada curso se pone en el mes en que termina. También puedes arrastrarlos aquí.</div>
+    <div id="dropFundae" class="drop">Arrastra aquí los .xls de FUNDAE o <button class="btn p" id="fundaeElegir">Elegir archivos</button> <button class="btn" id="fundaeLeer">Leer la carpeta ahora</button><input id="fundaeFile" type="file" accept=".xls" multiple hidden></div>
+    ${cursos.length ? `<div class="scroll"><table class="t"><tr><th>Mes</th><th>Grupo</th><th>Curso</th><th>Inicio</th><th>Fin</th><th class="r">Coste bonificado</th></tr>${cursos.map((c) => `<tr><td>${MESES[+c.mes.slice(5) - 1]}</td><td>${esc(c.cod)}</td><td>${esc(c.nombre)}</td><td>${esc(fechaES(c.inicio))}</td><td>${esc(fechaES(c.fin))}</td><td class="r">${fmt(c.coste)}</td></tr>`).join('')}<tr class="nb"><td><b>Total ${ej}</b></td><td></td><td></td><td></td><td></td><td class="r"><b>${fmt(total)}</b></td></tr></table></div>` : `<div class="muted">Todavía no hay cursos de FUNDAE de ${ej}.</div>`}`;
+}
 // Conciliación de la Seguridad Social: lo contabilizado en el HABER de la 4760.01 menos lo que la gestoría descuenta (IT de los trabajadores de ese mes y cursos bonificados) debe coincidir con lo pagado (DEBE de la 4760.01 del mes siguiente)
 function vConciliacionSS() {
   if (!S.empresa) return '<div class="warn">Elige una empresa.</div>';
@@ -385,6 +426,10 @@ function vConciliacionSS() {
   if (!años.length) return '<div class="warn">No hay movimientos de la 4760.01 ni nóminas de esta empresa: importa el mayor (Cuentas contables) y las nóminas.</div>';
   const ej = años.includes(+S.ssConEj) ? +S.ssConEj : años[años.length - 1];
   const man = (e.ssConc || {});
+  // cursos bonificados de FUNDAE: se lee la carpeta una vez por sesión al abrir esta pestaña
+  const clF = `${S.empresa}|${ej}`; (S.fundaeLeido ||= {}); if (!S.fundaeLeido[clF]) { S.fundaeLeido[clF] = 1; setTimeout(() => leerCarpetaFundae(S.empresa, ej, false).catch(() => {}), 0); }
+  const cursos = cursosFundae(S.empresa).filter((c) => c.mes.startsWith(String(ej))), bonFund = {};
+  for (const c of cursos) bonFund[c.mes] = r2n((bonFund[c.mes] || 0) + c.coste);
   const suma = (anio, mes, lado) => r2n(movs.filter((m) => String(m.fecha).slice(0, 7) === `${anio}-${String(mes).padStart(2, '0')}`).reduce((s, m) => s + (lado === 'h' ? m.haber : m.debe), 0));
   const nomina = (mes) => { const r = (estado.nominas || {})[`${S.empresa}|${ej}-${String(mes).padStart(2, '0')}`]; return r ? r2n((tot(r, 'totss') || 0) + (tot(r, 'ss') || 0)) : null; };
   const num = (v) => (v === null || v === undefined || v === '' ? null : v);
@@ -393,7 +438,7 @@ function vConciliacionSS() {
   const filas = MESES.map((n, i) => {
     const m = i + 1, k = `${ej}-${String(m).padStart(2, '0')}`, x = man[k] || {};
     const cont = suma(ej, m, 'h'), nom = nomina(m), pag = m === 12 ? suma(ej + 1, 1, 'd') : suma(ej, m + 1, 'd');
-    const it = num(x.it), bon = num(x.bon);
+    const it = num(x.it), bon = num(x.bon) !== null ? num(x.bon) : (bonFund[k] || null); // lo escrito a mano manda; si no, los cursos de FUNDAE de ese mes
     const esperado = r2n(cont - (it || 0) - (bon || 0));
     return `<tr><td>${n}</td><td class="r">${cont ? fmt(cont) : celda(null)}</td><td class="r">${pag ? fmt(pag) : celda(null)}</td>
       <td class="in"><input class="r" data-sscon="it" data-m="${k}" value="${it === null ? '' : fmt(it)}" placeholder="-" size="11"></td><td class="in"><input class="r" data-sscon="bon" data-m="${k}" value="${bon === null ? '' : fmt(bon)}" placeholder="-" size="11"></td>
@@ -407,9 +452,9 @@ function vConciliacionSS() {
   return `<div class="bar noprint">Ejercicio <select id="ssConEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
     <span class="muted">${movs.length} movimientos de la 4760.01 · el pago de un mes se busca en el DEBE del mes siguiente</span></div>
     <div class="scroll"><table class="t"><tr><th>Mes</th><th class="r">Contabilizado<small class="sub">haber 4760.01</small></th><th class="r">PAGOS SS<small class="sub">debe 4760.01 del mes siguiente</small></th>
-      <th class="r">IT descontada en el RLC<small class="sub">incapacidad temporal · gestoría · lo escribes tú</small></th><th class="r">Bonificaciones<small class="sub">cursos · grupo 7 · lo escribes tú</small></th>
+      <th class="r">IT descontada en el RLC<small class="sub">incapacidad temporal · gestoría · lo escribes tú</small></th><th class="r">Bonificaciones<small class="sub">cursos FUNDAE · se rellena sola · puedes cambiarla</small></th>
       <th class="r">A pagar<small class="sub">contabilizado − IT − bonif.</small></th><th class="r">Diferencia<small class="sub">PAGOS SS − a pagar</small></th></tr>${filas}</table></div>
-    <div class="muted">La gestoría descuenta en el pago la IT (incapacidad temporal) de los trabajadores de ese mes y los cursos bonificados, que en contabilidad van como subvenciones recibidas (grupo 7). Lo que escribes en IT y Bonificaciones se guarda con los datos de la empresa.</div>${asientoIT}`;
+    <div class="muted">La gestoría descuenta en el pago la IT (incapacidad temporal) de los trabajadores de ese mes y los cursos bonificados, que en contabilidad van como subvenciones recibidas (grupo 7). Lo que escribes en IT y Bonificaciones se guarda con los datos de la empresa.</div>${asientoIT}${panelFundae(ej, cursos)}`;
 }
 function vSeguridadSocial() {
   return `<h2>Seguridad Social${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ss', SS_TABS, S.ssTab, 'data-ss')}${S.ssTab === 'con' ? vConciliacionSS() : S.ssTab === 'nom' ? vNominas('nom') : vNominas('cos')}`;
@@ -1306,6 +1351,15 @@ function enlazar() {
     };
   }
   on('#ssConEj', 'onchange', (ev) => { S.ssConEj = ev.target.value; render(); });
+  if ($('#dropFundae')) {
+    const ejF = () => +($('#ssConEj') || {}).value || new Date().getFullYear(), dz = $('#dropFundae');
+    on('#fundaeElegir', 'onclick', () => $('#fundaeFile').click());
+    on('#fundaeFile', 'onchange', (ev) => subirFundae(S.empresa, ejF(), [...ev.target.files]));
+    on('#fundaeLeer', 'onclick', () => leerCarpetaFundae(S.empresa, ejF(), true));
+    dz.ondragover = (ev) => { ev.preventDefault(); dz.classList.add('over'); };
+    dz.ondragleave = () => dz.classList.remove('over');
+    dz.ondrop = (ev) => { ev.preventDefault(); dz.classList.remove('over'); subirFundae(S.empresa, ejF(), [...ev.dataTransfer.files].filter((f) => /\.xls$/i.test(f.name))); };
+  }
   on('#asiITCopiar', 'onclick', async () => { try { await navigator.clipboard.writeText(S.asientoIT || ''); toast('Asiento de la IT copiado: mes, cuenta, descripción, debe y haber'); } catch { toast('No se pudo copiar'); } });
   A.querySelectorAll('[data-sscon]').forEach((i) => (i.onchange = async () => {
     const t = i.value.trim(), n = t === '' ? null : parseFloat(t.replace(/\./g, '').replace(',', '.'));
