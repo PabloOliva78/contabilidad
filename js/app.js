@@ -24,7 +24,7 @@ export const fmt = (n) => {
 };
 const fmtN = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
 
-const VERSION = '2.28', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
+const VERSION = '2.29', VERSION_FECHA = '03/12/2026'; // subir con cada publicación (y el ?v= de index.html)
 // IBAN: formato y dígitos de control (módulo 97)
 const ibanValido = (s) => /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s) && (BigInt([...(s.slice(4) + s.slice(0, 4))].map((ch) => (/[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : ch)).join('')) % 97n === 1n);
 // Periodos que puede usar el resumen contable de una cuenta (primera columna)
@@ -478,6 +478,15 @@ function htmlCalculado(emp, x, cols, ej, desf) {
   return `<details class="rcalc" open><summary>Resumen calculado · ${esc(x.c)} · ejercicio ${ej} · ${esc(tipoPer.toLowerCase())}</summary>${ap}<div class="scroll"><table class="t"><tr><th>Periodo</th>${usadas.map(([c, i]) => `<th class="r">${esc(c.nom || 'Col. ' + (i + 1))}<small class="sub">${esc(c.tipo)}</small></th>`).join('')}</tr>
     ${filas.map((fl) => `<tr><td>${esc(fl.etiqueta)}</td>${usadas.map(([, i]) => `<td class="r">${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}
     ${conTotal ? `<tr class="nb"><td><b>Total / saldo final</b></td>${usadas.map(([, i]) => `<td class="r"><b>${f(r.total[i])}</b></td>`).join('')}</tr>` : ''}</table></div></details>`;
+}// miniatura del resumen calculado de una cuenta (hasta 5 columnas, los 12 meses y el total) para verlo de un vistazo en la lista
+function htmlMini(emp, x, cols, ej, desf) {
+  const usadas = cols.map((c, i) => [c, i]).filter(([c]) => c && c.tipo).slice(0, 5);
+  if (!usadas.length) return '<div class="mini vacio">Sin resumen</div>';
+  const completas = Array.from({ length: 12 }, (_, i) => cols[i] || {});
+  const r = calcularCuenta({ movs: movsDe(emp, x.c), cols: completas, sigla: emp, ej, desfase: desf, origen: origenDe(emp, ej) });
+  const f = (v) => (v === null || v === undefined ? '–' : fmt(v));
+  const M = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  return `<div class="mini"><table><tr><th></th>${usadas.map(([c, i]) => `<th>${esc((c.nom || 'Col. ' + (i + 1)).slice(0, 11))}</th>`).join('')}</tr>${r.filas.map((fl, k) => `<tr><td>${M[k]}</td>${usadas.map(([, i]) => `<td>${f(fl.vals[i])}</td>`).join('')}</tr>`).join('')}<tr class="nb"><td>Total</td>${usadas.map(([, i]) => `<td>${f(r.total[i])}</td>`).join('')}</tr></table></div>`;
 }// Impuestos que se pueden elegir como origen del importe de una columna (se pueden añadir más con «+ Nuevo impuesto…»)
 const IMPUESTOS_BASE = ['IVA devengado (303 · casilla 27)', 'IVA deducible (303 · casilla 45)', 'Resultado IVA (303 · casilla 46)', 'IVA de aduanas (303 · casilla 77)', 'IRPF · retenciones del trabajo (111 · 03+06)', 'IRPF · retenciones profesionales (111 · 09)', 'IRPF · retenciones de alquileres (115)', 'IRPF · retenciones de capital mobiliario (123)', 'Impuesto sobre Sociedades (200)', 'Pagos fraccionados del Impuesto sobre Sociedades (202)', 'Operaciones intracomunitarias (349)', 'Impuesto de envases de plástico (592)', 'Impuesto sobre la producción de energía eléctrica (583)', 'Seguridad Social a cargo de la empresa', 'Seguridad Social descontada al trabajador'];
 const ROLES_TXT = { admin: 'Administrador: todo, incluidos usuarios y almacenamiento', contable: 'Contable: ve y modifica datos y documentos', consulta: 'Consulta: solo ve y consulta, no modifica nada' };
@@ -581,7 +590,7 @@ function vEmpresaPag() {
       <div class="rcdes">Mes del importe: <select data-rd="${esc(x.c)}"><option value="0" ${desf === 0 ? 'selected' : ''}>el de la liquidación del mismo mes</option><option value="-1" ${desf === -1 ? 'selected' : ''}>el de la liquidación del mes anterior (el pago se hace al mes siguiente)</option></select>
        <span class="muted" data-rdl="${esc(x.c)}">${mesDesfasado(S.sel, desf) ? `· para ${esc(periodoES(S.sel))} se toma ${esc(mesES(mesDesfasado(S.sel, desf)))}` : ''}</span></div>${S.empresa ? htmlCalculado(S.empresa, x, rc, ejercicioCalculo(S.empresa), desf) : ''}</details>`;
     };
-    const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>${resumen(x)}</div>`;
+    const lab = (x) => `<div class="ctaBlk" data-txt="${esc((x.c + ' ' + x.n).toLowerCase())}"><div class="ctaTop"><label class="cta"><input type="checkbox" data-cta="${esc(x.c)}" ${sel[x.c] ? 'checked' : ''}> <b>${esc(x.c)}</b> ${esc(x.n)}${x.propia ? ' <em>(propia)</em>' : ''}</label>${htmlMini(S.empresa, x, (e.resumen || {})[x.c] || [], ejercicioCalculo(S.empresa), desfaseDe(e, x.c))}</div>${resumen(x)}</div>`;
     const grupos = `<details class="grp" open><summary><b>Cuentas D365 FO</b> <span class="muted">· <span data-gcount="d">${nSel}</span> de ${todas.length} marcadas</span></summary><div class="ctas">${todas.map(lab).join('')}</div></details>`;
     const ejCalc = ejercicioCalculo(S.empresa), añosCalc = [...new Set([ejCalc, new Date().getFullYear(), ...Object.values((estado.mayor || {})[S.empresa] || {}).map((m) => +m.f.slice(0, 4))])].sort();
     const barraMayor = `<div class="bar noprint"><button class="btn p" id="mayorElegir">Importar mayor (PDF de D365)</button><input id="mayorFile" type="file" accept="application/pdf" multiple hidden>

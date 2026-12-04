@@ -505,3 +505,15 @@ table.libro td { padding-top: 4px; padding-bottom: 4px; }
 .ctasplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .ctasext .scroll { max-height: 70vh; overflow: auto; }
 @media (max-width: 1100px) { .ctasplit { grid-template-columns: minmax(0, 1fr); } }
+
+/* miniatura del resumen calculado junto a cada cuenta */
+.ctaTop { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.mini { flex: 0 1 auto; width: 300px; max-width: 46%; min-width: 0; overflow-x: auto; border: 1.5px solid #000066; border-radius: 8px; overflow: hidden; font-size: 9px; line-height: 1.15; background: #fff; }
+.mini table { width: 100%; border-collapse: collapse; }
+.mini th, .mini td { padding: 1px 4px; text-align: right; font-weight: 400; border-right: 1px solid #9aa6c4; white-space: nowrap; }
+.mini th { background: #ffffcc; border-bottom: 1px solid #000066; }
+.mini td:first-child, .mini th:first-child { text-align: left; }
+.mini th:last-child, .mini td:last-child { border-right: 0; }
+.mini tr.nb td { background: #ccffcc; border-top: 1px solid #000066; }
+.mini.vacio { border-style: dashed; border-color: #9aa6c4; padding: 14px 8px; text-align: center; font-size: 11px; width: 160px; }
+@media (max-width: 800px) { .ctaTop { flex-direction: column; } .mini { width: 100%; } }
