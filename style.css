@@ -838,7 +838,7 @@ table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,t
 *, *::before, *::after { font-style: normal !important; }
 
 /* medidor de carga de archivos */
-#progCarga { position: fixed; left: 14px; bottom: 14px; z-index: 9999; width: 250px; padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid #cfe6f5; box-shadow: 0 4px 18px rgba(11,23,54,.22); color: #153e66; }
+#progCarga { position: fixed; right: 14px; bottom: 14px; z-index: 9999; width: 250px; padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid #cfe6f5; box-shadow: 0 4px 18px rgba(11,23,54,.22); color: #153e66; }
 #progCarga .prog-t { font-size: 14px; text-align: center; }
 #progCarga .prog-b { height: 9px; border-radius: 50px; background: #e3edf4; overflow: hidden; margin-top: 6px; }
 #progCarga .prog-b i { display: block; height: 100%; background: #153e66; border-radius: 50px; transition: width .2s; }
