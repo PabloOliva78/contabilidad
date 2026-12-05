@@ -769,3 +769,7 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .modbar a { border-color: #9bbf3f; }
 .modbar a:hover { background: #f3fadf; }
 .modbar a.on { background: #153e66; color: #fff; border-color: #153e66; }
+
+/* Todas las píldoras del Panel, del mismo tamaño */
+.dash-g { grid-template-columns: repeat(auto-fill, 210px); align-items: stretch; }
+.dash-c { box-sizing: border-box; width: 210px; height: 128px; overflow: hidden; }

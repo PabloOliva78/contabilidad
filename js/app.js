@@ -513,22 +513,22 @@ function vPanel() {
   } catch { /* sin datos suficientes */ }
   const tarjeta = (go, tit, cuerpo, cls = '') => `<div class="dash-c${cls}" data-go="${go}"><div class="dash-t">${esc(tit)}</div>${cuerpo}</div>`;
   // 1) impuestos del periodo
-  const MODS = [['111', 'Modelo 111', ['03', '06', '09']], ['115', 'Modelo 115', ['03']], ['123', 'Modelo 123', ['09']], ['303', 'Modelo 303', ['46']], ['349', 'Modelo 349', ['02']], ['592', 'Modelo 592', ['08']], ['INTRASTAT', 'Intrastat', ['EXP', 'INT']]];
-  const presM = {}; MODS.forEach(([m, , cl]) => { presM[m] = pres(m, cl); });
+  const MODS = [['111', 'Modelo 111', ['03', '06', '09']], ['115', 'Modelo 115', ['03']], ['123', 'Modelo 123', ['09']], ['303', 'Modelo 303', ['46']], ['349', 'Modelo 349', ['02']], ['592', 'Modelo 592', ['08']], ['INTRASTAT', 'Intrastat · Exportaciones UE', ['EXP'], 'INTRASTAT'], ['INTRASTAT_IMP', 'Intrastat · Importaciones UE', ['INT'], 'INTRASTAT']];
+  const presM = {}; MODS.forEach(([m, , cl, r0]) => { presM[m] = pres(r0 || m, cl); });
   // obligatorio = lo que la empresa presenta según Empresa › Liquidaciones
   const cfg = (k) => e['liq_' + k], obligatorio = (m) => { const v = cfg(m === 'INTRASTAT' ? 'Intrastat' : m); return !!v && v !== 'No presenta' && v !== 'Solo si hay datos'; };
-  const imps = MODS.filter(([m]) => ['111', '115', '303'].includes(m) || obligatorio(m) || historia(m) || hay(calc[m]) && Math.abs(calc[m]) > 0.005).map(([m, tit]) => {
-    const c = calc[m], pr = presM[m], info = m === '349' || m === 'INTRASTAT', val = hay(c) ? c : pr;
+  const imps = MODS.filter(([m, , , r0]) => ['111', '115', '303'].includes(m) || obligatorio(r0 || m) || historia(r0 || m) || hay(calc[m]) && Math.abs(calc[m]) > 0.005).map(([m, tit, , r0]) => {
+    const real = r0 || m, c = calc[m], pr = presM[m], info = m === '349' || real === 'INTRASTAT', val = hay(c) ? c : pr;
     const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
-    const cu = !presentado(m) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado y coincide') : ko(`Presentado ${g(pr)}`);
-    return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(m) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(m) ? ' dash-rojo' : pr !== null && hay(c) ? ' dash-amarillo' : '');
+    const cu = !presentado(real) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado y coincide') : ko(`Presentado ${g(pr)}`);
+    return tarjeta('autoliq|modelo|' + real, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(real) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(real) ? ' dash-rojo' : pr !== null && hay(c) ? ' dash-amarillo' : '');
   });
   // los demás modelos, solo en el mes que les toca: 180, 190 y 193 en diciembre; 200 en junio; 232 y 583 en noviembre; 202 en marzo (1P), septiembre (2P) y noviembre (3P); SII cada mes
   {
     const regs = (m, y, per) => (e.presentadas || []).filter((p) => p.modelo === m && ejPer(p).ej === String(y) && (!per || String(ejPer(p).per).toUpperCase() === per));
     const suma = (rs) => (rs.length ? r2n(rs.reduce((s, p) => s + (p.importe || 0), 0)) : null);
     const enMes = (n) => meses.some((x) => +x.slice(5) === n);
-    [['180', 12], ['190', 12], ['193', 12], ['200', 6], ['232', 11]].forEach(([m, mes]) => {
+    [['180', 12], ['190', 12], ['193', 12], ['200', 6], ['232', 10]].forEach(([m, mes]) => {
       if (!enMes(mes)) return; const pr = regs(m, ej - 1); if (cfg(m) !== 'Anual' && !pr.length) return;
       const info = m !== '200', imp = m === '200' ? importeItem(emp, { m, ejOrigen: ej - 1 }) : null, pimp = suma(pr), val = hay(imp) && !Number.isNaN(imp) ? imp : pimp;
       const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
@@ -540,7 +540,7 @@ function vPanel() {
       if (!enMes(mes)) return; const pr = regs('202', ej, k); if (cfg('202_' + k) !== 'Presenta' && !pr.length) return;
       imps.push(tarjeta('autoliq|modelo|202', `Modelo 202 · ${k}/${ej}`, `<div class="dash-v">${g(suma(pr))}</div><div class="dash-s">Pago fraccionado</div><div class="dash-s">${pr.length ? ok('Presentado') : nd('Sin presentar')}</div>`, pr.length ? ' dash-verde' : ' dash-rojo'));
     });
-    if (enMes(11)) {
+    if (enMes(10)) {
       const k583 = [['3T', ej, '3T'], ['0A', ej - 1, '0A']].filter(([k]) => cfg('583_' + k) === 'Presenta'), r583 = regs('583', ej, '3T').concat(regs('583', ej - 1, '0A'));
       if (k583.length || r583.length) { const hechos = k583.filter(([, y, per]) => regs('583', y, per).length).length;
         imps.push(tarjeta('autoliq|modelo|583', `Modelo 583 · ${ej}`, `<div class="dash-v">${g(suma(r583))}</div><div class="dash-s">3T y anual</div><div class="dash-s">${hechos < k583.length ? nd(`${hechos} de ${k583.length} presentados`) : ok('Todos presentados')}</div>`, hechos < k583.length ? ' dash-rojo' : ' dash-verde')); }
