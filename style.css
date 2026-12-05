@@ -648,3 +648,5 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 /* Titulos de la informacion de la AEAT: como las etiquetas de los campos de la ficha (sin cursiva ni tamano grande) */
 .cens-aeat > h3 { font-style: normal !important; font-size: 14px !important; letter-spacing: 0; margin: 12px 0 6px; }
 .cens-aeat > h3:first-child { margin-top: 0; }
+
+.cens-aeat .cens-item + .cens-item { border-top: 1px solid #cfe6f5; padding-top: .7rem; margin-top: .7rem; }
