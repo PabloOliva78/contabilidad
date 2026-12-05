@@ -635,5 +635,9 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cens-aeat table.cens-kv th { width: 34%; text-align: left; }
 .cens-aeat table.cens-kv td { text-align: left; }
 .cens-aeat tr.cens-sec td { background: #FFFFCC; color: #153e66; text-align: left; }
-.cens-aeat h3 { margin: .9rem 0 .4rem; }
+.cens-aeat > h3:not(:first-child) { margin-top: 1rem; }
 .cens-aeat .drop { margin-bottom: .6rem; }
+
+.cens-aeat .cens-wrap { overflow-x: auto; margin-bottom: .6rem; }
+
+.cens-aeat table.cens-kv th { background: #FFFFCC; }

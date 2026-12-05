@@ -1029,7 +1029,7 @@ const CEN_SUBS = [['censo', 'Datos censales'], ['act', 'Relación de actividades
 function vCensoAeat(e) {
   const A = e.aeat || {}, sub = S.cenSub || 'censo';
   const kv = (tit, filas) => `<h3>${esc(tit)}</h3><table class="dash-tab cens-kv"><tbody>${filas.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v ?? '')}</td></tr>`).join('')}</tbody></table>`;
-  const tb = (cols, filas, dcha = []) => `<div class="wrap"><table class="dash-tab"><thead><tr>${cols.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((v, i) => `<td${dcha.includes(i) ? ' class="n"' : ''}>${esc(v ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const tb = (cols, filas, dcha = []) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((v, i) => `<td${dcha.includes(i) ? ' class="n"' : ''}>${esc(v ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const sinDatos = '<p class="muted">Sin datos: suelta el PDF correspondiente de la Sede de la AEAT.</p>';
   const dom = (d = {}, rc) => [['Dirección', d.direccion], ['Tipo vía', d.tipoVia], ['Nombre vía', d.nombreVia], ['Tipo de número', d.tipoNumero], ['Número', d.numero], ['Complemento domicilio', d.complemento],
     ...(rc ? [['Referencia catastral', d.refCatastral], ['Indicador de referencia catastral', d.indicadorRc]] : []), ['Código postal', d.cp], ['Municipio', d.municipio], ['Provincia', d.provincia]];
@@ -1041,7 +1041,7 @@ function vCensoAeat(e) {
     act: () => (A.actividades ? tb(['Sección', 'Epígrafe', 'Denominación', 'Estado', 'F. inicio'], A.actividades.map((a) => [a.seccion, a.epigrafe, a.denominacion, a.estado, feES(a.desde)])) : sinDatos),
     sit: () => {
       if (A.situacionFull) { let sec = ''; const fs = A.situacionFull.filas.map((r) => { const cab = r.seccion !== sec ? `<tr class="cens-sec"><td colspan="4">${esc((sec = r.seccion))}</td></tr>` : ''; return `${cab}<tr><td class="n">${esc(r.casilla)}</td><td>${esc(r.concepto)}</td><td>${esc(r.marca)}</td><td>${esc(r.fecha)}</td></tr>`; }).join('');
-        return `<p>Estado situación tributaria: ${esc(A.situacionFull.estado)}</p><div class="wrap"><table class="dash-tab"><thead><tr><th>Casilla</th><th>Concepto</th><th>Marcado / situación</th><th>Fecha</th></tr></thead><tbody>${fs}</tbody></table></div><p class="muted">Solo las casillas marcadas en la declaración censal.</p>`; }
+        return `<p>Estado situación tributaria: ${esc(A.situacionFull.estado)}</p><div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Casilla</th><th>Concepto</th><th>Marcado / situación</th><th>Fecha</th></tr></thead><tbody>${fs}</tbody></table></div><p class="muted">Solo las casillas marcadas en la declaración censal.</p>`; }
       return s ? kv('Situación tributaria (resumen)', [['Régimen de IVA', s.regimen_iva], ['% provisional de deducción', s.deduccion], ['Cierre del ejercicio (IS)', s.cierre], ['Pagos fraccionados IS (art. 40.3)', s.pagos_frac], ['Retenciones (modelos)', s.retenciones]]) : sinDatos;
     },
     soc: () => { if (!A.participes) return sinDatos; const alta = A.participes.filter((p) => p.estado === 'Alta').reduce((a, p) => a + p.pct, 0);
@@ -1049,7 +1049,7 @@ function vCensoAeat(e) {
     obl: () => (A.obligaciones ? tb(['Descripción de la obligación', 'Periodicidad', 'F. alta efec.', 'F. baja efec.', 'F. últ. modif.', 'Estado'], A.obligaciones.map((o) => [o.descripcion, o.periodicidad, feES(o.alta), feES(o.baja), feES(o.modif), o.estado])) : sinDatos),
     rep: () => (A.representantes ? tb(['NIF', 'Apellidos y nombre', 'Situación', 'Tipo de representación', 'Fecha última modificación'], A.representantes.map((x) => [x.nif, x.nombre, x.situacion, x.tipo, `${feES(x.fecha)} ${x.hora || ''}`.trim()])) : sinDatos),
   }[sub]();
-  return `<div class="card cens-aeat"><h3 style="margin-top:0">Información tributaria · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+  return `<div class="dsec cens-aeat"><h3>Información tributaria · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
     <div class="drop noprint" id="dropAeat">Suelta aquí los <b>PDF de la Sede de la AEAT</b> (uno o varios) o <button class="btn p" id="aeatElegir">Elegir PDF</button><input id="aeatFile" type="file" accept="application/pdf" multiple hidden></div>
     <div class="tb" data-grupo="censaeat">${CEN_SUBS.map(([id, t]) => `<a data-cens="${id}" class="${id === sub ? 'on' : ''}">${t}</a>`).join('')}<span class="ln"></span></div>${cuerpo}</div>`;
 }
