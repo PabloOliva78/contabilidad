@@ -2010,6 +2010,7 @@ function dibujarGlobos() {
 }
 function postRender() {
   const pintaRes = () => { aplicarAnchosRes(); dibujarGlobos(); };
+  if (PROG.activo) pintarProg(); // el repintado de la pantalla recrea la botonera: la barra se vuelve a poner dentro
   requestAnimationFrame(pintaRes); if (document.fonts && document.fonts.ready) document.fonts.ready.then(pintaRes);
   setTimeout(avisoEmergente, 400);
   const clave = [S.vista, S.modelo, S.libro, S.sel, S.empresa].join('|');
@@ -2081,7 +2082,9 @@ const PROG = { total: 0, hecho: 0, activo: false, n: 0, nombre: '' };
 function pintarProg() {
   let el = document.getElementById('progCarga');
   if (!PROG.activo) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'progCarga'; el.className = 'noprint'; document.body.appendChild(el); }
+  const nav = document.querySelector('.nav'); // dentro de la botonera de la izquierda; si no hay (pantalla de entrada), flotante abajo
+  if (el && nav && el.parentNode !== nav) { el.remove(); el = null; }
+  if (!el) { el = document.createElement('div'); el.id = 'progCarga'; el.className = 'noprint' + (nav ? '' : ' flota'); (nav || document.body).appendChild(el); }
   const pc = PROG.total ? Math.round((PROG.hecho / PROG.total) * 100) : 100, fin = PROG.hecho >= PROG.total;
   el.innerHTML = `<div class="prog-t">${fin ? '✔ Archivos procesados' : `Procesando ${Math.min(PROG.hecho + 1, PROG.total)} de ${PROG.total}`} · <b>${pc} %</b></div><div class="prog-b"><i style="width:${pc}%"></i></div>${fin ? '' : `<div class="prog-n">${esc(PROG.nombre)}</div>`}`;
 }
