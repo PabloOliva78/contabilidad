@@ -244,10 +244,10 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
-const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['conc', 'Conciliaciones'], ['adm', 'Calendario Fiscal']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], conc: ['cfis', 'ccon'], adm: ['empresa', 'admin'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Administración', '']];
+const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1264,7 +1264,7 @@ function avisoVencimientos() {
   const diaES = (f) => { const [y, m, d] = f.split('-').map(Number); return `${d} de ${MES_ES[m - 1]}`; };
   const fila = (x) => { const n = Math.round((new Date(x.f) - new Date(hoyS)) / 864e5), imp = importeItem(emp, x), cuando = n < 0 ? `venció hace ${-n} día${n === -1 ? '' : 's'}` : n === 0 ? 'vence hoy' : `vence en ${n} día${n === 1 ? '' : 's'}`;
     return `<li class="${n < 0 ? 'venc' : ''}" data-go="${irM(x.m)}"><b>Modelo ${esc(x.m)}</b> · ${esc(x.per)} · ${esc(diaES(x.f))} (${cuando}) · importe ${imp === null || Number.isNaN(imp) ? 'sin calcular' : fmt(imp) + ' €'}${imp !== null && !Number.isNaN(imp) ? (imp > 0.005 ? ' · a pagar' : imp < -0.005 ? ' · a compensar' : ' · negativa') : ''}</li>`; };
-  return `<div class="aviso-venc noprint"><b>⚠ Vencimientos próximos · ${esc(emp)}</b><ul>${lista.slice(0, 8).map(fila).join('')}</ul>${lista.length > 8 ? `<div>y ${lista.length - 8} más: ábrelos en Administración › Calendario fiscal.</div>` : ''}</div>`;
+  return `<div class="aviso-venc noprint"><b>⚠ Vencimientos próximos · ${esc(emp)}</b><ul>${lista.slice(0, 8).map(fila).join('')}</ul>${lista.length > 8 ? `<div>y ${lista.length - 8} más: ábrelos en Administración › Calendario Fiscal.</div>` : ''}</div>`;
 }
 // Aviso emergente en el centro de la pantalla: una vez al día por empresa, antes de que venza algo
 function avisoEmergente() {
@@ -1327,7 +1327,7 @@ async function cargarCalAeat(files) {
 }
 function vAdmin() {
   const emp = S.empresa, tab = S.admTab || 'cal';
-  return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
+  return `<h2>Calendario Fiscal${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
 }
 // ---------- Retenciones: las que soporta la empresa (R.I.ALQ y R.I.INT) y las que practica (modelos 111, 115 y 123) ----------
 const RET_TABS = [['sop', 'Soportadas'], ['prac', 'Practicadas'], ['lis', 'Listado retenciones']];
@@ -1491,7 +1491,53 @@ function vIntrastat(emp, e, ej, soloConc) {
 }
 // ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
 const CF_TABS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['siiE', 'SII emitidas'], ['siiR', 'SII recibidas'], ['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
-const CC_TABS = [['ss', 'Seguridad Social'], ['cruce', 'Cruce facturas del grupo']];
+const CC_TABS = [['ss', 'Seguridad Social'], ['cuimp', 'Cuentas - Impuestos'], ['cruce', 'Cruce facturas del grupo']];
+// Saldo de cada cuenta de impuestos (47x) a fin del periodo elegido frente al importe presentado en su modelo
+function vCuentasImp(ej) {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  if (!hayMayor(emp)) return '<div class="warn">No hay mayor cargado de esta empresa: importa el mayor en Cuentas contables.</div>';
+  const mt = /^(\d{4})-T(\d)$/.exec(S.sel || ''), mm = /^(\d{4})-(\d{2})$/.exec(S.sel || '');
+  const m1 = mt ? +mt[2] * 3 : mm ? +mm[2] : 12, txt = mt ? `${mt[2]}T` : mm ? MESES[m1 - 1] : 'todo el ejercicio';
+  const corte = `${ej}-${String(m1).padStart(2, '0')}-31`, idx = crearIndice(e.presentadas || []), pyme = e.tipo === 'PYME';
+  // periodo del modelo a fin del periodo: PYME → último trimestre cerrado (si aún no hay, el 4T del año anterior); resto → el mes
+  const [y, m] = pyme ? (m1 >= 3 ? [ej, Math.floor(m1 / 3) * 3] : [ej - 1, 12]) : [ej, m1];
+  const cas = (mod, ...k) => { const c = casillasMes(idx, mod, y, m); if (!c) return null; const v = k.map((x) => c[x]).filter((x) => typeof x === 'number'); return v.length ? r2n(v.reduce((a, b) => a + b, 0)) : null; };
+  const suma = (a, b) => (a === null && b === null ? null : r2n((a || 0) + (b || 0)));
+  const todas = Object.values((estado.mayor || {})[emp] || {}).map((x) => x.c);
+  const tiene03 = todas.some((c) => String(c).startsWith('4751.03'));
+  const pr = (mod, ejx) => (e.presentadas || []).filter((p) => p.modelo === mod && ejPer(p).ej === String(ejx));
+  const p200 = pr('200', ej - 1), r200 = p200.length ? r2n(p200.reduce((s, p) => s + (+p.importe || 0), 0)) : null;
+  const p202 = [['1P', 4], ['2P', 10], ['3P', 12]].filter(([, mm2]) => m1 >= mm2).map(([p]) => pr('202', ej).filter((x) => String(ejPer(x).per).toUpperCase() === p));
+  const v202 = !p202.length ? 0 : p202.some((a) => !a.length) ? null : r2n(p202.flat().reduce((s, p) => s + (+p.importe || 0), 0));
+  const liq = cas('303', '71'), c87 = cas('303', '87');
+  // [prefijo de cuenta, descripción, modelo, lado D/H, importe del modelo]
+  const DEF = [
+    ['4700', 'H.P. deudora por IVA · a compensar', 'MODELO 303 IVA A COMPENSAR', 'D', liq === null && c87 === null ? null : r2n((c87 || 0) + (m1 === 12 && liq < 0 ? -liq : 0))],
+    ['4709', 'H.P. deudora por devolución del Impuesto sobre Sociedades', 'MODELO 200 A DEVOLVER', 'D', r200 === null ? null : Math.max(0, -r200)],
+    ['4730', 'Pagos fraccionados del Impuesto sobre Sociedades', 'MODELO 202 PAGO A CUENTA', 'D', v202],
+    ['4750.01', 'H.P. acreedora por IVA', 'MODELO 303 IVA A INGRESAR', 'H', liq === null ? null : Math.max(0, liq)],
+    ['4751.01', tiene03 ? 'Retenciones del trabajo' : 'Retenciones del trabajo y profesionales', tiene03 ? 'MODELO 111 RETENCIONES RDTOS DEL TRABAJO' : 'MODELO 111 TRABAJO Y ACTIV. ECONÓMICAS', 'H', tiene03 ? cas('111', '03', '06') : suma(cas('111', '03', '06'), cas('111', '09'))],
+    ['4751.02', tiene03 ? 'Retenciones de actividades económicas' : 'Retenciones de alquileres', tiene03 ? 'MODELO 111 ACTIV. ECONÓMICAS' : 'MODELO 115 RETENCIONES ALQUILERES', 'H', tiene03 ? cas('111', '09') : cas('115', '03')],
+    ['4751.03', 'Retenciones del capital inmobiliario', 'MODELO 115 RETENCIONES ALQUILERES', 'H', cas('115', '03')],
+    ['4751.04', 'Retenciones del capital mobiliario', 'MODELO 123 RETENCIONES CAPITAL MOBILIARIO', 'H', cas('123', '09')],
+    ['4752', 'H.P. acreedora por Impuesto sobre Sociedades', 'MODELO 200 A INGRESAR', 'H', r200 === null ? null : Math.max(0, r200)],
+  ];
+  const filas = DEF.map(([pref, nombre, modelo, lado, v]) => {
+    const ms = [...new Set(todas)].filter((c) => String(c).startsWith(pref)), movs = ms.flatMap((c) => movsDe(emp, c)).filter((l) => String(l.fecha) <= corte);
+    const saldo = r2n(movs.reduce((s, l) => s + (+l.debe || 0) - (+l.haber || 0), 0)), imp = v === null ? null : r2n(lado === 'H' ? -v : v);
+    return { pref, nombre, modelo, cuentas: ms.sort().join(', '), saldo, imp, dif: r2n(saldo - (imp || 0)), hay: ms.length > 0 };
+  }).filter((f) => f.hay);
+  if (!filas.length) return '<div class="warn">El mayor de esta empresa no tiene movimientos en las cuentas 4700, 4709, 4730, 4750, 4751 ni 4752.</div>';
+  const g = (v) => (v === null ? '<span class="rz0">–</span>' : fmt(v)), tot = (k) => r2n(filas.reduce((s, f) => s + (f[k] || 0), 0));
+  const difC = (d) => `<td class="n" style="font-weight:700;${Math.abs(d) <= 0.2 ? 'color:#0a6' : 'color:#a4161a;background:#fde7e7'}">${fmt(d)}</td>`;
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación de cuentas con impuestos · ${esc(emp)} · ${esc(txt)} ${ej}</h3>
+    <p class="muted">Saldo de cada cuenta según el mayor hasta el ${esc(corte.split('-').reverse().join('/'))} (el periodo se elige arriba). Impuesto AEAT: lo presentado del modelo${pyme ? ' (trimestral, último trimestre cerrado)' : ''} con signo de la cuenta: acreedoras en negativo, deudoras en positivo. Diferencia = saldo − impuesto.</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Cuenta</th><th>Nombre</th><th>Saldo del periodo</th><th>Modelo / impuesto</th><th>Impuesto AEAT</th><th>Diferencia</th></tr></thead><tbody>
+    ${filas.map((f) => `<tr><td class="c">${esc(f.cuentas)}</td><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldo)}</td><td class="c muted">${esc(f.modelo)}</td><td class="n">${g(f.imp)}</td>${difC(f.dif)}</tr>`).join('')}
+    <tr class="cens-tot"><td colspan="2"><b>TOTAL</b></td><td class="n"><b>${fmt(tot('saldo'))}</b></td><td></td><td class="n"><b>${fmt(tot('imp'))}</b></td>${difC(tot('dif'))}</tr></tbody></table></div>
+    <p class="muted">Si un modelo no está en Presentaciones, su cuenta sale sin impuesto («–») y toda la cuenta queda como diferencia. Solo lee: no cambia ningún dato.</p></div>`;
+}
 const pilC = { ok: '<span class="d-ok">✓</span>', ko: '<span class="d-ko">✖</span>', aviso: '<span class="muted">●</span>', nd: '<span class="muted">○</span>' };
 function filasCalcPres(modelo, ej) {
   const out = [], f = (v) => (v === null || v === undefined ? '—' : fmt(v));
@@ -1692,6 +1738,7 @@ function vCruceGrupo(ej) {
 function vConcContables() {
   const tab = S.cconTab || 'ss', cab = `<h2>Conciliaciones · Contables</h2>${pestañas('ccon', CC_TABS, tab, 'data-cct')}`;
   if (tab === 'cruce') return cab + vCruceGrupo(+ejSel());
+  if (tab === 'cuimp') return cab + vCuentasImp(+ejSel());
   return cab + vConciliacionSS();
 }
 // Modelo 180: inmueble de cada factura de alquiler según el arrendador y el nº de factura (como en ContaGestión)
@@ -2143,6 +2190,7 @@ function render() {
   else if (S.vista === 'inf') cuerpo = vInformativas();
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
+  else if (S.vista === 'rmer') cuerpo = `<h2>Registro Mercantil${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Módulo creado. Dime qué quieres que lleve: cuentas anuales, depósito, libros, legalizaciones…</p></div>`;
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
