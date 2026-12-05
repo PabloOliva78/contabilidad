@@ -643,7 +643,7 @@ function vSii() {
   ${vis.length > 1500 ? `<div class="muted">Mostrando 1500 de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['act', 'Relación de actividades'], ['sit', 'Situación tributaria'], ['soc', 'Socios / partícipes'], ['obl', 'Mis obligaciones'], ['rep', 'Mis representantes'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
 // Conceptos de la nómina (Excel de costes salariales) que una columna puede coger como importe
 const NOMINA_CONCEPTOS = [['dev', 'Total devengado'], ['base', 'Base IRPF'], ['irpf', 'IRPF (retenciones)'], ['ss', 'Seguridad Social descontada al trabajador'], ['totss', 'Total Seguridad Social'], ['liq', 'Líquido a percibir']];
 // Cuentas de pago de modelos y Seguridad Social: el pago se hace el mes SIGUIENTE al de la liquidación del impuesto,
@@ -944,6 +944,7 @@ function vEmpresaPag() {
      <tr><td><b>0A/${ej - 1}</b></td><td>Anual del ejercicio anterior, el mismo mes que el 3T</td><td>${sel('583_0A', ['No presenta', 'Presenta'], 'No presenta')}</td></tr></table></div>
     ${nota}`;
   }
+  if (['act', 'sit', 'soc', 'obl', 'rep'].includes(S.empTab)) return `${cab}${vCensoAeat(e, S.empTab)}`;
   if (S.empTab === 'cen') return `${cab}<div class="card"><div class="fich">
     ${campo('domFiscal', 'Domicilio fiscal', 'Si es distinto de la dirección')}${campo('delegacion', 'Delegación / Administración AEAT')}
     ${campo('fAltaCensal', 'Fecha de alta censal', '', 'date')}${campo('fCierre', 'Cierre del ejercicio', 'p. ej. 31/12')}
@@ -1025,9 +1026,9 @@ async function leerPdfAEAT(file) { return leerPdfLib(await abrirPdfDoc(file)); }
 // ---- Información tributaria de la AEAT (clon de ContaGestión): PDF de la Sede → datos censales, actividades, situación, socios, obligaciones y representantes ----
 const feES = (d) => (d ? String(d).split('-').reverse().join('/') : '');
 const pcES = (n) => (n == null || Number.isNaN(n) ? '' : n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-const CEN_SUBS = [['censo', 'Datos censales'], ['act', 'Relación de actividades'], ['sit', 'Situación tributaria'], ['soc', 'Socios / partícipes'], ['obl', 'Mis obligaciones'], ['rep', 'Mis representantes']];
-function vCensoAeat(e) {
-  const A = e.aeat || {}, sub = S.cenSub || 'censo';
+const TIT_AEAT = { censo: 'Datos censales', act: 'Relación de actividades', sit: 'Situación tributaria', soc: 'Socios / partícipes', obl: 'Mis obligaciones', rep: 'Mis representantes' };
+function vCensoAeat(e, sub = 'censo') {
+  const A = e.aeat || {};
   const kv = (tit, filas) => `<h3>${esc(tit)}</h3><div class="fich">${filas.map(([k, v]) => `<label class="fld"><span>${esc(k)}</span><input readonly value="${esc(v ?? '')}"></label>`).join('')}</div>`;
   const tb = (cols, filas, dcha = []) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((v, i) => `<td${dcha.includes(i) ? ' class="n"' : ''}>${esc(v ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const sinDatos = '<p class="muted">Sin datos: suelta el PDF correspondiente de la Sede de la AEAT.</p>';
@@ -1035,7 +1036,7 @@ function vCensoAeat(e) {
     ...(rc ? [['Referencia catastral', d.refCatastral], ['Indicador de referencia catastral', d.indicadorRc]] : []), ['Código postal', d.cp], ['Municipio', d.municipio], ['Provincia', d.provincia]];
   const c = A.censo, s = A.situacion;
   const cuerpo = {
-    censo: () => (c ? kv('Datos identificativos del contribuyente', [['NIF', c.nif], ['Razón social', c.razon], ['Anagrama comercial', c.anagrama], ['Administración de su domicilio fiscal', c.delegacion], ['Fecha de constitución', feES(c.constitucion)], ['Obligado a notificaciones electrónicas', c.notificaciones], ['Suscrito voluntariamente a notificaciones electrónicas', c.suscrito]])
+    censo: () => (c ? kv('Datos censales de la AEAT', [['Administración de su domicilio fiscal', c.delegacion], ['Fecha de constitución', feES(c.constitucion)], ['Obligado a notificaciones electrónicas', c.notificaciones], ['Suscrito voluntariamente a notificaciones electrónicas', c.suscrito]])
       + kv('Suministro Inmediato de Información · situación en el censo', [['Situación', c.sii_tabla?.situacion], ['Fecha de situación', c.sii_tabla?.fecha], ['Obligación mensual IVA', c.sii_tabla?.obligacion], ['Fecha alta efectiva', c.sii_tabla?.alta], ['Fecha baja efectiva', c.sii_tabla?.baja]])
       + kv('Domicilio fiscal', dom(c.fiscal, true)) + kv('Domicilio social', dom(c.social, false)) : sinDatos),
     act: () => (A.actividades ? tb(['Sección', 'Epígrafe', 'Denominación', 'Estado', 'F. inicio'], A.actividades.map((a) => [a.seccion, a.epigrafe, a.denominacion, a.estado, feES(a.desde)])) : sinDatos),
@@ -1049,9 +1050,9 @@ function vCensoAeat(e) {
     obl: () => (A.obligaciones ? tb(['Descripción de la obligación', 'Periodicidad', 'F. alta efec.', 'F. baja efec.', 'F. últ. modif.', 'Estado'], A.obligaciones.map((o) => [o.descripcion, o.periodicidad, feES(o.alta), feES(o.baja), feES(o.modif), o.estado])) : sinDatos),
     rep: () => (A.representantes ? tb(['NIF', 'Apellidos y nombre', 'Situación', 'Tipo de representación', 'Fecha última modificación'], A.representantes.map((x) => [x.nif, x.nombre, x.situacion, x.tipo, `${feES(x.fecha)} ${x.hora || ''}`.trim()])) : sinDatos),
   }[sub]();
-  return `<div class="card cens-aeat"><h3 style="margin-top:0">Información tributaria · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">${TIT_AEAT[sub]} · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
     <div class="drop noprint" id="dropAeat">Suelta aquí los <b>PDF de la Sede de la AEAT</b> (uno o varios) o <button class="btn p" id="aeatElegir">Elegir PDF</button><input id="aeatFile" type="file" accept="application/pdf" multiple hidden></div>
-    <div class="tb" data-grupo="censaeat">${CEN_SUBS.map(([id, t]) => `<a data-cens="${id}" class="${id === sub ? 'on' : ''}">${t}</a>`).join('')}<span class="ln"></span></div>${cuerpo}</div>`;
+    ${cuerpo}</div>`;
 }
 // Lee los PDF de la Sede, los clasifica por su contenido y guarda cada consulta en la empresa elegida
 async function cargarAeat(files) {
@@ -1924,7 +1925,7 @@ function enlazar() {
   on('#aeatFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarAeat(fs); });
   const da = $('#dropAeat');
   if (da) { da.ondragover = (ev) => { ev.preventDefault(); da.classList.add('over'); }; da.ondragleave = () => da.classList.remove('over'); da.ondrop = (ev) => { ev.preventDefault(); da.classList.remove('over'); cargarAeat([...ev.dataTransfer.files]); }; }
-  document.querySelectorAll('[data-cens]').forEach((a) => (a.onclick = () => { S.cenSub = a.dataset.cens; render(); }));  on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
+  on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
   on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
   const dp = $('#dropPdf');
   if (dp) {
