@@ -105,9 +105,7 @@ export function htmlResumenes({ presentadas, año, tipo, fmt, esc, aspecto = 'cl
     // cada importe es un enlace a la(s) presentación(es) de la que sale: data-pres = posiciones en la lista de presentadas
     const maxCol = new Map(cols.map((col) => [col, Math.max(0, ...fs.map((fi) => Math.abs(celda(fi.c, col) || 0)))]));
     const td = (x, col) => { const v = celda(x, col); const p = v === null || !maxCol.get(col) ? 0 : Math.abs(v) / maxCol.get(col); return v === null ? `<td>${f(v, col)}</td>` : `<td class="cv" style="--p:${p.toFixed(3)}" data-pres="${x.ps.map((p) => pos.get(p)).join(',')}" title="Abrir el PDF de la presentación">${f(v, col)}</td>`; };
-    const filaHtml = (fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => td(fi.c, col)).join('')}</tr>`;
-    // con doce meses, cada trimestre va en su propio bloque (un globo con borde fino en el aspecto Píldoras)
-    const cuerpo = fs.length === 12 ? [0, 3, 6, 9].map((i) => `<tbody class="trim">${fs.slice(i, i + 3).map(filaHtml).join('')}</tbody>`).join('') : fs.map(filaHtml).join('');
+    const cuerpo = fs.map((fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => td(fi.c, col)).join('')}</tr>`).join('');
     const tot = cols.map((col) => { const vs = fs.map((fi) => celda(fi.c, col)).filter((v) => v !== null); return `<td>${vs.length ? f(r2(vs.reduce((a, v) => a + v, 0)), col) : '<span class="rz0">–</span>'}</td>`; }).join('');
     const unaFila = fs.length === 1;
     out.push(`<div class="resm a-${aspecto}${tieneAlgo ? '' : ' vacia'}"><table><tr><th class="rl">${unaFila ? 'Ejercicio' : 'Periodo'}</th><th class="rt" colspan="${cols.length}">${modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo}</th></tr>
