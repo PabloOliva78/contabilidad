@@ -833,3 +833,6 @@ table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,t
 .tarea:hover { box-shadow: 0 4px 16px rgba(11,23,54,.2); transform: translateY(-1px); }
 .tarea.hecha { background: #EAF3DE; border-color: #97C459; color: #27500A; }
 .tarea small { display: block; opacity: .8; }
+
+/* sin letra cursiva en ninguna parte de la aplicación */
+*, *::before, *::after { font-style: normal !important; }
