@@ -1198,6 +1198,53 @@ function vPendiente() {
 // ---------- Administración ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// ---------- Avisos de vencimiento: antes de que venza una presentación, un aviso con el modelo, el día y el importe ----------
+function presentacionesDe(emp, ej) {
+  const e = estado.empresas[emp]; if (!e) return [];
+  const idx = crearIndice(e.presentadas || []), items = [], f2 = (n) => String(n).padStart(2, '0'), evA = (((estado.calAeat || {})[ej]) || { eventos: [] }).eventos;
+  const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
+  const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, f2(mo)) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
+  const habil = (y, mm, dd) => { const d = new Date(Date.UTC(y, mm - 1, dd)), w = d.getUTCDay(); if (w === 6) d.setUTCDate(d.getUTCDate() + 2); else if (w === 0) d.setUTCDate(d.getUTCDate() + 1); return d; };
+  const add = (m, nom, per, y, mes, dia, hecho, ms) => {
+    const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return;
+    const ya = evA.filter((x) => x.modelos.includes(String(m).toUpperCase()) && x.f.slice(0, 7) === `${yy}-${f2(mm)}`).map((x) => x.f).sort().pop();
+    const d = ya ? new Date(`${ya}T00:00:00Z`) : habil(yy, mm, dia); items.push({ m, nom, per, f: d.toISOString().slice(0, 10), hecho, ms, ejOrigen: y });
+  };
+  [ej - 1, ej].forEach((y) => {
+    LIQ_PERIODICAS.forEach(([m, nom]) => {
+      const modo = e['liq_' + m]; if (!modo || modo === 'No presenta' || modo === 'Solo si hay datos') return;
+      for (let mo = 1; mo <= 12; mo++) { if (modo === 'Trimestral' && mo % 3) continue; add(m, nom, modo === 'Trimestral' ? `${mo / 3}T/${y}` : `${f2(mo)}/${y}`, y, mo + 1, m === '303' && mo === 12 ? 30 : 20, pres(m, y, mo), (modo === 'Trimestral' ? [mo - 2, mo - 1, mo] : [mo]).map((q) => `${y}-${f2(q)}`)); }
+    });
+    [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => { if (e['liq_202_' + k] === 'Presenta') add('202', 'Pagos fraccionados del Impuesto sobre Sociedades', `${k}/${y}`, y, mes, 20, pres('202', y, mes), null); });
+    LIQ_ANUALES.forEach(([m, nom]) => { if (e['liq_' + m] !== 'Anual') return; add(m, nom, `0A/${y}`, y + 1, m === '200' ? 7 : 1, m === '200' ? 25 : 31, (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(y)), null); });
+  });
+  return items;
+}
+// importe calculado de una presentación (libros de IVA, nóminas y balance); null si no se puede calcular
+function importeItem(emp, it) {
+  const e = estado.empresas[emp]; if (!e) return null;
+  try {
+    if (it.ms) {
+      const L = procesar(lineasDe(emp, it.ms)).lineas, nomR = it.ms.map((x) => (estado.nominas || {})[`${emp}|${x}`]).filter(Boolean);
+      if (it.m === '111') return r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0) + calcular111(L).ret);
+      if (it.m === '115') return calcular115(L).ret; if (it.m === '123') return calcular123(L).ret; if (it.m === '303') return calcular303(L).c['46']; if (it.m === '349') return calcular349(L, estado.terceros || {}).importe;
+    } else if (it.m === '200') {
+      const y = it.ejOrigen, bal = ((e.sys || {})[y] || {}).FIN; if (!bal) return null; const is0 = ((e.is ||= {})[y] ||= {});
+      return calcular200Cg(bal.cuentas, is0, is0.p200 || null, { ej: y, pagos: (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(y))).map((p) => p.importe || 0) }).D[52];
+    }
+  } catch { /* sin datos suficientes */ }
+  return null;
+}
+function avisoVencimientos() {
+  const emp = S.empresa; if (!emp || !estado.empresas[emp]) return '';
+  const hoy = new Date(), hoyS = hoy.toISOString().slice(0, 10), dias = +(estado.empresas[emp].avisoDias) || 7, lim = new Date(hoy.getTime() + dias * 864e5).toISOString().slice(0, 10), atras = new Date(hoy.getTime() - 30 * 864e5).toISOString().slice(0, 10);
+  const lista = [...presentacionesDe(emp, hoy.getFullYear()), ...(hoy.getMonth() === 11 ? presentacionesDe(emp, hoy.getFullYear() + 1) : [])].filter((x) => !x.hecho && x.f >= atras && x.f <= lim).sort((a, b) => a.f.localeCompare(b.f) || a.m.localeCompare(b.m));
+  if (!lista.length) return '';
+  const diaES = (f) => { const [y, m, d] = f.split('-').map(Number); return `${d} de ${MES_ES[m - 1]}`; };
+  const fila = (x) => { const n = Math.round((new Date(x.f) - new Date(hoyS)) / 864e5), imp = importeItem(emp, x), cuando = n < 0 ? `venció hace ${-n} día${n === -1 ? '' : 's'}` : n === 0 ? 'vence hoy' : `vence en ${n} día${n === 1 ? '' : 's'}`;
+    return `<li class="${n < 0 ? 'venc' : ''}" data-go="autoliq|modelo|${esc(x.m)}"><b>Modelo ${esc(x.m)}</b> · ${esc(x.per)} · ${esc(diaES(x.f))} (${cuando}) · importe ${imp === null || Number.isNaN(imp) ? 'sin calcular' : fmt(imp) + ' €'}${imp !== null && !Number.isNaN(imp) ? (imp > 0.005 ? ' · a pagar' : imp < -0.005 ? ' · a compensar' : ' · negativa') : ''}</li>`; };
+  return `<div class="aviso-venc noprint"><b>⚠ Vencimientos próximos · ${esc(emp)}</b><ul>${lista.slice(0, 8).map(fila).join('')}</ul>${lista.length > 8 ? `<div>y ${lista.length - 8} más: ábrelos en Administración › Calendario fiscal.</div>` : ''}</div>`;
+}
 // Calendario fiscal del año en formato calendario: un mes grande a la vez, con cada presentación en su día (lo que cae en fin de semana pasa al lunes)
 function vCalendario() {
   const emp = S.empresa, e = estado.empresas[emp];
@@ -1631,6 +1678,7 @@ function render() {
   else if (S.vista === 'admin') cuerpo = vAdmin();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
+  if (S.vista !== 'importar') cuerpo = avisoVencimientos() + cuerpo;
   if (estadoCarga.fallo) cuerpo = `<div class="warn noprint">No se pudieron leer los datos del destino: ${esc(estadoCarga.fallo)}. Revisa <a class="lnk" data-v="almacen">Empresa › Almacenamiento</a>; mientras tanto no se guardará nada para no pisar los datos del destino.</div>` + cuerpo;
   let grupo = '';
   // el servidor exige usuario y contraseña: hasta iniciar sesión no se enseña nada de la aplicación

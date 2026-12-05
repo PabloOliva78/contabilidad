@@ -748,3 +748,6 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cal-ch { display: block; border-radius: 8px; padding: 2px 6px; font-size: 12px; line-height: 1.25; cursor: pointer; border: 1px solid transparent; }
 .cal-ch.ok { background: #EAF3DE; border-color: #97C459; color: #27500A; } .cal-ch.pe { background: #FAEEDA; border-color: #FAC775; color: #633806; } .cal-ch.ko { background: #FCEBEB; border-color: #F09595; color: #791F1F; }
 .cal-leyenda { margin: 8px 0; display: flex; gap: 8px; } .cal-leyenda .cal-ch { cursor: default; display: inline-block; }
+/* Aviso de vencimientos */
+.aviso-venc { background: #FAEEDA; border: 1px solid #FAC775; border-radius: 12px; padding: 8px 14px; margin: 0 0 10px; color: #633806; }
+.aviso-venc ul { margin: 4px 0 2px; padding-left: 18px; } .aviso-venc li { cursor: pointer; margin: 2px 0; } .aviso-venc li.venc { color: #791F1F; }
