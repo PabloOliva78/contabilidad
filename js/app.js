@@ -1489,7 +1489,7 @@ function vIntrastat(emp, e, ej, soloConc) {
     <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>`;
 }
 // ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
-const CF_TABS = [['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
+const CF_TABS = [['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
 const CC_TABS = [['ss', 'Seguridad Social'], ['cruce', 'Cruce facturas del grupo']];
 const pilC = { ok: '<span class="d-ok">✓</span>', ko: '<span class="d-ko">✖</span>', aviso: '<span class="muted">●</span>', nd: '<span class="muted">○</span>' };
 function filasCalcPres(modelo, ej) {
@@ -1513,7 +1513,58 @@ function filasCalcPres(modelo, ej) {
   }
   return { out, f };
 }
+// 202: casilla a ingresar (la misma cuenta que f202) con el balance del periodo y lo escrito en el modelo; null si no hay balance
+function calc202Ing(e, ej, per) {
+  const cu = (((e.sys || {})[ej] || {})[per] || {}).cuentas, is = ((e.is || {})[ej]) || {}; if (!cu) return null;
+  const P = (is.p202 || {})[per] || {}, V = (n, def) => { const t = P['c' + n]; const o = t === undefined || t === '' ? null : pnum(t); return o === null ? def : o; }, r = (x) => Math.round((Number(x) || 0) * 100 + (x < 0 ? -1e-9 : 1e-9)) / 100 + 0;
+  const rc = resultadoContable(cu), tipo = (pnum(is.tipo) ?? 25) / 100, cifra = rc.cifra, grande = e.grande === 'Sí' || cifra >= 10e6, pct = porcentaje403(tipo, grande);
+  const metodo = e.grande === 'Sí' ? 'base' : e.grande === 'No' ? 'cuota' : /40\.2/.test(e.pagoFrac || '') ? 'cuota' : grande ? 'base' : 'cuota';
+  if (metodo === 'cuota') return { modal: '40.2', v: r(Math.max(0, V('01', 0) * 0.18 - V('02', 0))) };
+  const pres = (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej))), ord = { '1P': 1, '2P': 2, '3P': 3 }, antes = r(pres.filter((p) => (ord[String(p.periodo).slice(0, 2)] || 9) < (ord[per] || 4)).reduce((a, p) => a + (p.importe || 0), 0));
+  const c04 = V('04', rc.resultado), c05 = V('05', rc.impuesto > 0 ? rc.impuesto : 0), c06 = V('06', rc.impuesto < 0 ? -rc.impuesto : 0), c37 = V('37', 0), c07 = V('07', 0), c08 = V('08', 0);
+  const c13 = r(c04 + r(c05 + c37 + c07) - r(c06 + c08)), c44 = V('44', 0), lim = limiteBin(c13, cifra), c14 = V('14', Math.min(binPendientes(cu, tipo), lim)), c45 = V('45', 0), c46 = V('46', 0);
+  const c16 = r(Math.max(0, c13 - c44 - c14 + c45 - c46)), c17 = V('17', pct), c18 = r(c16 * c17 / 100 + V('47', 0) - V('40', 0) + V('48', 0) - V('49', 0)), c27 = V('27', 0), c30 = V('30', antes), c28 = V('28', Math.max(0, r(saldo(cu, ['473']) - antes)));
+  const c32 = r(c18 - c27 - c28 - c30 - V('31', 0)), c33 = V('33', grande ? Math.max(0, r(0.23 * Math.max(0, c04) - c27 - c28 - c30)) : 0);
+  return { modal: '40.3', v: r(Math.max(c32, c33, 0)) };
+}
+function vConc202(ej) {
+  const out = [], f = (v) => (v === null || v === undefined ? '—' : fmt(v));
+  for (const [emp, e] of Object.entries(estado.empresas)) for (const per of ['1P', '2P', '3P']) {
+    const ps = (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej)) && String(p.periodo).slice(0, 2).toUpperCase() === per), pres = ps.length ? r2n(ps.reduce((s, p) => s + (+p.importe || 0), 0)) : null;
+    let R = null; try { R = calc202Ing(e, ej, per); } catch { /* sin datos */ }
+    if (!R && pres === null) continue;
+    const calc = R ? R.v : null, dif = calc !== null && pres !== null ? r2n(calc - pres) : null;
+    const est = pres === null ? ['aviso', 'Pendiente de presentar'] : calc === null ? ['aviso', 'Presentado; falta el balance del periodo para calcular'] : Math.abs(dif) <= 1 ? ['ok', 'Cuadra'] : ['ko', 'Diferencia'];
+    out.push({ emp, per, modal: R ? R.modal : '', calc, pres, dif, est });
+  }
+  const k = (x) => out.filter((r) => r.est[0] === x).length;
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación modelo 202 · pagos fraccionados del Impuesto sobre Sociedades · ${ej}</h3>
+    <p class="muted">${pilC.ok} ${k('ok')} cuadran · ${pilC.ko} ${k('ko')} con diferencia · ${pilC.aviso} ${k('aviso')} pendientes o sin datos para calcular</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Empresa</th><th>Periodo</th><th>Modalidad</th><th>Calculado</th><th>Presentado</th><th>Diferencia</th><th></th><th>Estado</th></tr></thead><tbody>
+    ${out.map((r) => `<tr><td>${esc(r.emp)}</td><td class="c">${r.per} ${ej}</td><td class="c">${r.modal ? 'Art. ' + r.modal : ''}</td><td class="n">${f(r.calc)}</td><td class="n">${f(r.pres)}</td><td class="n">${f(r.dif)}</td><td class="c">${pilC[r.est[0]]}</td><td>${esc(r.est[1])}</td></tr>`).join('') || `<tr><td colspan="8" class="c muted">Ninguna empresa con 202 en ${ej}.</td></tr>`}</tbody></table></div>
+    <p class="muted">Calculado = el mismo cálculo de «Autoliquidaciones › Modelo 202» con el balance de cada periodo y lo escrito en el modelo. Presentado = el 202 cargado en Presentaciones. Cuadra si la diferencia es de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
+}
+function vConc200(ej) {
+  const y = ej - 1, out = [], f = (v) => (v === null || v === undefined ? '—' : fmt(v));
+  for (const [emp, e] of Object.entries(estado.empresas)) {
+    const bal = ((e.sys || {})[y] || {}).FIN, is0 = ((e.is || {})[y]) || {}, pr = is0.p200 || null;
+    const pp = (e.presentadas || []).filter((p) => p.modelo === '200' && ejPer(p).ej === String(ej)), pRes = pr ? (pr.cas['1586'] ?? pr.cas['621'] ?? null) : (pp.length ? pp.reduce((s, p) => s + (+p.importe || 0), 0) : null), pCi = pr ? (pr.cas['562'] ?? null) : null;
+    let D = null; if (bal) { try { D = calcular200Cg(bal.cuentas, is0, pr, { ej: y, pagos: (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(y))).map((p) => p.importe || 0) }).D; } catch { /* sin datos */ } }
+    if (!D && pRes === null && pCi === null) continue;
+    const cCi = D ? D[41] : null, cRes = D ? D[52] : null, dCi = cCi !== null && pCi !== null ? r2n(cCi - pCi) : null, dRes = cRes !== null && pRes !== null ? r2n(cRes - pRes) : null, hay = pRes !== null || pCi !== null;
+    const est = !D ? ['aviso', `Presentado; falta el balance de sumas y saldos de ${y}`] : !hay ? ['aviso', 'Pendiente de presentar'] : (dCi === null || Math.abs(dCi) <= 1) && (dRes === null || Math.abs(dRes) <= 1) ? ['ok', 'Cuadra'] : ['ko', 'Diferencia'];
+    out.push({ emp, cCi, pCi, dCi, cRes, pRes, dRes, est });
+  }
+  const k = (x) => out.filter((r) => r.est[0] === x).length;
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación modelo 200 · Impuesto sobre Sociedades del ejercicio ${y}</h3>
+    <p class="muted">${pilC.ok} ${k('ok')} cuadran · ${pilC.ko} ${k('ko')} con diferencia · ${pilC.aviso} ${k('aviso')} pendientes o sin datos para calcular</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th rowspan="2">Empresa</th><th colspan="3">Cuota íntegra (00562)</th><th colspan="3">Resultado de la liquidación (00621)</th><th rowspan="2"></th><th rowspan="2">Estado</th></tr><tr><th>Calculada</th><th>Presentada</th><th>Dif.</th><th>Calculado</th><th>Presentado</th><th>Dif.</th></tr></thead><tbody>
+    ${out.map((r) => `<tr><td>${esc(r.emp)}</td><td class="n">${f(r.cCi)}</td><td class="n">${f(r.pCi)}</td><td class="n">${f(r.dCi)}</td><td class="n">${f(r.cRes)}</td><td class="n">${f(r.pRes)}</td><td class="n">${f(r.dRes)}</td><td class="c">${pilC[r.est[0]]}</td><td>${esc(r.est[1])}</td></tr>`).join('') || '<tr><td colspan="9" class="c muted">Ninguna empresa con balance de cierre ni 200 presentado.</td></tr>'}</tbody></table></div>
+    <p class="muted">Calculado = el mismo cálculo de «Autoliquidaciones › Modelo 200» con el balance de cierre del ejercicio del impuesto. Presentado = las casillas del PDF del 200 cargado allí (o el importe de Presentaciones). El 200 de ${y} se presenta en ${ej}. Cuadra si las diferencias son de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
+}
 function vConcModelo(modelo, ej) {
+  if (modelo === '202') return vConc202(ej);
+  if (modelo === '200') return vConc200(ej);
   const { out, f } = filasCalcPres(modelo, ej), k = (x) => out.filter((r) => r.est[0] === x).length;
   const nom = modelo === '592' ? 'impuesto especial sobre los envases de plástico no reutilizables' : 'impuesto sobre el valor de la producción de energía eléctrica';
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación modelo ${modelo} · ${nom} · ${ej}</h3>
@@ -1523,7 +1574,7 @@ function vConcModelo(modelo, ej) {
     <p class="muted">Calculado = el mismo cálculo de la pestaña «Modelo ${modelo}» de Autoliquidaciones. Presentado = el importe del ${modelo} cargado en Presentaciones. Cuadra si la diferencia es de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
 }
 function vConcFiscales() {
-  const tab = S.cfisTab || '592', ej = +ejSel(), emp = S.empresa, e = estado.empresas[emp];
+  const tab = S.cfisTab || '200', ej = +ejSel(), emp = S.empresa, e = estado.empresas[emp];
   const cab = `<h2>Conciliaciones · Fiscales</h2>${pestañas('cfis', CF_TABS, tab, 'data-cft')}`;
   if (tab === '349') return cab + (e ? vIntrastat(emp, e, ej, true) : '<div class="warn">Elige o crea una empresa.</div>');
   return cab + vConcModelo(tab, ej);
