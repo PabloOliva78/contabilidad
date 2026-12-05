@@ -823,3 +823,6 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 
 /* Informativas 180/190/193 */
 table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,table.inf th.ano{background:#eef6fc}table.inf{font-size:12px}table.inf tr.sec td{background:#FFFFCC}
+
+/* Intrastat */
+.it-cfg{margin:6px 0}.it-l{display:inline-flex;gap:6px;align-items:center;margin:2px 14px 2px 0}.it-meses{margin:6px 0}.it-meses .btn{margin:0 4px 4px 0}table.it-tab th.gris{background:#e6edf3}table.it-tab input.facin{border:1px solid #153e66;border-radius:10px;padding:1px 6px;font:inherit;background:#fff}.it-fich{border:1px solid #153e66;border-radius:12px;padding:8px 12px;margin:8px 0}.it-pre{max-height:160px;overflow:auto;background:#f7f7f7;padding:6px;font-size:11px}

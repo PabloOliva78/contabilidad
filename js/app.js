@@ -17,6 +17,7 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
+import { INTRA_COLS, INTRA_CFG0, MES_L, calcIntra, lineaIntra, filasIntra, filasDeTexto, sinRepetir, conciliarMes, oblIntrastat, fdmy, fechaIt } from './intrastat.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
 import { calcularPre303, CASILLAS, PERIODOS, mesesDe as mesesDePre } from './pre303.js?v=1';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
@@ -1430,6 +1431,61 @@ function vRetenciones() {
 const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
 // Informativas: resúmenes anuales 190 (trabajo y profesionales), 180 (alquileres) y 193 (capital mobiliario), por perceptor y mes a mes
 const INF_MODS = { 190: ['Modelo 190 · resumen anual de retenciones del trabajo y de actividades profesionales', '111'], 180: ['Modelo 180 · resumen anual de retenciones por arrendamientos de inmuebles urbanos', '115'], 193: ['Modelo 193 · resumen anual de retenciones del capital mobiliario', '123'] };
+// ---------- Intrastat (portado de ContaGestión): líneas de Dynamics, avisos, fichero .txt de la AEAT y conciliación con el 349 ----------
+const intraDatos = (e) => { const d = (e.intra ||= { rows: [], cfg: {}, exp: {} }); d.rows ||= []; d.cfg = { ...INTRA_CFG0, ...(d.cfg || {}) }; d.exp = { per: String(new Date().getMonth() + 1).padStart(2, '0'), flujo: 'ambos', ...(d.exp || {}) }; return d; };
+let intraFich = [];
+const esEnt = (l) => l.cod === 'R.UE', esAdq = (l) => /^S\.UE\.(NR|RD|SR)$/.test(l.cod || '');
+function intraLibros(emp, ej, existentes) {
+  const ent = [], adq = [], porMes = {};
+  for (let m = 1; m <= 12; m++) { const ym = `${ej}-${String(m).padStart(2, '0')}`; if (!existentes.has(ym)) { porMes[m] = { ent: [], adq: [] }; continue; } const L = procesar(lineasDe(emp, [ym])).lineas; porMes[m] = { ent: L.filter(esEnt), adq: L.filter(esAdq) }; ent.push(...porMes[m].ent); adq.push(...porMes[m].adq); }
+  return { ent, adq, porMes };
+}
+function vIntrastat(emp, e, ej) {
+  const D = intraDatos(e), C = D.cfg, existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m))), LB = intraLibros(emp, ej, existentes);
+  const O = calcIntra(D.rows, C, LB.ent, LB.adq), nf2 = (v) => fmt(v || 0), gu = (v) => (Math.abs(v || 0) < 0.005 ? '<span class="cero">-</span>' : nf2(v));
+  const idx0 = O.map((o, i) => [o, i]).filter(([o]) => o.anio === ej || o.anio === ''), mSel = S.intraMes || 0, idx = mSel ? idx0.filter(([o]) => o.mes === mSel) : idx0;
+  const nMes = (m) => idx0.filter(([o]) => o.mes === m).length;
+  const cfgIn = (k, t, w) => `<label class="it-l">${t} <input class="facin" data-intracfg="${k}" value="${esc(C[k])}" size="${w || 8}"></label>`;
+  const cfg = `<div class="it-cfg">${cfgIn('tol', 'Tolerancia (€):', 5)}${cfgIn('incoterm', 'Incoterm:', 5)}${cfgIn('regimen', 'Régimen estadístico:', 3)}${cfgIn('ncDef', 'NC sin código:', 10)}${cfgIn('txtServ', 'Texto de servicios en Categoría:', 12)}<label class="it-l">NIF en introducciones <select data-intracfg="nifIntro">${['Sí', 'No'].map((v) => `<option${C.nifIntro === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>`;
+  // aviso del día 4 (solo HER, ESP, HIS, FER: se presenta por meses)
+  let dia4 = '';
+  if (oblIntrastat(e, emp)) {
+    const hoy = new Date(), ene = hoy.getMonth() === 0, mm = ene ? 12 : hoy.getMonth(), yy = ene ? hoy.getFullYear() - 1 : hoy.getFullYear(), n = O.filter((o) => o.anio === yy && o.mes === mm).length;
+    dia4 = n ? `<p class="muted" style="color:#1a7f37">✓ Intrastat de ${MES_L[mm - 1].toLowerCase()} ${yy} cargado (${n} líneas).</p>` : hoy.getDate() >= 4 ? `<div class="warn">⚠ Desde el día 4 toca sacar de Dynamics el Intrastat de <b>${MES_L[mm - 1].toLowerCase()} ${yy}</b>: todavía no hay líneas de ese mes. Descarga el Excel y suéltalo aquí.</div>` : `<p class="muted">El día 4 se saca de Dynamics el Intrastat del mes anterior (${MES_L[mm - 1].toLowerCase()} ${yy}).</p>`;
+  }
+  const subm = `<div class="it-meses noprint"><button class="btn${mSel ? '' : ' p'}" data-intrames="0">Todos (${idx0.length})</button>${MES_L.map((t, i) => (nMes(i + 1) ? `<button class="btn${mSel === i + 1 ? ' p' : ''}" data-intrames="${i + 1}">${t.slice(0, 3)} (${nMes(i + 1)})</button>` : '')).join('')}</div>`;
+  const cel = (v, i, j) => { const t = v == null ? '' : String(v); return `<td><input class="facin" data-intracel="${i}|${j}" value="${esc(t)}" size="${Math.max(4, Math.min(28, t.length + 1))}"></td>`; };
+  const tabla = D.rows.length ? `<div class="cens-wrap" style="max-height:520px;overflow:auto"><table class="dash-tab inf it-tab"><thead><tr><th></th>${INTRA_COLS.map((c) => `<th>${c}</th>`).join('')}${['Año', 'Mes', 'Flujo', 'Est. miembro', 'Servicio', 'NC exportar', 'NIF exportar', 'Incluir', 'Valor facturado (€)', 'Avisos', 'Flujo conciliación', 'Importe conciliación (€)'].map((c) => `<th class="gris">${c}</th>`).join('')}</tr></thead><tbody>
+    ${idx.map(([o, i]) => `<tr data-ffac="${esc(String(o.r[13] || '')).toUpperCase()}" data-fnif="${esc(`${o.r[10] || ''} ${o.nifExp || ''}`).toUpperCase()}" data-fpais="${esc(`${o.r[2] || ''} ${o.em || ''}`).toUpperCase()}"><td><a class="lnk" data-intradel="${i}" title="Quitar esta línea">✖</a></td>${INTRA_COLS.map((_, j) => cel(j === 0 ? (o.fecha ? fdmy(o.fecha) : o.r[0]) : o.r[j], i, j)).join('')}
+      <td class="c">${o.anio}</td><td class="c">${o.mes}</td><td${o.flujoF !== o.flujo ? ' title="Valor negativo: en el fichero va en el flujo contrario"' : ''}>${o.flujoF}${o.flujoF !== o.flujo ? ' ↔' : ''}</td><td class="c">${o.em}</td><td class="c">${o.servicio}</td><td>${esc(o.nc)}</td><td>${esc(o.nifExp)}</td><td class="c">${o.incluir}</td><td class="n">${gu(o.valor)}</td><td class="${/✖/.test(o.avisos) ? 'd-ko' : ''}">${esc(o.avisos)}</td><td>${o.flujoConc}</td><td class="n">${gu(o.impConc)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted">${idx.length} línea(s) ${mSel ? `de ${MES_L[mSel - 1].toLowerCase()} ` : ''}de ${ej}${D.rows.length > idx0.length ? ` · ${D.rows.length - idx0.length} de otros ejercicios guardadas` : ''}. Las celdas con borde se pueden corregir; las grises se calculan solas. ✖ = error que corregir antes de presentar; • = informativo.</p>` : '<p class="muted">Sin datos: suelta la descarga de Dynamics o pégala abajo.</p>';
+  // exportación .txt
+  const E = D.exp, meses = /^\dT$/.test(E.per) ? [1, 2, 3].map((k) => (+E.per[0] - 1) * 3 + k) : [+E.per], flujos = E.flujo === 'ambos' ? ['Expedición', 'Introducción'] : [E.flujo];
+  intraFich = []; meses.forEach((m) => flujos.forEach((fl) => {
+    const sel = O.filter((o) => o.anio === ej && o.mes === m && o.flujoF === fl && o.incluir === 1), excl = O.filter((o) => o.anio === ej && o.mes === m && o.flujoF === fl && o.incluir === 0).length, err = sel.filter((o) => /✖/.test(o.avisos)).length;
+    const st = (sel.length === 0 ? 'Sin líneas en este mes' : sel.length > 1000 ? '⚠ Más de 1000 líneas: dividir en varias declaraciones' : err ? `⚠ ${err} línea(s) con errores (✖ en Avisos)` : '✓ Listo para exportar') + (excl ? ` · ${excl} servicio(s) excluido(s)` : '');
+    intraFich.push({ fl, m, nombre: `INTRASTAT_${fl === 'Expedición' ? 'E' : 'I'}_${ej}_${String(m).padStart(2, '0')}.txt`, estado: st, txt: sel.map((o) => lineaIntra(o, C)).join('\r\n'), n: sel.length });
+  }));
+  const exp = `<div class="bar noprint"><label class="it-l">Periodo <select data-intraexp="per">${Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((v) => `<option value="${v}"${E.per === v ? ' selected' : ''}>${v} - ${MES_L[+v - 1]}</option>`).join('')}${['1T', '2T', '3T', '4T'].map((v) => `<option value="${v}"${E.per === v ? ' selected' : ''}>${v} (3 ficheros por flujo)</option>`).join('')}</select></label>
+    <label class="it-l">Flujo <select data-intraexp="flujo">${[['ambos', 'Expedición + Introducción'], ['Expedición', 'Expedición'], ['Introducción', 'Introducción']].map(([v, t]) => `<option value="${v}"${E.flujo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    ${intraFich.map((f, k) => `<div class="it-fich"><b>Declaración ${f.fl === 'Expedición' ? 'EXPEDICIÓN (E)' : 'INTRODUCCIÓN (I)'} · ${MES_L[f.m - 1].toUpperCase()} ${ej}</b> · ${f.n} línea(s) · <span class="${/✖|⚠/.test(f.estado) ? 'd-ko' : ''}">${esc(f.estado)}</span>
+      <div class="bar noprint"><button class="btn p" data-intradesc="${k}"${f.n ? '' : ' disabled'}>⬇ Descargar ${esc(f.nombre)}</button> <button class="btn" data-intracopia="${k}"${f.n ? '' : ' disabled'}>Copiar</button></div>${f.n ? `<pre class="it-pre">${esc(f.txt)}</pre>` : ''}</div>`).join('')}
+    <p class="muted">Formato de línea: EM;Provincia;Incoterm;Naturaleza;Transporte;Puerto;NC;País origen;Régimen;Masa kg;Unid.supl.;Valor facturado;Valor estadístico;NIF IVA. Guarda el .txt en una carpeta llamada AEAT y en la Sede (Intrastat › Presentación por fichero) indica flujo, mes y año.</p>`;
+  // conciliación Intrastat – 349 (bienes), mes a mes y por factura
+  const cm = (m) => conciliarMes(O, m, ej, LB.porMes[m].ent, LB.porMes[m].adq, +C.tol || 0);
+  const resMes = Array.from({ length: 12 }, (_, i) => i + 1).map((m) => { const x = cm(m), hay = x['Expedición'].F.length || x['Introducción'].F.length; return { m, x, hay }; }).filter((r) => r.hay);
+  const bad = (x) => ['Expedición', 'Introducción'].some((fl) => Math.abs(x[fl].it - x[fl].lib) > (+C.tol || 0));
+  const mc = S.intraConc && resMes.some((r) => r.m === S.intraConc) ? S.intraConc : (resMes[resMes.length - 1] || {}).m;
+  const resumen = resMes.length ? `<div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th>Mes</th><th>Intrastat expediciones</th><th>349 clave E</th><th>Diferencia</th><th>Intrastat introducciones</th><th>349 clave A</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${resMes.map(({ m, x }) => { const dE = r2n(x['Expedición'].it - x['Expedición'].lib), dI = r2n(x['Introducción'].it - x['Introducción'].lib), ko = bad(x); return `<tr data-intraconc="${m}" style="cursor:pointer${m === mc ? ';font-weight:bold' : ''}"><td>${MES_L[m - 1]}</td><td class="n">${gu(x['Expedición'].it)}</td><td class="n">${gu(x['Expedición'].lib)}</td><td class="n">${gu(dE)}</td><td class="n">${gu(x['Introducción'].it)}</td><td class="n">${gu(x['Introducción'].lib)}</td><td class="n">${gu(dI)}</td><td class="c">${ko ? '<span class="d-ko">✖ Revisar</span>' : '<span class="d-ok">✓ Cuadra</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Sin líneas Intrastat ni facturas de bienes del 349 en el ejercicio.</p>';
+  const detalle = mc ? (() => { const x = cm(mc); return ['Expedición', 'Introducción'].map((fl) => { const T = x[fl], ko = T.F.filter((f) => f.est[0] === 'ko'); return `<section class="gret"><h4>${fl === 'Expedición' ? 'Expediciones · 349 clave E' : 'Introducciones · 349 clave A'} · ${MES_L[mc - 1]} ${ej}</h4>${T.F.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Factura</th><th>Intrastat</th><th>349 (libros)</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${T.F.map((f) => `<tr><td>${esc(f.fac)}</td><td class="n">${gu(f.it)}</td><td class="n">${gu(f.lib)}</td><td class="n">${gu(f.dif)}</td><td class="${f.est[0] === 'ok' ? 'd-ok' : 'd-ko'}">${f.est[0] === 'ok' ? '✓' : '✖'} ${esc(f.est[1])}</td></tr>`).join('')}<tr class="tot200"><td>Total</td><td class="n">${gu(T.it)}</td><td class="n">${gu(T.lib)}</td><td class="n">${gu(r2n(T.it - T.lib))}</td><td>${ko.length ? `${ko.length} factura(s) a revisar` : 'Todo cuadra'}</td></tr></tbody></table></div>` : '<p class="muted">Sin operaciones.</p>'}</section>`; }).join(''); })() : '';
+  const vacia = D.rows.length ? ` <button class="btn" data-intravaciar="1">Vaciar las líneas de ${ej}</button>${mSel ? ` <button class="btn" data-intravaciarmes="${mSel}">Vaciar ${MES_L[mSel - 1].toLowerCase()}</button>` : ''}` : '';
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Intrastat · líneas de Dynamics · ${ej}</h3><p class="muted">Distribuciones = Expedición, Llegadas = Introducción. País ISO3 → ISO2. Los servicios (Categoría con «${esc(C.txtServ)}») se excluyen; un producto sin NC toma el NC por defecto. El 349 se calcula desde los libros (R.UE y S.UE.NR/RD/SR).</p>${cfg}${dia4}
+    <div class="drop noprint" id="dropIntra"><b>Suelta aquí el Excel o CSV de Dynamics</b> (o de Business Central) o <button class="btn p" id="intraElegir">Elegir archivo</button><input id="intraFile" type="file" accept=".xlsx,.xlsm" multiple hidden> — se añade a lo que hay; las líneas ya cargadas no se repiten</div>
+    <div class="noprint" style="margin:8px 0"><textarea id="intraPega" rows="3" style="width:100%;font-size:11px" placeholder="…o pega aquí las filas copiadas de Excel (${INTRA_COLS.join(', ')})"></textarea><button class="btn" id="intraPegaBtn">Añadir lo pegado</button> <button class="btn" id="intraAdd">＋ Añadir línea a mano</button>${vacia}</div>
+    ${D.rows.length ? `<div class="bar noprint">Buscar: ${[['fac', 'Nº factura'], ['nif', 'CIF / NIF'], ['pais', 'País']].map(([k, t]) => `<label class="it-l">${t} <input data-intrafil="${k}" size="12"></label>`).join(' ')}</div>` : ''}${subm}${tabla}</div>
+    <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>
+    <div class="card cens-aeat"><h3 style="margin-top:0">Conciliación Intrastat · 349 (bienes) · ${ej}</h3><p class="muted">Cada mes el Intrastat debe cuadrar con las claves E y A del 349 (tolerancia ${esc(String(C.tol))} €). Pulsa un mes para ver factura a factura.</p>${resumen}${detalle}</div>`;
+}
 // Modelo 180: inmueble de cada factura de alquiler según el arrendador y el nº de factura (como en ContaGestión)
 const INMUEBLES_180 = { T: { nom: 'Torre Cautiva - Sede', ref: '7723401VG4172D0001IR' }, A: { nom: 'Nueva Nave Sevilla', ref: '4817003TG3341N0001JF' }, L: { nom: 'Local Nueva Sede', ref: '7723401VG4172D0120QB' }, PROF: { nom: 'Nave Profitegra', ref: '3540127VG3034S0000PP' }, SEV: { nom: 'Nave Sevilla', ref: '4610014TG3341S0001QX' } };
 function inmueble180(l) {
@@ -1452,7 +1508,7 @@ function vInformativas() {
     const fila = ([t, k], i) => { const n = cs.map((c) => (c && typeof c[k] === 'number' ? c[k] : null)), s = r2n(n.reduce((a, b) => a + (b || 0), 0)); return `<tr class="${i === 2 ? 'sepfila' : ''}"><td>${esc(t)}</td>${n.map((x) => `<td class="n gi">${v(x)}</td>`).join('')}<td class="n gi ano">${v(s)}</td></tr>`; };
     const hay = cs.some(Boolean);
     return `${sub}<div class="card cens-aeat"><h3 style="margin-top:0">Intrastat · estadística de intercambio de bienes · ejercicio ${ej}</h3><p class="muted">Datos de las declaraciones Intrastat presentadas (PDF cargados en Presentadas), mes a mes.${hay ? '' : ' Todavía no hay ninguna presentada en este ejercicio.'}</p>
-      <div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th>Concepto</th>${[...MES3, `Año ${ej}`].map((t) => `<th class="gi">${t}</th>`).join('')}</tr></thead><tbody>${FIL.map(fila).join('')}</tbody></table></div></div>`;
+      <div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th>Concepto</th>${[...MES3, `Año ${ej}`].map((t) => `<th class="gi">${t}</th>`).join('')}</tr></thead><tbody>${FIL.map(fila).join('')}</tbody></table></div></div>${vIntrastat(emp, e, +ej)}`;
   }
   const ej = ejSel(), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)));
   const ms = Array.from({ length: 12 }, (_, i) => `${ej}-${String(i + 1).padStart(2, '0')}`), g = (v) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '<span class="cero">-</span>' : fmt(v));
@@ -2508,6 +2564,28 @@ function enlazar() {
   document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-cert]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const [tipo, nif] = a.dataset.cert.split('|'); emitirCertificado(tipo, nif); }));
   on('#retImprimir', 'onclick', () => imprimirRetenciones());
   document.querySelectorAll('[data-rtab]').forEach((a) => (a.onclick = () => { S.retTab = a.dataset.rtab; render(); }));
+  { // Intrastat
+    const eI = () => estado.empresas[S.empresa], cambia = async (f) => { const e2 = eI(); if (!e2) return; f(intraDatos(e2)); await guardar(); render(); };
+    const anadir = (filas) => cambia((D) => { const nuevas = filasIntra(filas, (eI().cif || eI().nif)), add = sinRepetir(D.rows, nuevas); D.rows.push(...add); toast(`${add.length} línea(s) Intrastat añadidas${nuevas.length - add.length ? ` · ya cargadas, no se repiten: ${nuevas.length - add.length}` : ''}`); });
+    const cargar = async (fs) => { for (const f of fs) { try { const hs = await leerXlsxHojas(await f.arrayBuffer()); const h = hs.find((x) => (x.filas || []).some((r) => r && String(r[0] ?? '').trim().toLowerCase() === 'fecha')) || hs[0]; if (h) await anadir(h.filas || []); } catch (err) { toast(`${f.name}: ${err.message}`); } } };
+    on('#intraElegir', 'onclick', () => $('#intraFile').click());
+    on('#intraFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar(fs); });
+    const di2 = $('#dropIntra'); if (di2) { di2.ondragover = (ev) => { ev.preventDefault(); di2.classList.add('over'); }; di2.ondragleave = () => di2.classList.remove('over'); di2.ondrop = (ev) => { ev.preventDefault(); di2.classList.remove('over'); cargar([...ev.dataTransfer.files]); }; }
+    on('#intraPegaBtn', 'onclick', () => anadir(filasDeTexto($('#intraPega').value)));
+    on('#intraAdd', 'onclick', () => cambia((D) => { D.rows.push([fdmy(new Date(Date.UTC(ejSel(), 0, 1))), 'Expedición', '', '', '', '', '', null, null, null, '', '', '', '']); }));
+    document.querySelectorAll('[data-intrames]').forEach((a) => (a.onclick = () => { S.intraMes = +a.dataset.intrames; render(); }));
+    document.querySelectorAll('[data-intraconc]').forEach((a) => (a.onclick = () => { S.intraConc = +a.dataset.intraconc; render(); }));
+    document.querySelectorAll('[data-intradel]').forEach((a) => (a.onclick = () => cambia((D) => { D.rows.splice(+a.dataset.intradel, 1); })));
+    document.querySelectorAll('[data-intracel]').forEach((i) => (i.onchange = () => cambia((D) => { const [f, c] = i.dataset.intracel.split('|').map(Number); const v = i.value.trim(); D.rows[f][c] = c === 0 ? (fechaIt(v) ? fdmy(fechaIt(v)) : v) : (c >= 7 && c <= 9 ? (v === '' ? null : (Number(v.replace(/\./g, '').replace(',', '.')) || 0)) : v); })));
+    document.querySelectorAll('[data-intracfg]').forEach((i) => (i.onchange = () => cambia((D) => { D.cfg[i.dataset.intracfg] = i.value; })));
+    document.querySelectorAll('[data-intraexp]').forEach((i) => (i.onchange = () => cambia((D) => { D.exp[i.dataset.intraexp] = i.value; })));
+    on('[data-intravaciar]', 'onclick', () => { const ej = ejSel(); if (confirm(`¿Quitar todas las líneas Intrastat de ${ej}?`)) cambia((D) => { D.rows = D.rows.filter((r) => { const f = fechaIt(r[0]); return f && f.getUTCFullYear() !== ej; }); }); });
+    document.querySelectorAll('[data-intravaciarmes]').forEach((a) => (a.onclick = () => { const m = +a.dataset.intravaciarmes, ej = ejSel(); if (confirm(`¿Vaciar las líneas Intrastat de ${MES_L[m - 1].toLowerCase()} ${ej}?`)) cambia((D) => { D.rows = D.rows.filter((r) => { const f = fechaIt(r[0]); return !(f && f.getUTCFullYear() === ej && f.getUTCMonth() + 1 === m); }); }); }));
+    document.querySelectorAll('[data-intradesc]').forEach((a) => (a.onclick = () => { const f = intraFich[+a.dataset.intradesc]; if (!f) return; const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([`${f.txt}\r\n`], { type: 'text/plain' })); l.download = f.nombre; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); }));
+    document.querySelectorAll('[data-intracopia]').forEach((a) => (a.onclick = () => { const f = intraFich[+a.dataset.intracopia]; if (f && navigator.clipboard) navigator.clipboard.writeText(f.txt).then(() => toast(`Copiado: ${f.nombre}`)); }));
+    const filtrar = () => { const q = {}; document.querySelectorAll('[data-intrafil]').forEach((i) => (q[i.dataset.intrafil] = i.value.trim().toUpperCase())); document.querySelectorAll('tr[data-fnif]').forEach((tr) => { tr.style.display = (!q.fac || (tr.dataset.ffac || '').includes(q.fac)) && (!q.nif || tr.dataset.fnif.includes(q.nif)) && (!q.pais || tr.dataset.fpais.includes(q.pais)) ? '' : 'none'; }); };
+    document.querySelectorAll('[data-intrafil]').forEach((i) => (i.oninput = filtrar));
+  }
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
