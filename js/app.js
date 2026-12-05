@@ -945,7 +945,7 @@ function vEmpresaPag() {
     ${nota}`;
   }
   if (['act', 'sit', 'soc', 'obl', 'rep'].includes(S.empTab)) return `${cab}${vCensoAeat(e, S.empTab)}`;
-  if (S.empTab === 'cen') return `${cab}<div class="card cens-aeat">${DROP_AEAT}<div class="fich">
+  if (S.empTab === 'cen') return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">${TIT_AEAT.censo} · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>${DROP_AEAT}<div class="fich">
     ${campo('domFiscal', 'Domicilio fiscal', 'Si es distinto de la dirección')}${campo('delegacion', 'Delegación / Administración AEAT')}
     ${campo('fAltaCensal', 'Fecha de alta censal', '', 'date')}${campo('fCierre', 'Cierre del ejercicio', 'p. ej. 31/12')}
     ${campo('iae', 'Epígrafe IAE')}${campo('cnae', 'CNAE')}
