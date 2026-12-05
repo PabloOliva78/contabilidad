@@ -828,11 +828,11 @@ function vEmpresaPag() {
   if (S.empTab === 'alm') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vAlmacenamiento()}`;
   if (S.empTab === 'cc') {
     const lista = e.centros || centrosPorDefecto(S.empresa);
-    return `${cab}<div class="card"><h3 style="margin-top:0">Centros de coste de las nóminas</h3>
+    return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Centros de coste de las nóminas</h3>
       <div class="muted noprint">Cada centro de trabajo de la empresa y su centro de coste (dimensión) en D365. Es la lista de «CENTRO COSTES POR EMPRESA»; las nóminas la usan para poner el código a cada columna del Excel.</div>
-      <table class="t" style="margin-top:8px"><tr><th>Centro de trabajo</th><th>Centro de coste (código)</th><th class="noprint"></th></tr>
+      <div class="cens-wrap"><table class="dash-tab cens-liq cens-cc" style="margin-top:8px"><tr><th>Centro de trabajo</th><th>Centro de coste (código)</th><th class="noprint"></th></tr>
       ${lista.map((c, i) => `<tr><td><input data-cc="${i}|n" value="${esc(c.n)}" size="36"></td><td><input data-cc="${i}|cod" value="${esc(c.cod)}" size="14"></td><td class="noprint"><button class="btn" data-ccdel="${i}">Quitar</button></td></tr>`).join('')}
-      ${lista.length ? '' : '<tr><td colspan="3" class="muted">Esta empresa no tiene centros de coste en la lista. Añade el primero.</td></tr>'}</table>
+      ${lista.length ? '' : '<tr><td colspan="3" class="muted">Esta empresa no tiene centros de coste en la lista. Añade el primero.</td></tr>'}</table></div>
       <div class="bar noprint" style="margin-top:8px"><button class="btn p" id="ccAdd">Añadir centro</button>${e.centros ? '<button class="btn" id="ccReset">Volver a la lista original</button>' : '<span class="muted">Lista original sin modificar.</span>'}</div></div>`;
   }
   if (S.empTab === 'cta') {

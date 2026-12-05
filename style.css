@@ -680,3 +680,7 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cens-aeat table.cens-liq td .muted { padding: 0 10px 6px; }
 
 .cens-aeat table.cens-liq { min-width: 760px; }
+
+.cens-aeat table.cens-cc td input { width: 100%; border: 0; background: transparent; padding: 6px 10px; font-size: 14px; box-sizing: border-box; }
+.cens-aeat table.cens-cc td:last-child { padding: 0 6px; border: 0; background: transparent; }
+.cens-aeat table.cens-cc { min-width: 620px; }
