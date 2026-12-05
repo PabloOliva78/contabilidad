@@ -10,6 +10,7 @@ import { leer200, casLiquidacion200, revisar200 } from './pdf200.js';
 import { crearF200 } from './f200.js';
 import { crearM200, calcular200Cg } from './m200.js';
 import { leerCalendarioAeat } from './calaeat.js';
+import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1326,6 +1327,17 @@ function vAdmin() {
 }
 // ---------- Retenciones: las que soporta la empresa (R.I.ALQ y R.I.INT) y las que practica (modelos 111, 115 y 123) ----------
 const RET_TABS = [['sop', 'Soportadas'], ['prac', 'Practicadas'], ['lis', 'Listado retenciones']];
+// Emite el certificado de retenciones de un perceptor en PDF (profesionales: plantilla oficial del 111; capital mobiliario: estilo del 193)
+async function emitirCertificado(tipo, nifP) {
+  const emp = S.empresa, e = estado.empresas[emp]; if (!e) return;
+  const ej = ejSel(), ms = mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)), cods = tipo === 'prof' ? ['I.PR.GN', 'I.PR.PRA', 'I.PR.SR'] : ['I.DV', 'I.DV.E', 'I.INT'];
+  const L = procesar(lineasDe(emp, ms)).lineas.filter((l) => l.nif === nifP && cods.includes(l.cod)).map((l) => ({ nif: l.nif, nombre: l.nombre, codigo: l.cod, base: l.base, ret: Math.abs(l.cuota || 0), factura: l.doc, fechaTxt: fechaES(l.fecha) }));
+  if (!L.length) return toast('No hay líneas de ese perceptor en el ejercicio');
+  const cen = (e.aeat && e.aeat.censo) || {}; let razon = String(cen.razon || e.nombre || '').toUpperCase().trim();
+  if (!/\bS\.?\s?[AL]\.?U?\.?$/.test(razon)) razon += /^A/.test(e.nif || '') ? ' S.A.' : /^B/.test(e.nif || '') ? ' S.L.' : '';
+  const pagador = { nif: String(e.nif || ''), razon, muni: String((cen.fiscal && cen.fiscal.municipio) || (cen.social && cen.social.municipio) || 'GRANADA').toUpperCase(), hoy: new Date() };
+  try { await (tipo === 'prof' ? certificadoProfesional : certificadoCapital)({ nifP, ej: String(ej), L, pagador, fmt }); } catch (err) { toast(err.message); }
+}
 function vRetenciones() {
   const tab = S.retTab || 'sop', emp = S.empresa, e = estado.empresas[emp];
   const cab = `<h2>Retenciones${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('ret', RET_TABS, tab, 'data-rtab')}`;
@@ -1341,12 +1353,13 @@ function vRetenciones() {
     const tabla = (cols, filas, tb, tr, ncol) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas}<tr class="tot200"><td colspan="${ncol}">Total</td><td class="n">${g(tb)}</td><td></td><td class="n">${g(tr)}</td></tr></tbody></table></div>`;
     const globo = (tit, cuerpo) => `<section class="gret"><h4>${tit}</h4>${cuerpo}</section>`;
     const prof = agr(['I.PR.GN', 'I.PR.PRA']), alq = agr(['I.ALQ']), cap = agr(['I.DV', 'I.DV.E', 'I.INT'], true), exe = cap.filter((x) => x.cod === 'I.DV.E'), con = cap.filter((x) => x.cod !== 'I.DV.E');
-    const fp = (x) => `<tr><td>${esc(x.nombre)}</td><td>${esc(x.nif)}</td><td class="n">${g(x.base)}</td><td class="n">${tipoP(x)}</td><td class="n">${g(x.ret)}</td></tr>`;
-    const fc = (x) => `<tr><td>${esc(x.nombre)}</td><td>${esc(x.nif)}</td><td>${x.cod === 'I.INT' ? 'Intereses' : x.cod === 'I.DV.E' ? 'Dividendos exentos' : 'Dividendos'}</td><td class="n">${g(x.base)}</td><td class="n">${tipoP(x)}</td><td class="n">${g(x.ret)}</td></tr>`;
+    const lk = (tipo, x) => `<a class="lnk" data-cert="${tipo}|${esc(x.nif)}" title="Emitir el certificado de retenciones de ${ejr} en PDF">${esc(x.nombre)}</a>`;
+    const fp = (x, tipo) => `<tr><td>${tipo ? lk(tipo, x) : esc(x.nombre)}</td><td>${esc(x.nif)}</td><td class="n">${g(x.base)}</td><td class="n">${tipoP(x)}</td><td class="n">${g(x.ret)}</td></tr>`;
+    const fc = (x) => `<tr><td>${lk('cap', x)}</td><td>${esc(x.nif)}</td><td>${x.cod === 'I.INT' ? 'Intereses' : x.cod === 'I.DV.E' ? 'Dividendos exentos' : 'Dividendos'}</td><td class="n">${g(x.base)}</td><td class="n">${tipoP(x)}</td><td class="n">${g(x.ret)}</td></tr>`;
     const vacio = '<p class="muted">Sin operaciones en el ejercicio.</p>';
     return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Listado de retenciones · ejercicio ${ejr}</h3><p class="muted">Retenciones del ejercicio entero por perceptor, tal como se declaran en los resúmenes anuales de la AEAT (190, 180 y 193). Las nóminas no entran: van en la pestaña de retenciones practicadas.</p>
-      ${globo('Profesionales · modelos 111 y 190', prof.length ? tabla(['Profesional', 'NIF', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], prof.map(fp).join(''), sum(prof, 'base'), sum(prof, 'ret'), 2) : vacio)}
-      ${globo('Arrendamientos · modelos 115 y 180', alq.length ? tabla(['Arrendador', 'NIF', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], alq.map(fp).join(''), sum(alq, 'base'), sum(alq, 'ret'), 2) : vacio)}
+      ${globo('Profesionales · modelos 111 y 190', prof.length ? tabla(['Profesional', 'NIF', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], prof.map((x) => fp(x, 'prof')).join(''), sum(prof, 'base'), sum(prof, 'ret'), 2) : vacio)}
+      ${globo('Arrendamientos · modelos 115 y 180', alq.length ? tabla(['Arrendador', 'NIF', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], alq.map((x) => fp(x)).join(''), sum(alq, 'base'), sum(alq, 'ret'), 2) : vacio)}
       ${globo('Capital mobiliario · modelos 123 y 193', cap.length ? tabla(['Perceptor', 'NIF', 'Concepto', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], con.map(fc).join('') + exe.map(fc).join(''), sum(cap, 'base'), sum(cap, 'ret'), 3) : vacio)}</div>`;
   }
   if (tab === 'sop') {
@@ -2395,7 +2408,8 @@ function enlazar() {
   on('#calFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarCalAeat(fs); });
   const dc = $('#dropCal');
   if (dc) { dc.ondragover = (ev) => { ev.preventDefault(); dc.classList.add('over'); }; dc.ondragleave = () => dc.classList.remove('over'); dc.ondrop = (ev) => { ev.preventDefault(); dc.classList.remove('over'); cargarCalAeat([...ev.dataTransfer.files]); }; }
-  document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-rtab]').forEach((a) => (a.onclick = () => { S.retTab = a.dataset.rtab; render(); }));
+  document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-cert]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const [tipo, nif] = a.dataset.cert.split('|'); emitirCertificado(tipo, nif); }));
+  document.querySelectorAll('[data-rtab]').forEach((a) => (a.onclick = () => { S.retTab = a.dataset.rtab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
   document.querySelectorAll('[data-calmes]').forEach((a) => (a.onclick = () => { S.calMes = +a.dataset.calmes; render(); }));
