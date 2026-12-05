@@ -619,8 +619,11 @@ function vPanel() {
   const siiN = (s) => siiDe(emp, s).flatMap(([, x]) => x.registros).filter((r) => Number(r.ej) === ej && mesesDePre(r.per).some((q) => meses.some((x) => +x.slice(5) === q))).length;
   const siiTxt = [];
   [['E', 'SII emitidas'], ['R', 'SII recibidas']].forEach(([s, n]) => { const c = siiN(s); if (c) siiTxt.push(ok(`${n}: cargado (${c} registros)`)); else if (siiDe(emp, s).length) pend.push({ mod: n, per: `${String(mm).padStart(2, '0')}/${ej}`, imp: null }); });
-  const liq = (siiTxt.length ? `<p class="dash-s">${siiTxt.join(' &nbsp; ')}</p>` : '')
-    + (pend.length ? `<table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Importe</th></tr></thead><tbody>${pend.map((f) => `<tr data-go="pres|presTab|PEND"><td class="c">${/^\d+$/.test(f.mod) ? 'Modelo ' + esc(f.mod) : esc(f.mod)}</td><td class="c">${esc(f.per)}</td><td class="n">${g(f.imp)}</td></tr>`).join('')}</tbody></table><p class="hint">${pend.length} liquidación(es) sin presentar en el periodo.</p>` : (e.presentadas || []).length ? `<p>${ok('Todas las liquidaciones del periodo están presentadas')}</p>` : '<p class="hint">Todavía no hay autoliquidaciones presentadas cargadas (Autoliquidaciones): sin ellas no se sabe qué falta.</p>');
+  // en píldoras como los impuestos: cada liquidación pendiente en rojo; si no falta ninguna, una en verde
+  const pendP = pend.map((f) => tarjeta('pres|presTab|PEND', /^\d+$/.test(f.mod) ? 'Modelo ' + f.mod : f.mod, `<div class="dash-v">${g(f.imp)}</div><div class="dash-s">${esc(f.per)}</div><div class="dash-s">${nd('Sin presentar')}</div>`, ' dash-rojo'));
+  const liq = pend.length ? `<div class="dash-g">${pendP.join('')}</div>`
+    : (e.presentadas || []).length ? `<div class="dash-g">${tarjeta('pres|presTab|PRES', 'Liquidaciones del periodo', `<div class="dash-v">✓</div><div class="dash-s">&nbsp;</div><div class="dash-s">${ok('Todas presentadas')}</div>`, ' dash-verde')}</div>`
+      : '<p class="hint">Todavía no hay autoliquidaciones presentadas cargadas (Autoliquidaciones): sin ellas no se sabe qué falta.</p>';
   // 5) tareas de fin de mes (algunas se marcan solas al detectar los datos; todas se pueden marcar a mano)
   const man = ((e.tareasMes || {})[ym]) || {};
   const auto = { libros: !!L, mayor: movsDe(emp, '4760.01').some((q) => String(q.fecha).slice(0, 7) === ym) || Object.values((estado.mayor || {})[emp] || {}).some((q) => String(q.f).slice(0, 7) === ym), nomina: nomR.length > 0, sii: siiN('E') + siiN('R') > 0, alq: !!L && L.some((l) => /^I\.ALQ/.test(l.cod || '')), pres: pend.length === 0 && (e.presentadas || []).length > 0 };
