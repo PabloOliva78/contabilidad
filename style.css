@@ -650,3 +650,10 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cens-aeat > h3:first-child { margin-top: 0; }
 
 .cens-aeat .cens-item + .cens-item { border-top: 1px solid #cfe6f5; padding-top: .7rem; margin-top: .7rem; }
+
+/* Tablas de la informacion de la AEAT: misma disposicion que ContaGestion, con el estilo de esta aplicacion */
+.cens-aeat tr.cens-sec td { background: transparent; color: var(--tinta); text-align: left; }
+.cens-aeat table.dash-tab td, .cens-aeat table.dash-tab th { vertical-align: middle; }
+
+.cens-aeat .cens-wrap table.dash-tab { width: 100%; }
+.cens-aeat .cens-wrap table.dash-tab td:nth-child(2) { text-align: left; }
