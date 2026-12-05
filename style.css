@@ -719,3 +719,8 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 
 .cens-aeat table.m200t td:first-child, .cens-aeat table.m200t td:last-child { border: 1px solid #9AA6C4; border-radius: 0; }
 .cens-aeat table.m200t th { background: #FFFFCC; border: 1px solid #9AA6C4; text-align: center; font-size: 13px; }
+
+.cens-aeat table.cens-pend td.in { padding: 0; }
+.cens-aeat table.cens-pend td.in select, .cens-aeat table.cens-pend td.in input { width: 100%; border: 0; background: transparent; padding: 5px 8px; font-size: 13px; box-sizing: border-box; }
+.cens-aeat table.cens-pend td.n { text-align: right; }
+.cens-aeat table.cens-pend td[data-go] { cursor: pointer; }

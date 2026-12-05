@@ -8,7 +8,7 @@ import { calcular303, calcular349, calcular111, calcular115, calcular123 } from 
 import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo, cuadre200 } from './impsoc.js';
 import { leer200, casLiquidacion200, revisar200 } from './pdf200.js';
 import { crearF200 } from './f200.js';
-import { crearM200 } from './m200.js';
+import { crearM200, calcular200Cg } from './m200.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1142,7 +1142,20 @@ function vPendiente() {
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const plazo = (y, mes, dia) => { const m0 = mes > 12 ? 1 : mes, y0 = mes > 12 ? y + 1 : y; return { txt: `${dia} de ${MES[m0 - 1]} de ${y0}`, f: `${y0}-${String(m0).padStart(2, '0')}-${String(dia).padStart(2, '0')}` }; };
   const hoy = new Date().toISOString().slice(0, 10), filas = [];
-  const pres = (m, y, mo) => casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo);
+  const importe = (m, ymList) => {
+    try {
+      const L = procesar(lineasDe(emp, ymList)).lineas, nomR = ymList.map((x) => (estado.nominas || {})[`${emp}|${x}`]).filter(Boolean);
+      if (m === '111') return r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0) + calcular111(L).ret);
+      if (m === '115') return calcular115(L).ret;
+      if (m === '123') return calcular123(L).ret;
+      if (m === '303') return calcular303(L).c['46'];
+      if (m === '349') return calcular349(L, estado.terceros || {}).importe;
+    } catch { /* sin datos de ese periodo */ }
+    return null;
+  };
+  // una autoliquidación cuenta como presentada en cuanto está en Presentadas (con o sin casillas leídas del PDF)
+  const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
+  const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, String(mo).padStart(2, '0')) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
   let total = 0, hechas = 0;
   LIQ_PERIODICAS.forEach(([m, nom]) => {
     const modo = e['liq_' + m]; if (!modo || modo === 'No presenta') return;
@@ -1151,7 +1164,8 @@ function vPendiente() {
       if (modo === 'Solo si hay datos') continue; // el 123 solo se presenta si hay rentas: se mira en su pestaña
       total++; if (pres(m, ej, mo)) { hechas++; continue; }
       const dia = m === '303' && mo === 12 || m === '303' && modo === 'Trimestral' && mo === 12 ? 30 : 20, pz = plazo(ej, mo + 1, dia);
-      filas.push({ m, nom, per: modo === 'Trimestral' ? `${mo / 3}T/${ej}` : `${String(mo).padStart(2, '0')}/${ej}`, pz });
+      const ms = (modo === 'Trimestral' ? [mo - 2, mo - 1, mo] : [mo]).map((q) => `${ej}-${String(q).padStart(2, '0')}`);
+      filas.push({ m, nom, per: modo === 'Trimestral' ? `${mo / 3}T/${ej}` : `${String(mo).padStart(2, '0')}/${ej}`, pz, imp: importe(m, ms) });
     }
   });
   [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => {
@@ -1160,11 +1174,17 @@ function vPendiente() {
   });
   LIQ_ANUALES.forEach(([m, nom]) => {
     if (e['liq_' + m] !== 'Anual') return; const hecho = (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(ej - 1)); total++;
-    if (hecho) { hechas++; return; } filas.push({ m, nom, per: `0A/${ej - 1}`, pz: m === '200' ? plazo(ej, 7, 25) : plazo(ej, 1, 31) });
+    if (hecho) { hechas++; return; }
+    let imp = null; try { const bal = ((e.sys || {})[ej - 1] || {}).FIN; if (m === '200' && bal) { const is0 = ((e.is || {})[ej - 1] ||= {}); imp = calcular200Cg(bal.cuentas, is0, is0.p200 || null, { ej: ej - 1, pagos: (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej - 1))).map((p) => p.importe || 0) }).D[52]; } } catch { imp = null; }
+    filas.push({ m, nom, per: `0A/${ej - 1}`, pz: m === '200' ? plazo(ej, 7, 25) : plazo(ej, 1, 31), imp });
   });
   filas.sort((a, b) => a.pz.f.localeCompare(b.pz.f) || a.m.localeCompare(b.m));
   const estado0 = (f) => (f.pz.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>');
-  const tabla = filas.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Plazo de presentación</th><th>Estado</th></tr></thead><tbody>${filas.map((f) => `<tr data-go="autoliq|modelo|${esc(f.m)}"><td class="c">Modelo ${esc(f.m)}</td><td>${esc(f.nom)}</td><td class="c">${esc(f.per)}</td><td class="c">${esc(f.pz.txt)}</td><td class="c">${estado0(f)}</td></tr>`).join('')}</tbody></table></div>`
+  const pago = (m) => (e.pago || {})[m] || {}, FORMAS = ['Domiciliación', 'Transferencia NRC'];
+  const fp = (m) => `<select data-pend="${esc(m)}|forma">${FORMAS.map((x) => `<option ${(pago(m).forma || FORMAS[0]) === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+  const cb = (m) => `<input data-pend="${esc(m)}|iban" value="${esc(pago(m).iban ?? e.iban ?? '')}" placeholder="ES00 0000 0000 00 0000000000">`;
+  const gi = (v) => (v === null || v === undefined || Number.isNaN(v) ? '—' : fmt(v));
+  const tabla = filas.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Plazo de presentación</th><th>Importe calculado</th><th>Forma de pago</th><th>Cuenta bancaria</th><th>Estado</th></tr></thead><tbody>${filas.map((f) => `<tr><td class="c" data-go="autoliq|modelo|${esc(f.m)}">Modelo ${esc(f.m)}</td><td data-go="autoliq|modelo|${esc(f.m)}">${esc(f.nom)}</td><td class="c">${esc(f.per)}</td><td class="c">${esc(f.pz.txt)}</td><td class="n">${gi(f.imp)}</td><td class="in">${fp(f.m)}</td><td class="in">${cb(f.m)}</td><td class="c">${estado0(f)}</td></tr>`).join('')}</tbody></table></div><p class="muted">La forma de pago y la cuenta se guardan por modelo y se usan para todos sus periodos. El importe sale de los libros de IVA, las nóminas y el balance; si es negativo, es a compensar o a devolver.</p>`
     : total ? '<p><span class="d-ok">✓ Todo lo que toca presentar hasta este periodo ya consta como presentado</span></p>' : '<p class="muted">Todavía no has indicado qué modelos presenta esta empresa: márcalo en Empresa › Liquidaciones.</p>';
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Pendiente de presentación · hasta ${esc(MES[mm - 1])} de ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
     <p class="muted">Se mira lo que marcaste en Empresa › Liquidaciones frente a lo que consta en Presentadas: ${hechas} presentada(s) de ${total} que tocaban. ${filas.length ? `Pendientes: ${filas.length}.` : ''}</p>${tabla}</div>`;
@@ -2149,6 +2169,7 @@ function enlazar() {
   const dp2 = $('#dropP200');
   if (dp2) { dp2.ondragover = (ev) => { ev.preventDefault(); dp2.classList.add('over'); }; dp2.ondragleave = () => dp2.classList.remove('over'); dp2.ondrop = (ev) => { ev.preventDefault(); dp2.classList.remove('over'); cargarP200([...ev.dataTransfer.files]); }; }
   document.querySelectorAll('[data-p200del]').forEach((a) => (a.onclick = async () => { const D = datosIS(); if (D) { delete D.is.p200; await guardar(); render(); } }));
+  document.querySelectorAll('[data-pend]').forEach((i) => (i.onchange = async () => { const [m, k] = i.dataset.pend.split('|'), e2 = estado.empresas[S.empresa]; if (!e2) return; ((e2.pago ||= {})[m] ||= {})[k] = i.value.trim(); await guardar(); render(); }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
   on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
   on('#isPer202', 'onchange', (ev) => { const D = datosIS(); if (D) { D.is.per202 = ev.target.value; render(); } });
