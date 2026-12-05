@@ -244,7 +244,7 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
-const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['conc', 'Conciliaciones'], ['adm', 'Administración']];
+const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['conc', 'Conciliaciones'], ['adm', 'Calendario Fiscal']];
 const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], conc: ['cfis', 'ccon'], adm: ['empresa', 'admin'] };
 const moduloDe = (v) => (v === 'ss' ? 'ss' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
 const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Administración', '']];
