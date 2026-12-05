@@ -945,7 +945,7 @@ function vEmpresaPag() {
     ${nota}`;
   }
   if (['act', 'sit', 'soc', 'obl', 'rep'].includes(S.empTab)) return `${cab}${vCensoAeat(e, S.empTab)}`;
-  if (S.empTab === 'cen') return `${cab}<div class="card"><div class="fich">
+  if (S.empTab === 'cen') return `${cab}<div class="card cens-aeat">${DROP_AEAT}<div class="fich">
     ${campo('domFiscal', 'Domicilio fiscal', 'Si es distinto de la dirección')}${campo('delegacion', 'Delegación / Administración AEAT')}
     ${campo('fAltaCensal', 'Fecha de alta censal', '', 'date')}${campo('fCierre', 'Cierre del ejercicio', 'p. ej. 31/12')}
     ${campo('iae', 'Epígrafe IAE')}${campo('cnae', 'CNAE')}
@@ -957,7 +957,8 @@ function vEmpresaPag() {
     ${lista('grande', 'Gran empresa (AEAT)', ['Sí', 'No'])}
     ${lista('regIs', 'Régimen del Impuesto sobre Sociedades', ['General', 'Entidad de reducida dimensión (ERD)', 'Consolidación fiscal', 'Otro'])}
     ${lista('pagoFrac', 'Pago fraccionado (202)', ['Art. 40.2 (cuota)', 'Art. 40.3 (base)'])}
-   </div>${nota}</div>${vCensoAeat(e)}`;
+    ${extrasCenso(e)}
+   </div>${nota}</div>`;
   if (S.empTab === 'reg') return `${cab}<div class="card"><div class="fich">
     ${campo('regMercantil', 'Registro Mercantil de', 'Provincia')}${campo('fConst', 'Fecha de constitución', '', 'date')}
     ${campo('tomo', 'Tomo')}${campo('libro', 'Libro')}${campo('folio', 'Folio')}${campo('hoja', 'Hoja')}${campo('inscripcion', 'Inscripción')}
@@ -1026,6 +1027,24 @@ async function leerPdfAEAT(file) { return leerPdfLib(await abrirPdfDoc(file)); }
 // ---- Información tributaria de la AEAT (clon de ContaGestión): PDF de la Sede → datos censales, actividades, situación, socios, obligaciones y representantes ----
 const feES = (d) => (d ? String(d).split('-').reverse().join('/') : '');
 const pcES = (n) => (n == null || Number.isNaN(n) ? '' : n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const DROP_AEAT = '<div class="drop noprint" id="dropAeat">Suelta aquí los <b>PDF de la Sede de la AEAT</b> (uno o varios) o <button class="btn p" id="aeatElegir">Elegir PDF</button><input id="aeatFile" type="file" accept="application/pdf" multiple hidden></div>';
+// Datos de la consulta censal que la ficha no tenía (los que sí tenía —delegación, domicilio fiscal, SII, IAE, régimen de IVA…— se rellenan solos al cargar el PDF)
+function extrasCenso(e) {
+  const c = e.aeat?.censo; if (!c) return '';
+  const f = (t, v) => `<label class="fld"><span>${esc(t)}</span><input readonly value="${esc(v ?? '')}"></label>`;
+  const d = (x = {}, p) => [f(`${p} · tipo vía`, x.tipoVia), f(`${p} · nombre vía`, x.nombreVia), f(`${p} · tipo de número`, x.tipoNumero), f(`${p} · número`, x.numero), f(`${p} · complemento`, x.complemento), f(`${p} · código postal`, x.cp), f(`${p} · municipio`, x.municipio), f(`${p} · provincia`, x.provincia)];
+  return [f('Fecha de constitución', feES(c.constitucion)), f('Obligado a notificaciones electrónicas', c.notificaciones), f('Suscrito voluntariamente a notificaciones', c.suscrito),
+    f('SII · fecha de situación', c.sii_tabla?.fecha), f('SII · obligación mensual IVA', c.sii_tabla?.obligacion), f('SII · fecha alta efectiva', c.sii_tabla?.alta), f('SII · fecha baja efectiva', c.sii_tabla?.baja),
+    f('Referencia catastral', c.fiscal?.refCatastral), ...d(c.fiscal, 'Domicilio fiscal'), f('Domicilio social', c.social?.direccion), ...d(c.social, 'Domicilio social')].join('');
+}
+// Pasa a los campos de la ficha lo que trae la consulta de la AEAT (lo que sea de carga se toma del PDF; lo demás se deja como estaba)
+function volcarAeat(e, A) {
+  const c = A.censo, s = A.situacion, ob = A.obligaciones, ac = A.actividades;
+  if (c) { if (c.delegacion) e.delegacion = c.delegacion; if (c.domicilio_fiscal) e.domFiscal = c.domicilio_fiscal; const st = c.sii_tabla?.situacion; if (st) e.sii = /^alta/i.test(st) ? 'Sí' : 'No'; }
+  if (s) { if (s.regimen_iva === 'General') e.regIva = 'General'; if (s.cierre) e.fCierre = s.cierre; if (/40\.3/.test(s.pagos_frac || '')) e.pagoFrac = 'Art. 40.3 (base)'; }
+  const iva = (ob || []).find((o) => /VALOR AÑADIDO/.test(o.descripcion)); if (iva) e.periodoIva = iva.periodicidad === 'MENSUAL' ? 'Mensual' : 'Trimestral';
+  if (ac?.length) e.iae = ac.map((a) => a.epigrafe).join(', ');
+}
 const TIT_AEAT = { censo: 'Datos censales', act: 'Relación de actividades', sit: 'Situación tributaria', soc: 'Socios / partícipes', obl: 'Mis obligaciones', rep: 'Mis representantes' };
 function vCensoAeat(e, sub = 'censo') {
   const A = e.aeat || {};
@@ -1076,7 +1095,7 @@ async function cargarAeat(files) {
       n++;
     } catch (err) { inf.push(`${f.name}: ${err.message}`); }
   }
-  if (n) { e.aeat = A; await guardar(); render(); }
+  if (n) { e.aeat = A; volcarAeat(e, A); await guardar(); render(); }
   toast(`${n} consulta${n === 1 ? '' : 's'} de la AEAT leída${n === 1 ? '' : 's'}${inf.length ? ' · ' + inf.join(' · ') : ''}`);
 }
 // Registro de autoliquidaciones presentadas (por empresa)
