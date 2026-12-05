@@ -561,11 +561,20 @@ function vPanel() {
   }
   // 2) conciliaciones
   const conc = []; const claseConc = (st) => (st.includes('d-ko') ? ' dash-rojo' : st.includes('d-ok') ? ' dash-verde' : '');
-  ['111', '115'].forEach((m) => {
+  ['111', '115', '123', '349'].forEach((m) => {
     const pr = presM[m], c = calc[m]; let st = nd(), dif = '';
     if (pr !== null && hay(c)) { const df = r2n(pr - c); st = Math.abs(df) > 1 ? ko() : ok(); if (Math.abs(df) > 1) dif = `<div class="dash-s">Presentado − libros: ${g(df)} €</div>`; }
     conc.push(tarjeta('autoliq|modelo|' + m, 'Conciliación ' + m, `<div class="dash-s">${st}</div>${dif}`, claseConc(st)));
   });
+  { // 202: el pago fraccionado que toca en el periodo (1P en marzo, 2P en septiembre, 3P en noviembre) frente al calculado con el balance
+    let st = nd(), dif = ''; const k = [['1P', 3], ['2P', 9], ['3P', 11]].find(([, mes]) => meses.some((x) => +x.slice(5) === mes));
+    try {
+      if (k) {
+        const rs = (e.presentadas || []).filter((p) => p.modelo === '202' && ejPer(p).ej === String(ej) && String(ejPer(p).per).toUpperCase() === k[0]), pr = rs.length ? r2n(rs.reduce((s, p) => s + (p.importe || 0), 0)) : null, R = calc202Ing(e, ej, k[0]);
+        if (pr !== null && R) { const df = r2n(pr - R.v); st = Math.abs(df) > 1 ? ko() : ok(); if (Math.abs(df) > 1) dif = `<div class="dash-s">Presentado − balance: ${g(df)} €</div>`; }
+      }
+    } catch { /* sin balance */ }
+    conc.push(tarjeta('autoliq|modelo|202', 'Conciliación 202' + (k ? ' · ' + k[0] : ''), `<div class="dash-s">${st}</div>${dif}`, claseConc(st))); }
   { let st = nd(), dif = '';
     try {
       const E = siiDe(emp, 'E').flatMap(([, x]) => x.registros), R = siiDe(emp, 'R').flatMap(([, x]) => x.registros), pr = presM['303'];
