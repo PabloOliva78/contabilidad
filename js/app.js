@@ -1378,13 +1378,15 @@ function vRetenciones() {
   const c111 = calcular111(d.lineas), c115 = calcular115(d.lineas), c123 = calcular123(d.lineas);
   // un globo por cada retención (111, 115 y 123), cada uno con su resumen y el detalle de sus perceptores
   const tabla = (cols, filas) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>`;
+  const porc = (l) => { const p = Math.abs(Number(l.pct)); if (p && !Number.isNaN(p)) return p; return l.base ? Math.abs((l.cuota || 0) / l.base) * 100 : 0; };
+  const percepL = (cods) => { const ls = d.lineas.filter((l) => cods.includes(l.cod)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))); return ls.length ? `<h5>Facturas</h5>${tabla(['Factura', 'Fecha', 'NIF', 'Perceptor', 'Base', '% retención', 'Retención'], ls.map((l) => `<tr><td>${esc(l.doc)}</td><td class="c">${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${fmt(porc(l))} %</td><td class="n">${g(Math.abs(l.cuota || 0))}</td></tr>`).join(''))}` : ''; };
   const percep = (c) => (c.perceptores.length ? `<h5>Perceptores</h5>${tabla(['NIF', 'Perceptor', 'Base', 'Retención'], c.perceptores.map((q) => `<tr><td>${esc(q.nif)}</td><td>${esc(q.nombre)}</td><td class="n">${g(q.base)}</td><td class="n">${g(q.ret)}</td></tr>`).join(''))}` : '');
   const fila = (t, n, b, r) => `<tr><td>${esc(t)}</td><td class="n">${n}</td><td class="n">${b === null ? '' : g(b)}</td><td class="n">${g(r)}</td></tr>`;
-  const globo = (m, tit, filas, total, c) => `<section class="gret" data-go="autoliq|modelo|${m}"><h4>Modelo ${m} · ${esc(tit)}</h4>${tabla(['Concepto', 'Perceptores', 'Base', 'Retención'], filas + `<tr class="tot200"><td colspan="3">Total modelo ${m}</td><td class="n">${g(total)}</td></tr>`)}${c ? percep(c) : ''}</section>`;
+  const globo = (m, tit, filas, total, cods) => `<section class="gret"><h4>Modelo ${m} · ${esc(tit)}</h4>${tabla(['Concepto', 'Perceptores', 'Base', 'Retención'], filas + `<tr class="tot200"><td colspan="3">Total modelo ${m}</td><td class="n">${g(total)}</td></tr>`)}${percepL(cods)}</section>`;
   return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Retenciones practicadas · ${per}</h3>
-    ${globo('111', 'Trabajo y actividades profesionales', fila('Rendimientos del trabajo (nóminas)', '', nomDev, nom) + fila('Actividades profesionales (I.PR.GN, I.PR.PRA)', c111.n, c111.base, c111.ret), nom + c111.ret, c111)}
-    ${globo('115', 'Arrendamientos', fila('Arrendamientos de inmuebles urbanos (I.ALQ)', c115.n, c115.base, c115.ret), c115.ret, c115)}
-    ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, c123)}
+    ${globo('111', 'Trabajo y actividades profesionales', fila('Rendimientos del trabajo (nóminas)', '', nomDev, nom) + fila('Actividades profesionales (I.PR.GN, I.PR.PRA)', c111.n, c111.base, c111.ret), nom + c111.ret, ['I.PR.GN', 'I.PR.PRA'])}
+    ${globo('115', 'Arrendamientos', fila('Arrendamientos de inmuebles urbanos (I.ALQ)', c115.n, c115.base, c115.ret), c115.ret, ['I.ALQ'])}
+    ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, ['I.DV', 'I.DV.E', 'I.INT'])}
     <p class="muted">Total retenciones practicadas: ${g(nom + c111.ret + c115.ret + c123.ret)}</p></div>`;
 }// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
 const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
