@@ -1175,15 +1175,6 @@ function vPresentadas() {
   return `<div class="drop noprint" id="dropPdf">Arrastra aquí los <b>PDF</b> de las autoliquidaciones presentadas o <button class="btn p" id="pdfElegir">Elegir PDF</button><input id="pdfFile" type="file" accept="application/pdf" multiple hidden>
     <div class="bar" style="justify-content:center"><button class="btn" id="jsonElegir">Importar casillas extraídas (.json)</button><input id="jsonFile" type="file" accept=".json,application/json" multiple hidden></div>
     <div class="muted">Se guardan en este navegador y se abren desde la tabla. Si el nombre del archivo trae el modelo (p. ej. 303) y el periodo, se rellenan solos; lo demás se completa a mano.</div></div>
-  <div class="card noprint"><b>Registrar una presentación</b>
-   <div class="fich" style="margin-top:8px">
-    <label class="fld"><span>Modelo</span><select id="pModelo">${MODELOS_PRES.map((m) => `<option>${m}</option>`).join('')}</select></label>
-    <label class="fld"><span>Periodo</span><input id="pPeriodo" placeholder="p. ej. 10/2026, 3T/2026, 0A/2025, 1P/2026"></label>
-    <label class="fld"><span>Fecha de presentación</span><input id="pFecha" type="date"></label>
-    <label class="fld"><span>Resultado</span><select id="pResultado"><option>A ingresar</option><option>A devolver</option><option>Negativa</option><option>A compensar</option><option>Sin actividad</option></select></label>
-    <label class="fld"><span>Importe (€)</span><input id="pImporte" placeholder="0,00"></label>
-    <label class="fld"><span>Nº justificante / NRC</span><input id="pJust"></label>
-   </div><button class="btn p" id="pAdd">Añadir</button></div>
   <h3>Presentadas${S.empresa ? ' · ' + esc(S.empresa) : ''}</h3>
   ${lista.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Fecha</th><th>Resultado</th><th>Importe</th><th>Justificante / NRC</th><th>PDF</th><th class="noprint"></th></tr></thead><tbody>
    ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="n">${fmt(p.importe || 0)}</td><td class="c">${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</tbody></table></div>`
