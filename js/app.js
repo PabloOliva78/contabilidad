@@ -810,8 +810,8 @@ function vUsuarios() {
   }
   const mostrarRoles = !(AL.cfg.modo === 'local' && S.srvLogin === false);
   return `<div class="card"><h3 style="margin-top:0">Usuarios y roles</h3>${cuerpo}${mostrarRoles ? `<h3>Roles</h3>${tablaRoles(AL.cfg.modo === 'local' && AL.puedeAdministrar())}` : ''}</div>`;
-}const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables']];
-const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario']];
+}const LIQ_PERIODICAS = [['111', 'Retenciones de trabajo y profesionales'], ['115', 'Retenciones de alquileres'], ['123', 'Retenciones de capital mobiliario'], ['303', 'IVA'], ['349', 'Operaciones intracomunitarias'], ['Intrastat', 'Estadística de intercambio de bienes'], ['592', 'Envases de plástico no reutilizables'], ['SII emitidas', 'Libro del SII · facturas emitidas'], ['SII recibidas', 'Libro del SII · facturas recibidas']];
+const LIQ_ANUALES = [['200', 'Impuesto sobre Sociedades'], ['190', 'Resumen anual de retenciones'], ['180', 'Resumen anual de alquileres'], ['193', 'Resumen anual de capital mobiliario'], ['232', 'Operaciones con personas o entidades vinculadas']];
 const LIQ_202 = [['1P', 'Primer pago · abril'], ['2P', 'Segundo pago · octubre'], ['3P', 'Tercer pago · diciembre']];
 function vEmpresaPag() {
   const e = estado.empresas[S.empresa] || {};
@@ -947,8 +947,8 @@ function vEmpresaPag() {
     <div class="card cens-aeat"><h3 style="margin-top:0">Modelo 202 · pagos fraccionados</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><tr><th>Pago</th><th>Periodo</th><th>Se presenta</th></tr>
      ${LIQ_202.map(([i, t]) => `<tr><td><b>${i}</b></td><td>${t}</td><td>${sel('202_' + i, ['No presenta', 'Presenta'], 'No presenta')}</td></tr>`).join('')}</table></div></div>
     <div class="card cens-aeat"><h3 style="margin-top:0">Modelo 583 · impuesto sobre el valor de la producción de energía eléctrica</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><tr><th>Periodo</th><th>Cuándo</th><th>Se presenta</th></tr>
-     <tr><td><b>3T/${ej}</b></td><td>Tercer trimestre del ejercicio</td><td>${sel('583_3T', ['No presenta', 'Presenta'], 'No presenta')}</td></tr>
-     <tr><td><b>0A/${ej - 1}</b></td><td>Anual del ejercicio anterior, el mismo mes que el 3T</td><td>${sel('583_0A', ['No presenta', 'Presenta'], 'No presenta')}</td></tr></table></div></div>
+     <tr><td><b>3T/${ej}</b></td><td>Tercer trimestre del ejercicio (pago de noviembre)</td><td>${sel('583_3T', ['No presenta', 'Presenta'], 'No presenta')}</td></tr>
+     <tr><td><b>0A/${ej - 1}</b></td><td>Anual del ejercicio anterior, para quien no supera los 500.000 € de importe (se presenta en noviembre, el mismo mes que el 3T)</td><td>${sel('583_0A', ['No presenta', 'Presenta'], 'No presenta')}</td></tr></table></div></div>
     ${nota}`;
   }
   if (['act', 'sit', 'soc', 'obl', 'rep'].includes(S.empTab)) return `${cab}${vCensoAeat(e, S.empTab)}`;
@@ -1133,90 +1133,69 @@ function vPresentadas() {
    ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="r">${fmt(p.importe || 0)}</td><td>${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</table></div>`
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
+// ---------- Administración (constantes) ----------
+const ADM_TABS = [['cal', 'Calendario fiscal']];
+const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
+const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 // ---------- Pendiente presentación: todo lo que la empresa debe presentar (según Liquidaciones) hasta el periodo elegido y todavía no consta como presentado ----------
 function vPendiente() {
   const emp = S.empresa, e = estado.empresas[emp];
   if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
   const meses = S.sel ? mesesDeSel(emp, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
   if (!meses.length) return '<div class="warn">Todavía no hay periodos: importa los libros de IVA y esta pantalla se rellenará.</div>';
-  const ym = meses[meses.length - 1], ej = +ym.slice(0, 4), mm = +ym.slice(5), idx = crearIndice(e.presentadas || []);
-  const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  const plazo = (y, mes, dia) => { const m0 = mes > 12 ? 1 : mes, y0 = mes > 12 ? y + 1 : y; return { txt: `${dia} de ${MES[m0 - 1]} de ${y0}`, f: `${y0}-${String(m0).padStart(2, '0')}-${String(dia).padStart(2, '0')}` }; };
-  const hoy = new Date().toISOString().slice(0, 10), filas = [];
-  const importe = (m, ymList) => {
-    try {
-      const L = procesar(lineasDe(emp, ymList)).lineas, nomR = ymList.map((x) => (estado.nominas || {})[`${emp}|${x}`]).filter(Boolean);
-      if (m === '111') return r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0) + calcular111(L).ret);
-      if (m === '115') return calcular115(L).ret;
-      if (m === '123') return calcular123(L).ret;
-      if (m === '303') return calcular303(L).c['46'];
-      if (m === '349') return calcular349(L, estado.terceros || {}).importe;
-    } catch { /* sin datos de ese periodo */ }
-    return null;
-  };
-  // una autoliquidación cuenta como presentada en cuanto está en Presentadas (con o sin casillas leídas del PDF)
-  const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
-  const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, String(mo).padStart(2, '0')) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
-  let total = 0, hechas = 0;
-  LIQ_PERIODICAS.forEach(([m, nom]) => {
-    const modo = e['liq_' + m]; if (!modo || modo === 'No presenta') return;
-    for (let mo = 1; mo <= mm; mo++) {
-      if (modo === 'Trimestral' && mo % 3) continue;
-      if (modo === 'Solo si hay datos') continue; // el 123 solo se presenta si hay rentas: se mira en su pestaña
-      total++; if (pres(m, ej, mo)) { hechas++; continue; }
-      const dia = m === '303' && mo === 12 || m === '303' && modo === 'Trimestral' && mo === 12 ? 30 : 20, pz = plazo(ej, mo + 1, dia);
-      const ms = (modo === 'Trimestral' ? [mo - 2, mo - 1, mo] : [mo]).map((q) => `${ej}-${String(q).padStart(2, '0')}`);
-      filas.push({ m, nom, per: modo === 'Trimestral' ? `${mo / 3}T/${ej}` : `${String(mo).padStart(2, '0')}/${ej}`, pz, imp: importe(m, ms) });
-    }
-  });
-  [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => {
-    if (e['liq_202_' + k] !== 'Presenta' || mm < mes) return; total++;
-    if (pres('202', ej, mes)) { hechas++; return; } filas.push({ m: '202', nom: 'Pagos fraccionados del Impuesto sobre Sociedades', per: `${k}/${ej}`, pz: plazo(ej, mes, 20) });
-  });
-  LIQ_ANUALES.forEach(([m, nom]) => {
-    if (e['liq_' + m] !== 'Anual') return; const hecho = (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(ej - 1)); total++;
-    if (hecho) { hechas++; return; }
-    let imp = null; try { const bal = ((e.sys || {})[ej - 1] || {}).FIN; if (m === '200' && bal) { const is0 = ((e.is || {})[ej - 1] ||= {}); imp = calcular200Cg(bal.cuentas, is0, is0.p200 || null, { ej: ej - 1, pagos: (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej - 1))).map((p) => p.importe || 0) }).D[52]; } } catch { imp = null; }
-    filas.push({ m, nom, per: `0A/${ej - 1}`, pz: m === '200' ? plazo(ej, 7, 25) : plazo(ej, 1, 31), imp });
-  });
-  filas.sort((a, b) => a.pz.f.localeCompare(b.pz.f) || a.m.localeCompare(b.m));
-  const estado0 = (f) => (f.pz.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>');
+  const ym = meses[meses.length - 1], ej = +ym.slice(0, 4), mm = +ym.slice(5), hoy = new Date().toISOString().slice(0, 10);
+  const lim = new Date(Date.UTC(ej, mm + 1, 0)).toISOString().slice(0, 10); // último día del mes siguiente al periodo elegido
+  const todas = [...presentacionesDe(emp, ej - 1), ...presentacionesDe(emp, ej)].filter((x) => x.f <= lim);
+  const filas = todas.filter((x) => !x.hecho).map((x) => ({ ...x, pz: { txt: diaLargo(x.f), f: x.f }, imp: importeItem(emp, x) })).sort((a, b) => a.f.localeCompare(b.f) || a.m.localeCompare(b.m));
+  const total = todas.length, hechas = total - filas.length;
+  const estado0 = (f) => (f.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>');
   const pago = (m) => (e.pago || {})[m] || {}, FORMAS = ['Domiciliación', 'Transferencia NRC'];
   const fp = (m) => `<select data-pend="${esc(m)}|forma">${FORMAS.map((x) => `<option ${(pago(m).forma || FORMAS[0]) === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
   const cb = (m) => `<input data-pend="${esc(m)}|iban" value="${esc(pago(m).iban ?? e.iban ?? '')}" placeholder="ES00 0000 0000 00 0000000000">`;
   const gi = (v) => (v === null || v === undefined || Number.isNaN(v) ? '—' : fmt(v));
   // acción a tomar con la autoliquidación: sale del importe, y se puede cambiar a mano
   const ACCIONES = ['A pagar', 'A compensar', 'Negativa', 'Sin datos', 'Informativa'];
-  const INFORMATIVOS = ['349', 'Intrastat', '190', '180', '193'];
-  const auto = (imp, m) => (imp === null || imp === undefined || Number.isNaN(imp) ? 'Sin datos' : INFORMATIVOS.includes(m) ? (Math.abs(imp) > 0.005 ? 'Informativa' : 'Negativa') : imp > 0.005 ? 'A pagar' : imp < -0.005 ? 'A compensar' : 'Negativa');
+  const INFORMATIVOS = ['349', 'Intrastat', '190', '180', '193', '232', 'SII emitidas', 'SII recibidas'];
+  const auto = (imp, m) => (imp === null || imp === undefined || Number.isNaN(imp) ? (/^SII/.test(m) ? 'Informativa' : 'Sin datos') : INFORMATIVOS.includes(m) ? (Math.abs(imp) > 0.005 ? 'Informativa' : 'Negativa') : imp > 0.005 ? 'A pagar' : imp < -0.005 ? 'A compensar' : 'Negativa');
   const ac = (f) => { const k = `${f.m}@${f.per}`, v = (e.accion || {})[k] || auto(f.imp, f.m); return `<select class="acc acc-${ACCIONES.indexOf(v)}" data-accion="${esc(k)}">${ACCIONES.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select>`; };
-  const tabla = filas.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Plazo de presentación</th><th>Importe calculado</th><th>Acción</th><th>Forma de pago</th><th>Cuenta bancaria</th><th>Estado</th></tr></thead><tbody>${filas.map((f) => `<tr><td class="c" data-go="autoliq|modelo|${esc(f.m)}">Modelo ${esc(f.m)}</td><td data-go="autoliq|modelo|${esc(f.m)}">${esc(f.nom)}</td><td class="c">${esc(f.per)}</td><td class="c">${esc(f.pz.txt)}</td><td class="n">${gi(f.imp)}</td><td class="in">${ac(f)}</td><td class="in">${fp(f.m)}</td><td class="in">${cb(f.m)}</td><td class="c">${estado0(f)}</td></tr>`).join('')}</tbody></table></div><p class="muted">La forma de pago y la cuenta se guardan por modelo y se usan para todos sus periodos. El importe sale de los libros de IVA, las nóminas y el balance; si es negativo, es a compensar o a devolver.</p>`
+  const tabla = filas.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Plazo de presentación</th><th>Importe calculado</th><th>Acción</th><th>Forma de pago</th><th>Cuenta bancaria</th><th>Estado</th></tr></thead><tbody>${filas.map((f) => `<tr><td class="c" data-go="${irM(f.m)}">Modelo ${esc(f.m)}</td><td data-go="${irM(f.m)}">${esc(f.nom)}</td><td class="c">${esc(f.per)}</td><td class="c">${esc(f.pz.txt)}</td><td class="n">${gi(f.imp)}</td><td class="in">${ac(f)}</td><td class="in">${fp(f.m)}</td><td class="in">${cb(f.m)}</td><td class="c">${estado0(f)}</td></tr>`).join('')}</tbody></table></div><p class="muted">La forma de pago y la cuenta se guardan por modelo y se usan para todos sus periodos. El importe sale de los libros de IVA, las nóminas y el balance; si es negativo, es a compensar o a devolver.</p>`
     : total ? '<p><span class="d-ok">✓ Todo lo que toca presentar hasta este periodo ya consta como presentado</span></p>' : '<p class="muted">Todavía no has indicado qué modelos presenta esta empresa: márcalo en Empresa › Liquidaciones.</p>';
-  return `<div class="card cens-aeat"><h3 style="margin-top:0">Pendiente de presentación · hasta ${esc(MES[mm - 1])} de ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
-    <p class="muted">Se mira lo que marcaste en Empresa › Liquidaciones frente a lo que consta en Presentadas: ${hechas} presentada(s) de ${total} que tocaban. ${filas.length ? `Pendientes: ${filas.length}.` : ''}</p>${tabla}</div>`;
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Pendiente de presentación · hasta ${esc(MES_ES[mm - 1])} de ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+    <p class="muted">Se mira lo que marcaste en Empresa › Liquidaciones frente a lo que consta en Presentadas: ${hechas} presentada(s) de ${total} que tocaban. ${filas.length ? `Pendientes: ${filas.length}.` : ''}${(estado.calAeat || {})[ej] ? ' Las fechas son las del calendario de la AEAT cargado.' : ''}</p>${tabla}</div>`;
 }
-// ---------- Administración ----------
-const ADM_TABS = [['cal', 'Calendario fiscal']];
-const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const diaLargo = (f) => { const [y, m, d] = f.split('-').map(Number); return `${d} de ${MES_ES[m - 1]} de ${y}`; };
+
 // ---------- Avisos de vencimiento: antes de que venza una presentación, un aviso con el modelo, el día y el importe ----------
+// Todo lo que la empresa debe presentar según Empresa › Liquidaciones y cuyo plazo cae en el año ej (los periodos de diciembre y el cuarto trimestre vencen en enero)
+const ANUAL_PLAZO = { '200': [7, 25], '190': [1, 31], '180': [1, 31], '193': [1, 31], '232': [11, 30] };
 function presentacionesDe(emp, ej) {
   const e = estado.empresas[emp]; if (!e) return [];
   const idx = crearIndice(e.presentadas || []), items = [], f2 = (n) => String(n).padStart(2, '0'), evA = (((estado.calAeat || {})[ej]) || { eventos: [] }).eventos;
   const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
   const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, f2(mo)) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
   const habil = (y, mm, dd) => { const d = new Date(Date.UTC(y, mm - 1, dd)), w = d.getUTCDay(); if (w === 6) d.setUTCDate(d.getUTCDate() + 2); else if (w === 0) d.setUTCDate(d.getUTCDate() + 1); return d; };
-  const add = (m, nom, per, y, mes, dia, hecho, ms) => {
+  const add = (m, nom, per, y, mes, dia, hecho, ms, ejOrigen, pick = 'max') => {
     const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return;
-    const ya = evA.filter((x) => x.modelos.includes(String(m).toUpperCase()) && x.f.slice(0, 7) === `${yy}-${f2(mm)}`).map((x) => x.f).sort().pop();
-    const d = ya ? new Date(`${ya}T00:00:00Z`) : habil(yy, mm, dia); items.push({ m, nom, per, f: d.toISOString().slice(0, 10), hecho, ms, ejOrigen: y });
+    // si hay calendario de la AEAT cargado, manda su fecha límite para ese modelo y mes
+    const c = evA.filter((x) => x.modelos.includes(String(m).toUpperCase()) && x.f.slice(0, 7) === `${yy}-${f2(mm)}`).map((x) => x.f).sort(), ya = pick === 'min' ? c[0] : c[c.length - 1];
+    const d = ya ? new Date(`${ya}T00:00:00Z`) : habil(yy, mm, dia);
+    items.push({ m, nom, per, f: d.toISOString().slice(0, 10), hecho, ms, ejOrigen: ejOrigen ?? y, mov: !ya && d.getUTCDate() !== dia, aeat: !!ya });
   };
   [ej - 1, ej].forEach((y) => {
     LIQ_PERIODICAS.forEach(([m, nom]) => {
       const modo = e['liq_' + m]; if (!modo || modo === 'No presenta' || modo === 'Solo si hay datos') return;
-      for (let mo = 1; mo <= 12; mo++) { if (modo === 'Trimestral' && mo % 3) continue; add(m, nom, modo === 'Trimestral' ? `${mo / 3}T/${y}` : `${f2(mo)}/${y}`, y, mo + 1, m === '303' && mo === 12 ? 30 : 20, pres(m, y, mo), (modo === 'Trimestral' ? [mo - 2, mo - 1, mo] : [mo]).map((q) => `${y}-${f2(q)}`)); }
+      if (/^SII/.test(m)) { // el SII se envía, como tarde, el día 16 del mes siguiente a la operación
+        const regs = siiDe(emp, m === 'SII emitidas' ? 'E' : 'R').flatMap(([, x]) => x.registros);
+        for (let mo = 1; mo <= 12; mo++) add(m, nom, `${f2(mo)}/${y}`, y, mo + 1, 16, regs.some((r) => Number(r.ej) === y && mesesDePre(r.per).includes(mo)), null, y);
+        return;
+      }
+      for (let mo = 1; mo <= 12; mo++) { if (modo === 'Trimestral' && mo % 3) continue; add(m, nom, modo === 'Trimestral' ? `${mo / 3}T/${y}` : `${f2(mo)}/${y}`, y, mo + 1, m === '303' && mo === 12 ? 30 : 20, pres(m, y, mo), (modo === 'Trimestral' ? [mo - 2, mo - 1, mo] : [mo]).map((q) => `${y}-${f2(q)}`), y); }
     });
-    [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => { if (e['liq_202_' + k] === 'Presenta') add('202', 'Pagos fraccionados del Impuesto sobre Sociedades', `${k}/${y}`, y, mes, 20, pres('202', y, mes), null); });
-    LIQ_ANUALES.forEach(([m, nom]) => { if (e['liq_' + m] !== 'Anual') return; add(m, nom, `0A/${y}`, y + 1, m === '200' ? 7 : 1, m === '200' ? 25 : 31, (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(y)), null); });
+    [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => { if (e['liq_202_' + k] === 'Presenta') add('202', 'Pagos fraccionados del Impuesto sobre Sociedades', `${k}/${y}`, y, mes, 20, pres('202', y, mes), null, y); });
+    LIQ_ANUALES.forEach(([m, nom]) => { if (e['liq_' + m] !== 'Anual') return; const [mes, dia] = ANUAL_PLAZO[m] || [1, 31]; add(m, nom, `0A/${y}`, y + 1, mes, dia, (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(y)), null, y); });
+    // 583: el tercer trimestre del año y el resumen anual del año anterior, en noviembre
+    if (e['liq_583_3T'] === 'Presenta') add('583', 'Impuesto sobre el valor de la producción de energía eléctrica', `3T/${y}`, y, 11, 20, reg('583', y, '3T'), null, y, 'min');
+    if (e['liq_583_0A'] === 'Presenta') add('583', 'Impuesto sobre el valor de la producción de energía eléctrica', `0A/${y}`, y + 1, 11, 30, reg('583', y, '0A'), null, y, 'max');
   });
   return items;
 }
@@ -1242,7 +1221,7 @@ function avisoVencimientos() {
   if (!lista.length) return '';
   const diaES = (f) => { const [y, m, d] = f.split('-').map(Number); return `${d} de ${MES_ES[m - 1]}`; };
   const fila = (x) => { const n = Math.round((new Date(x.f) - new Date(hoyS)) / 864e5), imp = importeItem(emp, x), cuando = n < 0 ? `venció hace ${-n} día${n === -1 ? '' : 's'}` : n === 0 ? 'vence hoy' : `vence en ${n} día${n === 1 ? '' : 's'}`;
-    return `<li class="${n < 0 ? 'venc' : ''}" data-go="autoliq|modelo|${esc(x.m)}"><b>Modelo ${esc(x.m)}</b> · ${esc(x.per)} · ${esc(diaES(x.f))} (${cuando}) · importe ${imp === null || Number.isNaN(imp) ? 'sin calcular' : fmt(imp) + ' €'}${imp !== null && !Number.isNaN(imp) ? (imp > 0.005 ? ' · a pagar' : imp < -0.005 ? ' · a compensar' : ' · negativa') : ''}</li>`; };
+    return `<li class="${n < 0 ? 'venc' : ''}" data-go="${irM(x.m)}"><b>Modelo ${esc(x.m)}</b> · ${esc(x.per)} · ${esc(diaES(x.f))} (${cuando}) · importe ${imp === null || Number.isNaN(imp) ? 'sin calcular' : fmt(imp) + ' €'}${imp !== null && !Number.isNaN(imp) ? (imp > 0.005 ? ' · a pagar' : imp < -0.005 ? ' · a compensar' : ' · negativa') : ''}</li>`; };
   return `<div class="aviso-venc noprint"><b>⚠ Vencimientos próximos · ${esc(emp)}</b><ul>${lista.slice(0, 8).map(fila).join('')}</ul>${lista.length > 8 ? `<div>y ${lista.length - 8} más: ábrelos en Administración › Calendario fiscal.</div>` : ''}</div>`;
 }
 // Aviso emergente en el centro de la pantalla: una vez al día por empresa, antes de que venza algo
@@ -1266,27 +1245,9 @@ function avisoEmergente() {
 function vCalendario() {
   const emp = S.empresa, e = estado.empresas[emp];
   if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
-  const ej = ejSel(), idx = crearIndice(e.presentadas || []), hoy = new Date().toISOString().slice(0, 10), items = [];
-  const f2 = (n) => String(n).padStart(2, '0');
-  const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
-  const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, f2(mo)) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
-  const habil = (y, mm, dd) => { const d = new Date(Date.UTC(y, mm - 1, dd)); const w = d.getUTCDay(); if (w === 6) d.setUTCDate(d.getUTCDate() + 2); else if (w === 0) d.setUTCDate(d.getUTCDate() + 1); return d; };
+  const ej = ejSel(), hoy = new Date().toISOString().slice(0, 10), f2 = (n) => String(n).padStart(2, '0');
   const calA = ((estado.calAeat || {})[ej] || null), evA = calA ? calA.eventos : [];
-  const add = (m, nom, per, y, mes, dia, hecho) => {
-    const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return;
-    // si hay calendario de la AEAT cargado, manda su fecha límite para ese modelo y mes
-    const ya = evA.filter((x) => x.modelos.includes(String(m).toUpperCase()) && x.f.slice(0, 7) === `${yy}-${f2(mm)}`).map((x) => x.f).sort().pop();
-    const d = ya ? new Date(`${ya}T00:00:00Z`) : habil(yy, mm, dia), f = d.toISOString().slice(0, 10);
-    items.push({ m, nom, per, mes: d.getUTCMonth() + 1, dia: d.getUTCDate(), f, hecho, mov: !ya && d.getUTCDate() !== dia, aeat: !!ya });
-  };
-  [ej - 1, ej].forEach((y) => {
-    LIQ_PERIODICAS.forEach(([m, nom]) => {
-      const modo = e['liq_' + m]; if (!modo || modo === 'No presenta' || modo === 'Solo si hay datos') return;
-      for (let mo = 1; mo <= 12; mo++) { if (modo === 'Trimestral' && mo % 3) continue; add(m, nom, modo === 'Trimestral' ? `${mo / 3}T/${y}` : `${f2(mo)}/${y}`, y, mo + 1, m === '303' && mo === 12 ? 30 : 20, pres(m, y, mo)); }
-    });
-    [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => { if (e['liq_202_' + k] === 'Presenta') add('202', 'Pagos fraccionados del Impuesto sobre Sociedades', `${k}/${y}`, y, mes, 20, pres('202', y, mes)); });
-    LIQ_ANUALES.forEach(([m, nom]) => { if (e['liq_' + m] !== 'Anual') return; const hecho = (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(y)); add(m, nom, `0A/${y}`, y + 1, m === '200' ? 7 : 1, m === '200' ? 25 : 31, hecho); });
-  });
+  const items = presentacionesDe(emp, ej).map((x) => ({ ...x, mes: +x.f.slice(5, 7), dia: +x.f.slice(8) }));
   items.sort((a, b) => a.f.localeCompare(b.f) || a.m.localeCompare(b.m));
   const estado1 = (x) => (x.hecho ? 'ok' : x.f < hoy ? 'ko' : 'pe');
   const hoyD = new Date(), mesDef = hoyD.getFullYear() === ej ? hoyD.getMonth() + 1 : (S.sel && /^\d{4}-(\d{2})/.test(S.sel) ? +S.sel.slice(5, 7) : 1);
@@ -1297,10 +1258,10 @@ function vCalendario() {
   for (let i = 0; i < desfase; i++) celdas.push('<div class="cal-d vacio"></div>');
   for (let d = 1; d <= dias; d++) {
     const w = (desfase + d - 1) % 7, f = `${ej}-${f2(mes)}-${f2(d)}`, del = items.filter((x) => x.f === f);
-    celdas.push(`<div class="cal-d ${w > 4 ? 'fin' : ''} ${f === hoy ? 'hoy' : ''}"><div class="cal-num">${d}</div>${del.map((x) => `<a class="cal-ch ${estado1(x)}" data-go="autoliq|modelo|${esc(x.m)}" title="${esc(x.nom)} · ${esc(x.per)}${x.mov ? ' · el plazo caía en fin de semana' : ''}">${esc(x.m)} · ${esc(x.per)}</a>`).join('')}</div>`);
+    celdas.push(`<div class="cal-d ${w > 4 ? 'fin' : ''} ${f === hoy ? 'hoy' : ''}"><div class="cal-num">${d}</div>${del.map((x) => `<a class="cal-ch ${estado1(x)}" data-go="${irM(x.m)}" title="${esc(x.nom)} · ${esc(x.per)}${x.mov ? ' · el plazo caía en fin de semana' : ''}">${esc(x.m)} · ${esc(x.per)}</a>`).join('')}</div>`);
   }
   const delMes = items.filter((x) => x.mes === mes);
-  const lista = delMes.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Día</th><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>${delMes.map((x) => `<tr data-go="autoliq|modelo|${esc(x.m)}"><td class="c">${x.dia}</td><td class="c">Modelo ${esc(x.m)}</td><td>${esc(x.nom)}</td><td class="c">${esc(x.per)}</td><td class="c">${x.hecho ? '<span class="d-ok">✓ Presentado</span>' : x.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay presentaciones con plazo este mes.</p>';
+  const lista = delMes.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Día</th><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>${delMes.map((x) => `<tr data-go="${irM(x.m)}"><td class="c">${x.dia}</td><td class="c">Modelo ${esc(x.m)}</td><td>${esc(x.nom)}</td><td class="c">${esc(x.per)}</td><td class="c">${x.hecho ? '<span class="d-ok">✓ Presentado</span>' : x.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay presentaciones con plazo este mes.</p>';
   const propios = new Set(items.map((x) => String(x.m).toUpperCase())), evMes = evA.filter((x) => +x.f.slice(5, 7) === mes && x.f.slice(0, 4) === String(ej));
   const dropC = `<div class="drop noprint" id="dropCal">Suelta aquí el <b>PDF del calendario del contribuyente de la Agencia Tributaria</b> de ${ej} o <button class="btn p" id="calElegir">Elegir PDF</button><input id="calFile" type="file" accept="application/pdf" hidden></div>${calA ? `<div style="margin-top:6px"><span class="chip">${esc(calA.nombre)} · ${calA.eventos.length} plazos leídos <a class="lnk noprint" data-caldel="1">Quitar</a></span></div>` : ''}`;
   const aeatMes = calA ? (evMes.length ? `<h3>Calendario de la AEAT · ${esc(MES_ES[mes - 1])}</h3><div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Hasta el</th><th>Modelos</th><th>Qué se presenta</th></tr></thead><tbody>${evMes.map((x) => `<tr><td class="c">${+x.f.slice(8)}${x.ini ? ` <span class="muted">(desde el ${+x.ini.slice(8)})</span>` : ''}</td><td class="c">${x.modelos.map((q) => (propios.has(q) ? `<b>${esc(q)}</b>` : esc(q))).join(', ')}</td><td>${esc(x.texto)}</td></tr>`).join('')}</tbody></table></div><p class="muted">En negrita, los modelos que presenta esta empresa.</p>` : `<p class="muted">El calendario de la AEAT cargado no trae plazos en ${esc(MES_ES[mes - 1])}.</p>`) : '';
@@ -1316,7 +1277,7 @@ async function cargarCalAeat(files) {
   try {
     const doc = await abrirPdfDoc(f), out = [];
     for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); out.push(...lineasPagina(tc.items.map((i) => ({ x: i.transform[4], y: i.transform[5], str: i.str })))); }
-    const r = leerCalendarioAeat(out.join(' '), ejSel());
+    const r = leerCalendarioAeat(out.join('\n'), ejSel());
     if (!r.eventos.length) { toast(`${f.name}: no he encontrado plazos con modelos; ¿es el calendario del contribuyente?`); return; }
     (estado.calAeat ||= {})[r.ej] = { nombre: f.name, eventos: r.eventos, cargado: new Date().toISOString().slice(0, 10) };
     await guardar(); render(); toast(`${f.name}: ${r.eventos.length} plazos leídos del calendario de ${r.ej}`);
