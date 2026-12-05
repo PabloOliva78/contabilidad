@@ -5,7 +5,8 @@ import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, g
 import * as AL from './almacen.js';
 import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
-import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo } from './impsoc.js';
+import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo, cuadre200 } from './impsoc.js';
+import { leer200, casLiquidacion200, revisar200 } from './pdf200.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1128,7 +1129,7 @@ function vPresentadas() {
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
 function vAutoliqPag(d) {
-  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200'], ['RES', 'Resúmenes'], ['PRES', 'Presentadas']], S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])).concat([['RES', 'Resúmenes'], ['PRES', 'Presentadas']]), S.modelo, 'data-mod');
   if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
   if (S.modelo === 'RES') return `<h2>Autoliquidaciones</h2>${tabs}${vResumenes()}`;
   if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
@@ -1183,7 +1184,10 @@ function vIS(modelo) {
       + fila('Cuota diferencial · a ingresar (+) o a devolver (−)', nf(c.dif), 'Cuota líquida menos retenciones y pagos fraccionados', 'cens-tot')
       + sec('Cuadre con la contabilidad') + fila('Impuesto corriente contabilizado (6300)', nf(c.corriente), 'Balance') + fila('Diferencia con la cuota líquida', nf(c.difCorriente), Math.abs(c.difCorriente) <= 1 ? '✓ Cuadra' : '✕ Revisar el asiento del impuesto', Math.abs(c.difCorriente) <= 1 ? 'cens-ok' : 'cens-ko')
       + fila('Saldo acreedor de la 4752', nf(c.cta4752), 'Balance') + fila('Diferencia con la cuota diferencial', nf(c.difSaldo), Math.abs(c.difSaldo) <= 1 ? '✓ Cuadra' : '✕ Revisar la 4752 y los pagos a cuenta', Math.abs(c.difSaldo) <= 1 ? 'cens-ok' : 'cens-ko');
-    return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 · Impuesto sobre Sociedades · ${ej}</h3>${tabla(filas)}<div class="muted">Lo que escribes se guarda al salir de la casilla; si la dejas vacía se usa lo sugerido del balance.</div></div>`;
+    const pr = is.p200, nfx = (v) => (v === null || v === undefined ? '—' : fmt(v));
+    const dropP = `<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 presentado · para cuadrar con el balance</h3><div class="drop noprint" id="dropP200">Suelta aquí el <b>PDF del modelo 200 presentado</b> de ${ej} o <button class="btn p" id="p200Elegir">Elegir PDF</button><input id="p200File" type="file" accept="application/pdf" hidden></div>${pr ? `<div style="margin-top:8px"><span class="chip">${esc(pr.nombre)} · resultado de la autoliquidación ${nfx(pr.cas['1586'] ?? pr.cas['621'])} <a class="lnk noprint" data-p200del="1">Quitar</a></span></div>` : ''}</div>`;
+    const cuadreH = pr ? `<div class="card cens-aeat"><h3 style="margin-top:0">Cuadre del balance con el modelo 200 presentado</h3>${tabla(cuadre200(cu, pr.cas).map((x) => { const ok = x.dif !== null && Math.abs(x.dif) <= 1; return fila(esc(x.concepto), nf(x.balance), x.modelo === null ? `Casilla ${x.casilla}: no consta en el PDF` : `Modelo 200 (${x.casilla}): ${nf(x.modelo)} · diferencia ${nf(x.dif)} ${ok ? '✓' : '✕'}`, x.modelo === null ? '' : ok ? 'cens-ok' : 'cens-ko'); }).join(''))}</div>` : '';
+    return `${cab}${dropP}${cuadreH}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 · Impuesto sobre Sociedades · ${ej}</h3>${tabla(filas)}<div class="muted">Lo que escribes se guarda al salir de la casilla; si la dejas vacía se usa lo sugerido del balance.</div></div>`;
   }
   return `${cab}${f202(e, ej, per, cu, is)}`;
 }
@@ -1252,6 +1256,17 @@ function f202(e, ej, per, cu, is) {
   const neg = sec('Negativa (7)', ck('neg', 'Declaración negativa', ingreso === 0 && uno('neg') !== '0'));
   const ing = sec('Ingreso (8)', `<div class="arow">${fld('Importe (casilla [34] ó [03])', `<span class="cs"><i>I</i><b>${ingreso > 0 ? fmt(ingreso) : ''}</b></span>`)}${fld('Forma de pago', tx('pago', 'Domiciliación', 'w120'))}${fld('Código IBAN', tx('iban', '', 'wf'), 'f1')}</div>`);
   return `${hd}${id}${ad}${liq}${liq2}${info}${comp}${neg}${ing}</div>`;
+}
+async function cargarP200(files) {
+  const D = datosIS(); if (!D) return toast('Elige primero una empresa');
+  const f = files[0]; if (!f) return;
+  try {
+    const doc = await abrirPdfDoc(f), pags = [];
+    for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); pags.push(tc.items.map((i) => ({ x: i.transform[4], y: i.transform[5], str: i.str }))); }
+    const r = leer200(pags, D.ej), cas = revisar200(casLiquidacion200(r.est200));
+    if (cas['562'] === undefined && cas['621'] === undefined) { toast(`${f.name}: no parece un modelo 200 presentado`); return; }
+    D.is.p200 = { nombre: f.name, cas, bin: r.bin }; await guardar(); render(); toast(`${f.name}: modelo 200 leído`);
+  } catch (err) { toast(`${f.name}: ${err.message}`); }
 }
 async function cargarBalanceIS(files, per) {
   const D = datosIS(); if (!D) return toast('Elige primero una empresa');
@@ -2087,6 +2102,11 @@ function enlazar() {
   on('#aeatFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarAeat(fs); });
   const da = $('#dropAeat');
   if (da) { da.ondragover = (ev) => { ev.preventDefault(); da.classList.add('over'); }; da.ondragleave = () => da.classList.remove('over'); da.ondrop = (ev) => { ev.preventDefault(); da.classList.remove('over'); cargarAeat([...ev.dataTransfer.files]); }; }
+  on('#p200Elegir', 'onclick', () => $('#p200File').click());
+  on('#p200File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarP200(fs); });
+  const dp2 = $('#dropP200');
+  if (dp2) { dp2.ondragover = (ev) => { ev.preventDefault(); dp2.classList.add('over'); }; dp2.ondragleave = () => dp2.classList.remove('over'); dp2.ondrop = (ev) => { ev.preventDefault(); dp2.classList.remove('over'); cargarP200([...ev.dataTransfer.files]); }; }
+  document.querySelectorAll('[data-p200del]').forEach((a) => (a.onclick = async () => { const D = datosIS(); if (D) { delete D.is.p200; await guardar(); render(); } }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
   on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
   on('#isPer202', 'onchange', (ev) => { const D = datosIS(); if (D) { D.is.per202 = ev.target.value; render(); } });

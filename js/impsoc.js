@@ -52,7 +52,7 @@ export function calcular200(cuentas, P = {}) {
   const binIni = v('binIni', binPendientes(cuentas, tipo)), limite = limiteBin(basePrevia, rc.cifra);
   const binComp = v('binComp', Math.min(binIni, limite)), base = r2(basePrevia - binComp), binGenerada = base < 0 ? -base : 0;
   const cuotaInt = r2(Math.max(0, base) * tipo), ded = v('deducciones', 0), cuotaLiq = r2(Math.max(0, cuotaInt - ded));
-  const total473 = saldo(cuentas, ['473']), pagos = v('pagosFracc', 0), ret = v('retenciones', Math.max(0, r2(total473 - pagos)));
+  const rp = retPagos(cuentas), total473 = saldo(cuentas, ['473']), pagos = v('pagosFracc', rp.pagos), ret = v('retenciones', rp.ret);
   const dif = r2(cuotaLiq - ret - pagos), cta4752 = r2(-saldo(cuentas, ['4752']));
   return { tipo, ...rc, temp: t, aumPerm, disPerm, aumTemp, disTemp, basePrevia, binIni, limite, binComp, base, binGenerada, cuotaInt, ded, cuotaLiq, total473, pagos, ret, dif,
     cta4752, difCorriente: r2(cuotaLiq - rc.corriente), difSaldo: r2(dif - cta4752), binFin: r2(binIni - binComp + binGenerada) };
@@ -75,4 +75,21 @@ export function calcular202(cuentas, P = {}) {
   const total473 = saldo(cuentas, ['473']), ant = v('pagosAnt'), ret = v('retenciones', Math.max(0, r2(total473 - ant)));
   const pago = r2(Math.max(0, tope - ret - ant));
   return { metodo: 'base', tipo, ...rc, aum, dis, basePrevia, binIni, limite, binComp, base, grande, pct, bruto, minimo, ret, ant, pago, total473 };
+}
+
+// Retenciones e ingresos a cuenta y pagos fraccionados: movimientos del año (debe) de la 473; la subcuenta cuyo nombre habla del 202 o de pagos fraccionados son los pagos
+export function retPagos(cuentas) {
+  const c473 = (cuentas || []).filter((c) => c.cuenta.startsWith('473')), esPago = (c) => /202|fraccion|pago a cuenta/i.test(c.nombre);
+  const sum = (arr) => r2(arr.reduce((a, c) => a + c.debe, 0));
+  return { ret: sum(c473.filter((c) => !esPago(c))), pagos: sum(c473.filter(esPago)) };
+}
+
+// Cuadre del balance con un modelo 200 presentado (cas = casillas de la liquidación: { '500': importe, ... })
+export function cuadre200(cuentas, cas) {
+  const rc = resultadoContable(cuentas), rp = retPagos(cuentas), c = (k) => (cas[k] === undefined ? null : cas[k]);
+  const pagosM = ['601', '603', '605'].reduce((a, k) => a + (c(k) || 0), 0), is = c('301') === null ? null : r2(c('301') - (c('302') || 0));
+  const f = (concepto, balance, modelo, casilla) => ({ concepto, casilla, balance: r2(balance), modelo: modelo === null ? null : r2(modelo), dif: modelo === null ? null : r2(balance - modelo) });
+  return [f('Resultado de la cuenta de pérdidas y ganancias', rc.resultado, c('500'), '00500'), f('Impuesto sobre Sociedades contabilizado (63)', rc.impuesto, is, '00301 − 00302'),
+    f('Resultado antes de impuestos', rc.antesImp, c('501'), '00501'), f('Retenciones e ingresos a cuenta (473)', rp.ret, c('1766'), '01766'), f('Pagos fraccionados (473 del 202)', rp.pagos, c('601') === null ? null : pagosM, '00601 + 00603 + 00605'),
+    f('Impuesto sobre Sociedades contabilizado frente a la cuota líquida', rc.corriente, c('592'), '00592')];
 }
