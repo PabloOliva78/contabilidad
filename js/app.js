@@ -17,6 +17,7 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
+import { crearConcSii, conciliarSii } from './concsii.js';
 import { crearM583592, calc583, calc592, poner as poner5, datos583, datos592, importar592, datosA22, importarA22, csvA22, pasarA22 } from './m583592.js';
 import { INTRA_COLS, INTRA_CFG0, MES_L, calcIntra, lineaIntra, filasIntra, filasDeTexto, sinRepetir, conciliarMes, oblIntrastat, fdmy, fechaIt } from './intrastat.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
@@ -1489,7 +1490,7 @@ function vIntrastat(emp, e, ej, soloConc) {
     <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>`;
 }
 // ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
-const CF_TABS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
+const CF_TABS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['siiE', 'SII emitidas'], ['siiR', 'SII recibidas'], ['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
 const CC_TABS = [['ss', 'Seguridad Social'], ['cruce', 'Cruce facturas del grupo']];
 const pilC = { ok: '<span class="d-ok">✓</span>', ko: '<span class="d-ko">✖</span>', aviso: '<span class="muted">●</span>', nd: '<span class="muted">○</span>' };
 function filasCalcPres(modelo, ej) {
@@ -1565,6 +1566,7 @@ function vConc200(ej) {
 function vConcModelo(modelo, ej) {
   if (['111', '115', '123'].includes(modelo)) return vConcRet(modelo, ej);
   if (modelo === '303') return vConc303(ej);
+  if (modelo === 'siiE' || modelo === 'siiR') return vConcSii(modelo.slice(3), ej);
   if (modelo === '202') return vConc202(ej);
   if (modelo === '200') return vConc200(ej);
   const { out, f } = filasCalcPres(modelo, ej), k = (x) => out.filter((r) => r.est[0] === x).length;
@@ -1610,6 +1612,19 @@ function vConcRet(modelo, ej) {
     <div class="cens-wrap"><table class="dash-tab"><thead><tr><th rowspan="2">Periodo</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${cuerpo}${tt}</tbody></table></div></div>`;
 }
 // 303: lo declarado en el SII (emitidas y recibidas) frente a los libros de IVA, periodo a periodo
+const CS = crearConcSii({ fmt, esc });
+function vConcSii(s, ej) {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const per = /^\d{4}-\d{2}$/.test(S.sel) ? S.sel.slice(5) : /^\d{4}-T(\d)$/.test(S.sel) ? S.sel.slice(6) + 'T' : '';
+  const ms = mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)), sii = siiDe(emp, s).flatMap(([, x]) => x.registros);
+  const nom = s === 'E' ? 'emitidas' : 'recibidas', av = [];
+  let libro = []; try { if (ms.length) libro = procesar(lineasDe(emp, ms)).lineas.filter((l) => (l.libro || (/^R\.|^R$/.test(l.cod || '') ? 'R' : 'S')) === (s === 'E' ? 'R' : 'S')); } catch { /* sin libros */ }
+  if (!libro.length) av.push('Falta el libro de IVA ' + (s === 'E' ? 'repercutido' : 'soportado') + ' (contabilidad): impórtalo en Libros de IVA.');
+  if (!sii.length) av.push('Falta la descarga del SII de facturas ' + nom + ': cárgala en Libros agregados SII.');
+  if (av.length) return '<div class="warn">' + av.map((a) => '⚠ ' + esc(a)).join('<br>') + '</div>';
+  return CS(s, conciliarSii(s, libro, sii, +ej, per), emp, ej, per, { cod: S.siiCod && S.siiCod[s], todo: S.siiTodo });
+}
 function vConc303(ej) {
   const emp = S.empresa, e = estado.empresas[emp];
   if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
@@ -2789,6 +2804,8 @@ function enlazar() {
     const filtrar = () => { const q = {}; document.querySelectorAll('[data-intrafil]').forEach((i) => (q[i.dataset.intrafil] = i.value.trim().toUpperCase())); document.querySelectorAll('tr[data-fnif]').forEach((tr) => { tr.style.display = (!q.fac || (tr.dataset.ffac || '').includes(q.fac)) && (!q.nif || tr.dataset.fnif.includes(q.nif)) && (!q.pais || tr.dataset.fpais.includes(q.pais)) ? '' : 'none'; }); };
     document.querySelectorAll('[data-intrafil]').forEach((i) => (i.oninput = filtrar));
   }
+  document.querySelectorAll('[data-csiicod]').forEach((a) => (a.onclick = () => { (S.siiCod ||= {})[S.cfisTab === 'siiR' ? 'R' : 'E'] = a.dataset.csiicod; render(); }));
+  document.querySelectorAll('[data-csiitodo]').forEach((a) => (a.onclick = () => { S.siiTodo = true; render(); }));
   document.querySelectorAll('[data-cft]').forEach((a) => (a.onclick = () => { S.cfisTab = a.dataset.cft; render(); }));
   document.querySelectorAll('[data-cct]').forEach((a) => (a.onclick = () => { S.cconTab = a.dataset.cct; render(); }));
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
