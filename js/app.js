@@ -605,9 +605,11 @@ function vPanel() {
   const filasC = CTAS.map(([c, nom, mod, fi]) => {
     const mv = movsDe(emp, c); if (!mv.length) return null;
     const saldo = r2n(mv.filter((q) => String(q.fecha) <= corte).reduce((s, q) => s + q.debe - q.haber, 0)), imp = fi(), df = imp === null ? null : r2n(saldo - imp);
-    return `<tr data-go="ctas|ctaSel|${c}"><td>${esc(c)} · ${esc(nom)}</td><td class="gris">${esc(mod)}</td><td class="n">${g(saldo)}</td><td class="n">${g(imp)}</td><td class="n"><b>${g(df)}</b></td><td>${imp === null ? nd('Sin declaración') : Math.abs(df) <= 1 ? ok() : ko()}</td></tr>`;
+    // cada cuenta, en píldora como los impuestos: saldo grande, modelo con el que se concilia y estado (verde cuadra, rojo descuadra, rosa sin declaración)
+    const buena = imp !== null && Math.abs(df) <= 1;
+    return tarjeta(`ctas|ctaSel|${c}`, `${esc(c)} · ${esc(({ '4700.01': 'IVA a compensar', '4750.01': 'IVA a ingresar', '4751.01': 'Retenciones 111', '4751.02': 'Retenciones 115', '4751.04': 'Retenciones 123', '4760.01': 'Seguridad Social' })[c] || nom)}`, `<div class="dash-v">${g(saldo)}</div><div class="dash-s">${imp === null ? 'Impuesto: –' : `Impuesto ${g(imp)}`}</div><div class="dash-s">${imp === null ? nd('Sin declaración') : buena ? ok('Cuadra') : ko(`Dif. ${g(df)}`)}</div>`, imp === null ? '' : buena ? ' dash-verde' : ' dash-rojo');
   }).filter(Boolean);
-  const ctas = filasC.length ? `<table class="dash-tab dash-sal"><thead><tr><th>Cuenta</th><th>Modelo</th><th>Saldo</th><th>Impuesto</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${filasC.join('')}</tbody></table>` : '<p class="hint">Carga el mayor de las cuentas (Cuentas contables) para ver los saldos.</p>';
+  const ctas = filasC.length ? `<div class="dash-g">${filasC.join('')}</div>` : '<p class="hint">Carga el mayor de las cuentas (Cuentas contables) para ver los saldos.</p>';
   // 4) liquidaciones pendientes de presentar: modelos que la empresa ya presentó otras veces y faltan en el periodo
   const modoDe = (m) => { const ps = (e.presentadas || []).filter((p) => p.modelo === m).map((p) => String(ejPer(p).per)); return ps.some((x) => /^\d\d$/.test(x)) ? 'M' : ps.some((x) => /^[1-4]T$/.test(x)) ? 'T' : ''; };
   const pend = [];
@@ -628,7 +630,8 @@ function vPanel() {
   return `<div class="inicio"><h2>Panel · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h2>
     <section class="dsec"><h3>Impuestos del periodo · ${esc(per)}</h3><div class="dash-g">${imps.join('')}</div></section>
     <section class="dsec"><h3>Conciliaciones</h3><div class="conc-resumen ${nMal ? 'd-ko' : 'd-ok'}">${nMal ? `✕ ${nMal} conciliación${nMal > 1 ? 'es' : ''} con descuadre` : '✓ Ninguna conciliación con descuadre'}</div><div class="dash-g">${conc.join('')}</div></section>
-    <div class="dash-2"><section class="dsec"><h3>Saldos de las cuentas contables · a fin de ${esc(mesES(ym))}</h3>${ctas}</section><section class="dsec"><h3>Liquidaciones a presentar pendientes</h3>${liq}</section></div>
+    <section class="dsec"><h3>Saldos de las cuentas contables · a fin de ${esc(mesES(ym))}</h3>${ctas}</section>
+    <section class="dsec"><h3>Liquidaciones a presentar pendientes</h3>${liq}</section>
     <section class="dsec"><h3>Tareas de fin de mes · ${esc(mesES(ym))} <small class="muted">(${hechas} de ${TAREAS_MES.length})</small></h3><div class="tareas">${tareas}</div></section>
     <p class="hint">Pincha en cualquier recuadro o fila para ir a su pestaña. El periodo se elige arriba.</p></div>`;
 }
