@@ -1507,7 +1507,7 @@ function dibujarGlobos() {
     const cab = filas[1] ? [...filas[1].querySelectorAll('th.rc2')] : [];
     const meses = cuerpo.map((r) => r.querySelector('th.rl')).filter(Boolean), datos = cuerpo.flatMap((r) => [...r.querySelectorAll('td')]), totales = tot ? [...tot.querySelectorAll('td')] : [];
     [...meses, ...datos].forEach((c) => c.classList.add('mesb')); // cada píldora de mes y de datos, con su borde azul marino fino
-    const b0 = box.getBoundingClientRect(), pad = 4;
+    const b0 = box.getBoundingClientRect(), pad = 4; // con el hueco de 12 px entre columnas, 4 px de margen por lado y 4 px libres entre globos
     const globo = (els) => {
       if (!els.length) return; const rs = els.map((x) => x.getBoundingClientRect());
       const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top)), r2 = Math.max(...rs.map((r) => r.right)), b = Math.max(...rs.map((r) => r.bottom));
