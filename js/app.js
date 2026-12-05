@@ -1028,7 +1028,7 @@ const pcES = (n) => (n == null || Number.isNaN(n) ? '' : n.toLocaleString('es-ES
 const CEN_SUBS = [['censo', 'Datos censales'], ['act', 'Relación de actividades'], ['sit', 'Situación tributaria'], ['soc', 'Socios / partícipes'], ['obl', 'Mis obligaciones'], ['rep', 'Mis representantes']];
 function vCensoAeat(e) {
   const A = e.aeat || {}, sub = S.cenSub || 'censo';
-  const kv = (tit, filas) => `<h3>${esc(tit)}</h3><table class="dash-tab cens-kv"><tbody>${filas.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v ?? '')}</td></tr>`).join('')}</tbody></table>`;
+  const kv = (tit, filas) => `<h3>${esc(tit)}</h3><div class="fich">${filas.map(([k, v]) => `<label class="fld"><span>${esc(k)}</span><input readonly value="${esc(v ?? '')}"></label>`).join('')}</div>`;
   const tb = (cols, filas, dcha = []) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((v, i) => `<td${dcha.includes(i) ? ' class="n"' : ''}>${esc(v ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const sinDatos = '<p class="muted">Sin datos: suelta el PDF correspondiente de la Sede de la AEAT.</p>';
   const dom = (d = {}, rc) => [['Dirección', d.direccion], ['Tipo vía', d.tipoVia], ['Nombre vía', d.nombreVia], ['Tipo de número', d.tipoNumero], ['Número', d.numero], ['Complemento domicilio', d.complemento],
@@ -1036,7 +1036,7 @@ function vCensoAeat(e) {
   const c = A.censo, s = A.situacion;
   const cuerpo = {
     censo: () => (c ? kv('Datos identificativos del contribuyente', [['NIF', c.nif], ['Razón social', c.razon], ['Anagrama comercial', c.anagrama], ['Administración de su domicilio fiscal', c.delegacion], ['Fecha de constitución', feES(c.constitucion)], ['Obligado a notificaciones electrónicas', c.notificaciones], ['Suscrito voluntariamente a notificaciones electrónicas', c.suscrito]])
-      + '<h3>Suministro Inmediato de Información · situación en el censo</h3>' + tb(['Situación', 'Fecha de situación', 'Obligación mensual IVA', 'Fecha alta efectiva', 'Fecha baja efectiva'], [[c.sii_tabla?.situacion, c.sii_tabla?.fecha, c.sii_tabla?.obligacion, c.sii_tabla?.alta, c.sii_tabla?.baja]])
+      + kv('Suministro Inmediato de Información · situación en el censo', [['Situación', c.sii_tabla?.situacion], ['Fecha de situación', c.sii_tabla?.fecha], ['Obligación mensual IVA', c.sii_tabla?.obligacion], ['Fecha alta efectiva', c.sii_tabla?.alta], ['Fecha baja efectiva', c.sii_tabla?.baja]])
       + kv('Domicilio fiscal', dom(c.fiscal, true)) + kv('Domicilio social', dom(c.social, false)) : sinDatos),
     act: () => (A.actividades ? tb(['Sección', 'Epígrafe', 'Denominación', 'Estado', 'F. inicio'], A.actividades.map((a) => [a.seccion, a.epigrafe, a.denominacion, a.estado, feES(a.desde)])) : sinDatos),
     sit: () => {
@@ -1049,7 +1049,7 @@ function vCensoAeat(e) {
     obl: () => (A.obligaciones ? tb(['Descripción de la obligación', 'Periodicidad', 'F. alta efec.', 'F. baja efec.', 'F. últ. modif.', 'Estado'], A.obligaciones.map((o) => [o.descripcion, o.periodicidad, feES(o.alta), feES(o.baja), feES(o.modif), o.estado])) : sinDatos),
     rep: () => (A.representantes ? tb(['NIF', 'Apellidos y nombre', 'Situación', 'Tipo de representación', 'Fecha última modificación'], A.representantes.map((x) => [x.nif, x.nombre, x.situacion, x.tipo, `${feES(x.fecha)} ${x.hora || ''}`.trim()])) : sinDatos),
   }[sub]();
-  return `<div class="dsec cens-aeat"><h3>Información tributaria · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Información tributaria · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
     <div class="drop noprint" id="dropAeat">Suelta aquí los <b>PDF de la Sede de la AEAT</b> (uno o varios) o <button class="btn p" id="aeatElegir">Elegir PDF</button><input id="aeatFile" type="file" accept="application/pdf" multiple hidden></div>
     <div class="tb" data-grupo="censaeat">${CEN_SUBS.map(([id, t]) => `<a data-cens="${id}" class="${id === sub ? 'on' : ''}">${t}</a>`).join('')}<span class="ln"></span></div>${cuerpo}</div>`;
 }
