@@ -14,6 +14,7 @@ import { leerXlsxHojas } from './xlsx.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
 import { calcularPre303, CASILLAS, PERIODOS, mesesDe as mesesDePre } from './pre303.js?v=1';
 import { centrosPorDefecto, codigoCentro } from './centros.js';
+import { lineasPagina, nifDe, clasificar, leerCenso, leerActividades, leerObligaciones, leerSituacion, leerSituacionCompleta, leerRepresentantes, leerParticipes } from './aeatcenso.js';
 import { leerNominas, clave, tot, COLS_RESUMEN } from './nominas.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -955,7 +956,7 @@ function vEmpresaPag() {
     ${lista('grande', 'Gran empresa (AEAT)', ['Sí', 'No'])}
     ${lista('regIs', 'Régimen del Impuesto sobre Sociedades', ['General', 'Entidad de reducida dimensión (ERD)', 'Consolidación fiscal', 'Otro'])}
     ${lista('pagoFrac', 'Pago fraccionado (202)', ['Art. 40.2 (cuota)', 'Art. 40.3 (base)'])}
-   </div>${nota}</div>`;
+   </div>${nota}</div>${vCensoAeat(e)}`;
   if (S.empTab === 'reg') return `${cab}<div class="card"><div class="fich">
     ${campo('regMercantil', 'Registro Mercantil de', 'Provincia')}${campo('fConst', 'Fecha de constitución', '', 'date')}
     ${campo('tomo', 'Tomo')}${campo('libro', 'Libro')}${campo('folio', 'Folio')}${campo('hoja', 'Hoja')}${campo('inscripcion', 'Inscripción')}
@@ -1021,6 +1022,62 @@ async function abrirPdfDoc(file) {
   return _pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
 }
 async function leerPdfAEAT(file) { return leerPdfLib(await abrirPdfDoc(file)); }
+// ---- Información tributaria de la AEAT (clon de ContaGestión): PDF de la Sede → datos censales, actividades, situación, socios, obligaciones y representantes ----
+const feES = (d) => (d ? String(d).split('-').reverse().join('/') : '');
+const pcES = (n) => (n == null || Number.isNaN(n) ? '' : n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const CEN_SUBS = [['censo', 'Datos censales'], ['act', 'Relación de actividades'], ['sit', 'Situación tributaria'], ['soc', 'Socios / partícipes'], ['obl', 'Mis obligaciones'], ['rep', 'Mis representantes']];
+function vCensoAeat(e) {
+  const A = e.aeat || {}, sub = S.cenSub || 'censo';
+  const kv = (tit, filas) => `<h3>${esc(tit)}</h3><table class="dash-tab cens-kv"><tbody>${filas.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v ?? '')}</td></tr>`).join('')}</tbody></table>`;
+  const tb = (cols, filas, dcha = []) => `<div class="wrap"><table class="dash-tab"><thead><tr>${cols.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((v, i) => `<td${dcha.includes(i) ? ' class="n"' : ''}>${esc(v ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const sinDatos = '<p class="muted">Sin datos: suelta el PDF correspondiente de la Sede de la AEAT.</p>';
+  const dom = (d = {}, rc) => [['Dirección', d.direccion], ['Tipo vía', d.tipoVia], ['Nombre vía', d.nombreVia], ['Tipo de número', d.tipoNumero], ['Número', d.numero], ['Complemento domicilio', d.complemento],
+    ...(rc ? [['Referencia catastral', d.refCatastral], ['Indicador de referencia catastral', d.indicadorRc]] : []), ['Código postal', d.cp], ['Municipio', d.municipio], ['Provincia', d.provincia]];
+  const c = A.censo, s = A.situacion;
+  const cuerpo = {
+    censo: () => (c ? kv('Datos identificativos del contribuyente', [['NIF', c.nif], ['Razón social', c.razon], ['Anagrama comercial', c.anagrama], ['Administración de su domicilio fiscal', c.delegacion], ['Fecha de constitución', feES(c.constitucion)], ['Obligado a notificaciones electrónicas', c.notificaciones], ['Suscrito voluntariamente a notificaciones electrónicas', c.suscrito]])
+      + '<h3>Suministro Inmediato de Información · situación en el censo</h3>' + tb(['Situación', 'Fecha de situación', 'Obligación mensual IVA', 'Fecha alta efectiva', 'Fecha baja efectiva'], [[c.sii_tabla?.situacion, c.sii_tabla?.fecha, c.sii_tabla?.obligacion, c.sii_tabla?.alta, c.sii_tabla?.baja]])
+      + kv('Domicilio fiscal', dom(c.fiscal, true)) + kv('Domicilio social', dom(c.social, false)) : sinDatos),
+    act: () => (A.actividades ? tb(['Sección', 'Epígrafe', 'Denominación', 'Estado', 'F. inicio'], A.actividades.map((a) => [a.seccion, a.epigrafe, a.denominacion, a.estado, feES(a.desde)])) : sinDatos),
+    sit: () => {
+      if (A.situacionFull) { let sec = ''; const fs = A.situacionFull.filas.map((r) => { const cab = r.seccion !== sec ? `<tr class="cens-sec"><td colspan="4">${esc((sec = r.seccion))}</td></tr>` : ''; return `${cab}<tr><td class="n">${esc(r.casilla)}</td><td>${esc(r.concepto)}</td><td>${esc(r.marca)}</td><td>${esc(r.fecha)}</td></tr>`; }).join('');
+        return `<p>Estado situación tributaria: ${esc(A.situacionFull.estado)}</p><div class="wrap"><table class="dash-tab"><thead><tr><th>Casilla</th><th>Concepto</th><th>Marcado / situación</th><th>Fecha</th></tr></thead><tbody>${fs}</tbody></table></div><p class="muted">Solo las casillas marcadas en la declaración censal.</p>`; }
+      return s ? kv('Situación tributaria (resumen)', [['Régimen de IVA', s.regimen_iva], ['% provisional de deducción', s.deduccion], ['Cierre del ejercicio (IS)', s.cierre], ['Pagos fraccionados IS (art. 40.3)', s.pagos_frac], ['Retenciones (modelos)', s.retenciones]]) : sinDatos;
+    },
+    soc: () => { if (!A.participes) return sinDatos; const alta = A.participes.filter((p) => p.estado === 'Alta').reduce((a, p) => a + p.pct, 0);
+      return tb(['NIF', 'Apellidos y nombre / razón social', 'Estado', '% part.', '% atrib.', 'Tipo'], A.participes.map((p) => [p.nif, p.nombre, p.estado, pcES(p.pct), pcES(p.atrib), p.tipo]), [3, 4]) + `<p class="muted">Total % de participación (altas): ${pcES(alta)} %</p>`; },
+    obl: () => (A.obligaciones ? tb(['Descripción de la obligación', 'Periodicidad', 'F. alta efec.', 'F. baja efec.', 'F. últ. modif.', 'Estado'], A.obligaciones.map((o) => [o.descripcion, o.periodicidad, feES(o.alta), feES(o.baja), feES(o.modif), o.estado])) : sinDatos),
+    rep: () => (A.representantes ? tb(['NIF', 'Apellidos y nombre', 'Situación', 'Tipo de representación', 'Fecha última modificación'], A.representantes.map((x) => [x.nif, x.nombre, x.situacion, x.tipo, `${feES(x.fecha)} ${x.hora || ''}`.trim()])) : sinDatos),
+  }[sub]();
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Información tributaria · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+    <div class="drop noprint" id="dropAeat">Suelta aquí los <b>PDF de la Sede de la AEAT</b> (uno o varios) o <button class="btn p" id="aeatElegir">Elegir PDF</button><input id="aeatFile" type="file" accept="application/pdf" multiple hidden></div>
+    <div class="tb" data-grupo="censaeat">${CEN_SUBS.map(([id, t]) => `<a data-cens="${id}" class="${id === sub ? 'on' : ''}">${t}</a>`).join('')}<span class="ln"></span></div>${cuerpo}</div>`;
+}
+// Lee los PDF de la Sede, los clasifica por su contenido y guarda cada consulta en la empresa elegida
+async function cargarAeat(files) {
+  const e = estado.empresas[S.empresa]; if (!e) return toast('Elige primero una empresa');
+  const A = { ...(e.aeat || {}) }, inf = []; let n = 0;
+  for (const f of files) {
+    try {
+      if (!/\.pdf$/i.test(f.name)) { inf.push(`${f.name}: no es PDF`); continue; }
+      const doc = await abrirPdfDoc(f), out = [];
+      for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); out.push(`--- página ${p} ---`, ...lineasPagina(tc.items.map((i) => ({ x: i.transform[4], y: i.transform[5], str: i.str })))); }
+      const t = out.join('\n'), tipo = clasificar(t), nif = nifDe(t);
+      if (!tipo || tipo === 'local') { inf.push(`${f.name}: no es una consulta censal de la AEAT`); continue; }
+      if (nif && e.nif && nif !== String(e.nif).trim().toUpperCase()) { inf.push(`${f.name}: es del NIF ${nif}, no de ${e.nif}`); continue; }
+      if (tipo === 'censo') A.censo = leerCenso(t);
+      else if (tipo === 'actividades') A.actividades = leerActividades(t);
+      else if (tipo === 'obligaciones') A.obligaciones = leerObligaciones(t);
+      else if (tipo === 'situacion') { A.situacion = leerSituacion(t); A.situacionFull = leerSituacionCompleta(t); }
+      else if (tipo === 'representantes') A.representantes = leerRepresentantes(t);
+      else if (tipo === 'representados') A.representados = leerRepresentantes(t);
+      else if (tipo === 'participes') A.participes = leerParticipes(t);
+      n++;
+    } catch (err) { inf.push(`${f.name}: ${err.message}`); }
+  }
+  if (n) { e.aeat = A; await guardar(); render(); }
+  toast(`${n} consulta${n === 1 ? '' : 's'} de la AEAT leída${n === 1 ? '' : 's'}${inf.length ? ' · ' + inf.join(' · ') : ''}`);
+}
 // Registro de autoliquidaciones presentadas (por empresa)
 const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'A22', 'Intrastat'];
 function vPresentadas() {
@@ -1863,7 +1920,11 @@ function enlazar() {
     await guardar(); render();
     toast(`${nuevas} presentaciones importadas${repetidas ? ` · ${repetidas} repetidas` : ''}${sinEmpresa ? ` · ${sinEmpresa} sin empresa (crea la empresa con su NIF)` : ''}`);
   });
-  on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
+  on('#aeatElegir', 'onclick', () => $('#aeatFile').click());
+  on('#aeatFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarAeat(fs); });
+  const da = $('#dropAeat');
+  if (da) { da.ondragover = (ev) => { ev.preventDefault(); da.classList.add('over'); }; da.ondragleave = () => da.classList.remove('over'); da.ondrop = (ev) => { ev.preventDefault(); da.classList.remove('over'); cargarAeat([...ev.dataTransfer.files]); }; }
+  document.querySelectorAll('[data-cens]').forEach((a) => (a.onclick = () => { S.cenSub = a.dataset.cens; render(); }));  on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
   on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
   const dp = $('#dropPdf');
   if (dp) {

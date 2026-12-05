@@ -629,3 +629,11 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 /* Tarjeta de modelo presentado que no coincide con la contabilidad: crema con borde ambar claro */
 .dash-c.dash-amarillo { background: #FAEEDA; border: 1px solid #FAC775; color: #633806; }
 .dash-c.dash-amarillo .dash-t, .dash-c.dash-amarillo .dash-v, .dash-c.dash-amarillo .dash-s { color: #633806; }
+
+/* Información tributaria de la AEAT dentro de Datos censales */
+.cens-aeat table.cens-kv { width: 100%; max-width: 820px; margin-bottom: .6rem; }
+.cens-aeat table.cens-kv th { width: 34%; text-align: left; }
+.cens-aeat table.cens-kv td { text-align: left; }
+.cens-aeat tr.cens-sec td { background: #FFFFCC; color: #153e66; text-align: left; }
+.cens-aeat h3 { margin: .9rem 0 .4rem; }
+.cens-aeat .drop { margin-bottom: .6rem; }
