@@ -1506,6 +1506,7 @@ function dibujarGlobos() {
     const filas = [...tabla.rows], tot = filas.find((r) => r.classList.contains('tt')), cuerpo = filas.slice(2).filter((r) => r !== tot);
     const cab = filas[1] ? [...filas[1].querySelectorAll('th.rc2')] : [];
     const meses = cuerpo.map((r) => r.querySelector('th.rl')).filter(Boolean), datos = cuerpo.flatMap((r) => [...r.querySelectorAll('td')]), totales = tot ? [...tot.querySelectorAll('td')] : [];
+    [...meses, ...datos].forEach((c) => c.classList.add('mesb')); // cada píldora de mes y de datos, con su borde azul marino fino
     const b0 = box.getBoundingClientRect(), pad = 4;
     const globo = (els) => {
       if (!els.length) return; const rs = els.map((x) => x.getBoundingClientRect());
@@ -1513,7 +1514,7 @@ function dibujarGlobos() {
       const d = document.createElement('div'); d.className = 'globo';
       d.style.cssText = `left:${l - b0.left - pad}px;top:${t - b0.top - pad}px;width:${r2 - l + pad * 2}px;height:${b - t + pad * 2}px`; box.appendChild(d);
     };
-    globo(cab); globo(meses); globo(datos); globo(totales);
+    globo(cab); globo(meses); globo(datos); // la fila del total va sin globo
   });
 }
 function postRender() {

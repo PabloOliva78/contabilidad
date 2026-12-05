@@ -781,3 +781,5 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .resm.a-pildoras { position: relative; }
 .resm.a-pildoras .globo { position: absolute; border: 1px solid #153e66; border-radius: 18px; pointer-events: none; box-sizing: border-box; }
 .resm.a-pildoras tbody:first-of-type tr:nth-child(-n+2) th.rl { visibility: hidden; }
+
+.resm.a-pildoras .mesb { border: 1px solid #153e66 !important; }
