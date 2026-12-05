@@ -9,6 +9,7 @@ import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limi
 import { leer200, casLiquidacion200, revisar200 } from './pdf200.js';
 import { crearF200 } from './f200.js';
 import { crearM200, calcular200Cg } from './m200.js';
+import { leerCalendarioAeat } from './calaeat.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1206,7 +1207,14 @@ function vCalendario() {
   const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
   const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, f2(mo)) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
   const habil = (y, mm, dd) => { const d = new Date(Date.UTC(y, mm - 1, dd)); const w = d.getUTCDay(); if (w === 6) d.setUTCDate(d.getUTCDate() + 2); else if (w === 0) d.setUTCDate(d.getUTCDate() + 1); return d; };
-  const add = (m, nom, per, y, mes, dia, hecho) => { const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return; const d = habil(yy, mm, dia), f = d.toISOString().slice(0, 10); items.push({ m, nom, per, mes: d.getUTCMonth() + 1, dia: d.getUTCDate(), f, hecho, mov: d.getUTCDate() !== dia }); };
+  const calA = ((estado.calAeat || {})[ej] || null), evA = calA ? calA.eventos : [];
+  const add = (m, nom, per, y, mes, dia, hecho) => {
+    const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return;
+    // si hay calendario de la AEAT cargado, manda su fecha límite para ese modelo y mes
+    const ya = evA.filter((x) => x.modelos.includes(String(m).toUpperCase()) && x.f.slice(0, 7) === `${yy}-${f2(mm)}`).map((x) => x.f).sort().pop();
+    const d = ya ? new Date(`${ya}T00:00:00Z`) : habil(yy, mm, dia), f = d.toISOString().slice(0, 10);
+    items.push({ m, nom, per, mes: d.getUTCMonth() + 1, dia: d.getUTCDate(), f, hecho, mov: !ya && d.getUTCDate() !== dia, aeat: !!ya });
+  };
   [ej - 1, ej].forEach((y) => {
     LIQ_PERIODICAS.forEach(([m, nom]) => {
       const modo = e['liq_' + m]; if (!modo || modo === 'No presenta' || modo === 'Solo si hay datos') return;
@@ -1229,13 +1237,28 @@ function vCalendario() {
   }
   const delMes = items.filter((x) => x.mes === mes);
   const lista = delMes.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Día</th><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>${delMes.map((x) => `<tr data-go="autoliq|modelo|${esc(x.m)}"><td class="c">${x.dia}</td><td class="c">Modelo ${esc(x.m)}</td><td>${esc(x.nom)}</td><td class="c">${esc(x.per)}</td><td class="c">${x.hecho ? '<span class="d-ok">✓ Presentado</span>' : x.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay presentaciones con plazo este mes.</p>';
-  return `<div class="card cens-aeat"><h3 style="margin-top:0">Calendario fiscal ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+  const propios = new Set(items.map((x) => String(x.m).toUpperCase())), evMes = evA.filter((x) => +x.f.slice(5, 7) === mes && x.f.slice(0, 4) === String(ej));
+  const dropC = `<div class="drop noprint" id="dropCal">Suelta aquí el <b>PDF del calendario del contribuyente de la Agencia Tributaria</b> de ${ej} o <button class="btn p" id="calElegir">Elegir PDF</button><input id="calFile" type="file" accept="application/pdf" hidden></div>${calA ? `<div style="margin-top:6px"><span class="chip">${esc(calA.nombre)} · ${calA.eventos.length} plazos leídos <a class="lnk noprint" data-caldel="1">Quitar</a></span></div>` : ''}`;
+  const aeatMes = calA ? (evMes.length ? `<h3>Calendario de la AEAT · ${esc(MES_ES[mes - 1])}</h3><div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Hasta el</th><th>Modelos</th><th>Qué se presenta</th></tr></thead><tbody>${evMes.map((x) => `<tr><td class="c">${+x.f.slice(8)}${x.ini ? ` <span class="muted">(desde el ${+x.ini.slice(8)})</span>` : ''}</td><td class="c">${x.modelos.map((q) => (propios.has(q) ? `<b>${esc(q)}</b>` : esc(q))).join(', ')}</td><td>${esc(x.texto)}</td></tr>`).join('')}</tbody></table></div><p class="muted">En negrita, los modelos que presenta esta empresa.</p>` : `<p class="muted">El calendario de la AEAT cargado no trae plazos en ${esc(MES_ES[mes - 1])}.</p>`) : '';
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Calendario fiscal ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>${dropC}
     <p class="muted">Presentaciones con plazo en ${ej} según Empresa › Liquidaciones: ${items.length} en total, ${hechas} presentadas${venc ? `, ${venc} vencidas sin presentar` : ''}. El año es el del periodo elegido arriba. Los plazos que caen en sábado o domingo pasan al lunes.</p>
     <div class="cal-pills">${pills}</div>
     <div class="cal-tit"><button class="cal-nav" data-calmes="${mes > 1 ? mes - 1 : 1}">‹</button><b>${esc(MES_ES[mes - 1].charAt(0).toUpperCase() + MES_ES[mes - 1].slice(1))} de ${ej}</b><button class="cal-nav" data-calmes="${mes < 12 ? mes + 1 : 12}">›</button></div>
     <div class="cal-grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((n) => `<div class="cal-h">${n}</div>`).join('')}${celdas.join('')}</div>
-    <div class="cal-leyenda"><span class="cal-ch ok">Presentado</span> <span class="cal-ch pe">Pendiente</span> <span class="cal-ch ko">Vencido</span></div>${lista}</div>`;
-}function vAdmin() {
+    <div class="cal-leyenda"><span class="cal-ch ok">Presentado</span> <span class="cal-ch pe">Pendiente</span> <span class="cal-ch ko">Vencido</span></div>${lista}${aeatMes}</div>`;
+}// Calendario del contribuyente de la AEAT: se lee el PDF y se guardan sus plazos (valen para todas las empresas)
+async function cargarCalAeat(files) {
+  const f = files[0]; if (!f) return;
+  try {
+    const doc = await abrirPdfDoc(f), out = [];
+    for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); out.push(...lineasPagina(tc.items.map((i) => ({ x: i.transform[4], y: i.transform[5], str: i.str })))); }
+    const r = leerCalendarioAeat(out.join(' '), ejSel());
+    if (!r.eventos.length) { toast(`${f.name}: no he encontrado plazos con modelos; ¿es el calendario del contribuyente?`); return; }
+    (estado.calAeat ||= {})[r.ej] = { nombre: f.name, eventos: r.eventos, cargado: new Date().toISOString().slice(0, 10) };
+    await guardar(); render(); toast(`${f.name}: ${r.eventos.length} plazos leídos del calendario de ${r.ej}`);
+  } catch (err) { toast(`${f.name}: ${err.message}`); }
+}
+function vAdmin() {
   const emp = S.empresa, tab = S.admTab || 'cal';
   return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
 }
@@ -2222,7 +2245,11 @@ function enlazar() {
   document.querySelectorAll('[data-p200del]').forEach((a) => (a.onclick = async () => { const D = datosIS(); if (D) { delete D.is.p200; await guardar(); render(); } }));
   document.querySelectorAll('[data-pend]').forEach((i) => (i.onchange = async () => { const [m, k] = i.dataset.pend.split('|'), e2 = estado.empresas[S.empresa]; if (!e2) return; ((e2.pago ||= {})[m] ||= {})[k] = i.value.trim(); await guardar(); render(); }));
   document.querySelectorAll('[data-accion]').forEach((i) => (i.onchange = async () => { const e2 = estado.empresas[S.empresa]; if (!e2) return; (e2.accion ||= {})[i.dataset.accion] = i.value; await guardar(); render(); }));
-  document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
+  on('#calElegir', 'onclick', () => $('#calFile').click());
+  on('#calFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarCalAeat(fs); });
+  const dc = $('#dropCal');
+  if (dc) { dc.ondragover = (ev) => { ev.preventDefault(); dc.classList.add('over'); }; dc.ondragleave = () => dc.classList.remove('over'); dc.ondrop = (ev) => { ev.preventDefault(); dc.classList.remove('over'); cargarCalAeat([...ev.dataTransfer.files]); }; }
+  document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
   document.querySelectorAll('[data-calmes]').forEach((a) => (a.onclick = () => { S.calMes = +a.dataset.calmes; render(); }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
   on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
