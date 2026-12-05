@@ -704,3 +704,18 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .aeat.m200 .cs.ok { outline: 1px solid #97C459; }
 .aeat.m200 .cs.ko { outline: 1px solid #F09595; background: #FCEBEB; }
 .aeat.m200 .g2 { align-items: center; }
+
+/* Modelo 200 (disposición de ContaGestión) */
+.cens-aeat table.m200t td.n, .cens-aeat table.m200t td.c { text-align: right; }
+.cens-aeat table.m200t td.c { text-align: center; }
+.cens-aeat table.m200t td.razon { font-size: 12px; color: #4b6788; }
+.cens-aeat table.m200t tr.tot200 td { background: #FFFFCC; }
+.cens-aeat table.m200t tr.res200 td { background: #EAF3DE; }
+.cens-aeat table.m200t .dif-ko { color: #791F1F; background: #FCEBEB; }
+.cens-aeat table.m200t .cas200 { font-size: 12px; color: #4b6788; }
+.cens-aeat table.m200t input.presin { border: 0; background: transparent; padding: 4px 8px; text-align: right; }
+.cens-aeat table.m200t td { border: 1px solid #9AA6C4; border-radius: 0; }
+.cens-aeat table.m200t { border-collapse: collapse; border-spacing: 0; width: 100%; }
+
+.cens-aeat table.m200t td:first-child, .cens-aeat table.m200t td:last-child { border: 1px solid #9AA6C4; border-radius: 0; }
+.cens-aeat table.m200t th { background: #FFFFCC; border: 1px solid #9AA6C4; text-align: center; font-size: 13px; }
