@@ -1495,8 +1495,8 @@ function inmueble180(l) {
   return null;
 }
 function vInformativas() {
-  const emp = S.empresa, e = estado.empresas[emp], mod = S.infMod || '190';
-  const sub = '<h2>Informativas' + (emp ? ' · ' + esc(emp) : '') + '</h2>' + pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193'], ['INTRASTAT', 'Intrastat']], mod, 'data-itab');
+  const emp = S.empresa, e = estado.empresas[emp], mod = S.infMod || '180';
+  const sub = '<h2>Informativas' + (emp ? ' · ' + esc(emp) : '') + '</h2>' + pestañas('inf', [['180', '180'], ['190', '190'], ['193', '193'], ['INTRASTAT', 'Intrastat']], mod, 'data-itab');
   if (!emp || !e) return sub + '<div class="warn">Elige o crea una empresa.</div>';
   if (mod === 'INTRASTAT') return sub + vIntrastat(emp, e, +ejSel());
   const ej = ejSel(), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)));
