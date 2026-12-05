@@ -1511,11 +1511,13 @@ function vCuentasImp(ej) {
   const p202 = [['1P', 4], ['2P', 10], ['3P', 12]].filter(([, mm2]) => m1 >= mm2).map(([p]) => pr('202', ej).filter((x) => String(ejPer(x).per).toUpperCase() === p));
   const v202 = !p202.length ? 0 : p202.some((a) => !a.length) ? null : r2n(p202.flat().reduce((s, p) => s + (+p.importe || 0), 0));
   const liq = cas('303', '71'), c87 = cas('303', '87');
+  // pagos fraccionados: la 4730.05 (o la 4730.01 si la empresa usa la 4730.00 para retenciones); el resto de la 4730 son retenciones soportadas, sin modelo
+  const pf202 = todas.some((c) => String(c).startsWith('4730.00')) ? '4730.01' : '4730.05';
   // [prefijo de cuenta, descripción, modelo, lado D/H, importe del modelo]
   const DEF = [
     ['4700', 'H.P. deudora por IVA · a compensar', 'MODELO 303 IVA A COMPENSAR', 'D', liq === null && c87 === null ? null : r2n((c87 || 0) + (m1 === 12 && liq < 0 ? -liq : 0))],
     ['4709', 'H.P. deudora por devolución del Impuesto sobre Sociedades', 'MODELO 200 A DEVOLVER', 'D', r200 === null ? null : Math.max(0, -r200)],
-    ['4730', 'Pagos fraccionados del Impuesto sobre Sociedades', 'MODELO 202 PAGO A CUENTA', 'D', v202],
+    [pf202, 'Pagos fraccionados del Impuesto sobre Sociedades', 'MODELO 202 PAGO A CUENTA', 'D', v202],
     ['4750.01', 'H.P. acreedora por IVA', 'MODELO 303 IVA A INGRESAR', 'H', liq === null ? null : Math.max(0, liq)],
     ['4751.01', tiene03 ? 'Retenciones del trabajo' : 'Retenciones del trabajo y profesionales', tiene03 ? 'MODELO 111 RETENCIONES RDTOS DEL TRABAJO' : 'MODELO 111 TRABAJO Y ACTIV. ECONÓMICAS', 'H', tiene03 ? cas('111', '03', '06') : suma(cas('111', '03', '06'), cas('111', '09'))],
     ['4751.02', tiene03 ? 'Retenciones de actividades económicas' : 'Retenciones de alquileres', tiene03 ? 'MODELO 111 ACTIV. ECONÓMICAS' : 'MODELO 115 RETENCIONES ALQUILERES', 'H', tiene03 ? cas('111', '09') : cas('115', '03')],
@@ -1523,20 +1525,32 @@ function vCuentasImp(ej) {
     ['4751.04', 'Retenciones del capital mobiliario', 'MODELO 123 RETENCIONES CAPITAL MOBILIARIO', 'H', cas('123', '09')],
     ['4752', 'H.P. acreedora por Impuesto sobre Sociedades', 'MODELO 200 A INGRESAR', 'H', r200 === null ? null : Math.max(0, r200)],
   ];
-  const filas = DEF.map(([pref, nombre, modelo, lado, v]) => {
-    const ms = [...new Set(todas)].filter((c) => String(c).startsWith(pref)), movs = ms.flatMap((c) => movsDe(emp, c)).filter((l) => String(l.fecha) <= corte);
-    const saldo = r2n(movs.reduce((s, l) => s + (+l.debe || 0) - (+l.haber || 0), 0)), imp = v === null ? null : r2n(lado === 'H' ? -v : v);
-    return { pref, nombre, modelo, cuentas: ms.sort().join(', '), saldo, imp, dif: r2n(saldo - (imp || 0)), hay: ms.length > 0 };
-  }).filter((f) => f.hay);
-  if (!filas.length) return '<div class="warn">El mayor de esta empresa no tiene movimientos en las cuentas 4700, 4709, 4730, 4750, 4751 ni 4752.</div>';
-  const g = (v) => (v === null ? '<span class="rz0">–</span>' : fmt(v)), tot = (k) => r2n(filas.reduce((s, f) => s + (f[k] || 0), 0));
-  const difC = (d) => `<td class="n" style="font-weight:700;${Math.abs(d) <= 0.2 ? 'color:#0a6' : 'color:#a4161a;background:#fde7e7'}">${fmt(d)}</td>`;
-  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación de cuentas con impuestos · ${esc(emp)} · ${esc(txt)} ${ej}</h3>
-    <p class="muted">Saldo de cada cuenta según el mayor hasta el ${esc(corte.split('-').reverse().join('/'))} (el periodo se elige arriba). Impuesto AEAT: lo presentado del modelo${pyme ? ' (trimestral, último trimestre cerrado)' : ''} con signo de la cuenta: acreedoras en negativo, deudoras en positivo. Diferencia = saldo − impuesto.</p>
-    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Cuenta</th><th>Nombre</th><th>Saldo del periodo</th><th>Modelo / impuesto</th><th>Impuesto AEAT</th><th>Diferencia</th></tr></thead><tbody>
-    ${filas.map((f) => `<tr><td class="c">${esc(f.cuentas)}</td><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldo)}</td><td class="c muted">${esc(f.modelo)}</td><td class="n">${g(f.imp)}</td>${difC(f.dif)}</tr>`).join('')}
-    <tr class="cens-tot"><td colspan="2"><b>TOTAL</b></td><td class="n"><b>${fmt(tot('saldo'))}</b></td><td></td><td class="n"><b>${fmt(tot('imp'))}</b></td>${difC(tot('dif'))}</tr></tbody></table></div>
-    <p class="muted">Si un modelo no está en Presentaciones, su cuenta sale sin impuesto («–») y toda la cuenta queda como diferencia. Solo lee: no cambia ningún dato.</p></div>`;
+  const ini = `${ej}-01-01`, ctasUnicas = [...new Set(todas)];
+  const SIN = [['4650', 'Remuneraciones pendientes de pago'], ['4730', 'Retenciones y pagos a cuenta (soportadas)'], ['4745', 'Crédito por pérdidas a compensar'], ['4750.10', 'H.P. acreedora por IVA diferido'], ['4720', 'H.P. IVA soportado'], ['4722', 'H.P. IVA soportado (importaciones)'], ['4770', 'H.P. IVA repercutido'], ['6310', 'Otros tributos'], ['6400', 'Sueldos y salarios'], ['6420', 'Seguridad Social a cargo de la empresa']];
+  const calc = (pref, nombre, modelo, lado, v, excl) => {
+    const ms = ctasUnicas.filter((c) => String(c).startsWith(pref) && !(excl || []).includes(c)), pyg = /^6/.test(pref);
+    const movs = ms.flatMap((c) => movsDe(emp, c)).filter((l) => String(l.fecha) <= corte && (!pyg || String(l.fecha) >= ini));
+    const saldo = r2n(movs.reduce((s, l) => s + (+l.debe || 0) - (+l.haber || 0), 0)), imp = v === undefined || v === null ? null : r2n(lado === 'H' ? -v : v);
+    return { pref, nombre, modelo, hoja: 'ExCta' + pref, cuentas: ms.sort().join(', ') || pref, saldo, imp, dif: r2n(saldo - (imp || 0)), hay: ms.length > 0 };
+  };
+  const filas = DEF.map(([p, n, m, l, v]) => calc(p, n, m, l, v)).filter((f) => f.hay);
+  const usadas = DEF.map((d) => d[0]);
+  const sin = SIN.map(([p, n]) => calc(p, n, '', 'D', undefined, p === '4730' ? ctasUnicas.filter((c) => String(c).startsWith(pf202)) : [])).filter((f) => f.hay && !usadas.includes(f.pref));
+  if (!filas.length && !sin.length) return '<div class="warn">El mayor de esta empresa no tiene movimientos en las cuentas de impuestos.</div>';
+  const g = (v) => (v === null ? '<span class="rz0">–</span>' : fmt(v)), tot = (L, k) => r2n(L.reduce((s, f) => s + (f[k] || 0), 0));
+  const difC = (d) => `<td class="n" style="font-weight:700;${Math.abs(d) <= 0.005 ? 'color:#0a6' : 'color:#a4161a;background:#fde7e7'}">${fmt(d)}</td>`;
+  const fe = (d) => d.split('-').reverse().join('/');
+  return `<div class="card cens-aeat"><div class="muted">${esc(e.nombre || emp)} · ${esc(e.nif || '')}</div>
+    <h3 style="margin:6px 0 0">SALDOS DE CUENTAS POR PERIODO · HOJAS ExCta</h3><p class="muted">Papel de trabajo: saldo de cada cuenta según el ejercicio y periodo seleccionados (el periodo se elige arriba)</p>
+    <table class="dash-tab" style="width:auto"><tbody><tr><td>Ejercicio:</td><td class="c"><b>${ej}</b></td></tr><tr><td>Periodo:</td><td class="c"><b>${esc(txt)}</b></td></tr><tr><td>Desde:</td><td class="c">${fe(ini)}</td></tr><tr><td>Hasta:</td><td class="c">${fe(corte)}</td></tr></tbody></table>
+    <h3>CUENTAS CON IMPUESTOS</h3>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Hoja</th><th>Cuenta</th><th>Nombre</th><th>Saldo periodo</th><th>Modelo / Impuesto</th><th>Impuesto AEAT</th><th>Diferencia</th></tr></thead><tbody>
+    ${filas.map((f) => `<tr><td>${esc(f.hoja)}</td><td class="c">${esc(f.cuentas)}</td><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldo)}</td><td class="c muted">${esc(f.modelo)}</td><td class="n">${g(f.imp)}</td>${difC(f.dif)}</tr>`).join('')}
+    <tr class="cens-tot"><td colspan="3"><b>TOTAL</b></td><td class="n"><b>${fmt(tot(filas, 'saldo'))}</b></td><td></td><td class="n"><b>${fmt(tot(filas, 'imp'))}</b></td>${difC(tot(filas, 'dif'))}</tr></tbody></table></div>
+    ${sin.length ? `<h3>CUENTAS SIN IMPUESTOS</h3><div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Hoja</th><th>Cuenta</th><th>Nombre</th><th>Saldo periodo</th></tr></thead><tbody>
+    ${sin.map((f) => `<tr><td>${esc(f.hoja)}</td><td class="c">${esc(f.cuentas)}</td><td>${esc(f.nombre)}</td><td class="n">${fmt(f.saldo)}</td></tr>`).join('')}
+    <tr class="cens-tot"><td colspan="3"><b>TOTAL</b></td><td class="n"><b>${fmt(tot(sin, 'saldo'))}</b></td></tr></tbody></table></div>` : ''}
+    <p class="muted">Impuesto AEAT: lo presentado del modelo${pyme ? ' (trimestral, último trimestre cerrado)' : ''}, con el signo de la cuenta (acreedoras en negativo, deudoras en positivo). Diferencia = saldo − impuesto. Solo lee: no cambia ningún dato.</p></div>`;
 }
 const pilC = { ok: '<span class="d-ok">✓</span>', ko: '<span class="d-ko">✖</span>', aviso: '<span class="muted">●</span>', nd: '<span class="muted">○</span>' };
 function filasCalcPres(modelo, ej) {
