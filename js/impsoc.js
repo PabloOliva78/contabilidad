@@ -93,3 +93,10 @@ export function cuadre200(cuentas, cas) {
     f('Resultado antes de impuestos', rc.antesImp, c('501'), '00501'), f('Retenciones e ingresos a cuenta (473)', rp.ret, c('1766'), '01766'), f('Pagos fraccionados (473 del 202)', rp.pagos, c('601') === null ? null : pagosM, '00601 + 00603 + 00605'),
     f('Impuesto sobre Sociedades contabilizado frente a la cuota líquida', rc.corriente, c('592'), '00592')];
 }
+// Reparto de las retenciones de la 473 por su nombre: capital mobiliario (dividendos, intereses, bancarias), arrendamientos y otras
+export function retDetalle(cuentas) {
+  const c473 = (cuentas || []).filter((c) => c.cuenta.startsWith('473') && !/202|fraccion|pago a cuenta/i.test(c.nombre)), s = (a) => r2(a.reduce((x, c) => x + c.debe, 0));
+  const alq = c473.filter((c) => /alquil|arrend/i.test(c.nombre)), cm = c473.filter((c) => !/alquil|arrend/i.test(c.nombre) && /dividend|bancari|inter[eé]s|capital|banco|cuenta/i.test(c.nombre));
+  const resto = c473.filter((c) => !alq.includes(c) && !cm.includes(c));
+  return { cm: s(cm), alq: s(alq), otros: s(resto) };
+}

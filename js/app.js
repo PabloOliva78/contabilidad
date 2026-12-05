@@ -7,6 +7,7 @@ import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo, cuadre200 } from './impsoc.js';
 import { leer200, casLiquidacion200, revisar200 } from './pdf200.js';
+import { crearF200 } from './f200.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -71,6 +72,7 @@ const claveExtra = () => `${S.empresa}|${S.sel}`;
 const extra = () => (estado.extras[claveExtra()] ||= {});
 
 const F = crearFormas({ S, estado, extra, fmt, esc });
+const f200 = crearF200({ fmt, esc });
 let ultimaVista = null;
 
 // Animaciones: onda al pulsar y aviso breve al guardar
@@ -1187,7 +1189,7 @@ function vIS(modelo) {
     const pr = is.p200, nfx = (v) => (v === null || v === undefined ? '—' : fmt(v));
     const dropP = `<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 presentado · para cuadrar con el balance</h3><div class="drop noprint" id="dropP200">Suelta aquí el <b>PDF del modelo 200 presentado</b> de ${ej} o <button class="btn p" id="p200Elegir">Elegir PDF</button><input id="p200File" type="file" accept="application/pdf" hidden></div>${pr ? `<div style="margin-top:8px"><span class="chip">${esc(pr.nombre)} · resultado de la autoliquidación ${nfx(pr.cas['1586'] ?? pr.cas['621'])} <a class="lnk noprint" data-p200del="1">Quitar</a></span></div>` : ''}</div>`;
     const cuadreH = pr ? `<div class="card cens-aeat"><h3 style="margin-top:0">Cuadre del balance con el modelo 200 presentado</h3>${tabla(cuadre200(cu, pr.cas).map((x) => { const ok = x.dif !== null && Math.abs(x.dif) <= 1; return fila(esc(x.concepto), nf(x.balance), x.modelo === null ? `Casilla ${x.casilla}: no consta en el PDF` : `Modelo 200 (${x.casilla}): ${nf(x.modelo)} · diferencia ${nf(x.dif)} ${ok ? '✓' : '✕'}`, x.modelo === null ? '' : ok ? 'cens-ok' : 'cens-ko'); }).join(''))}</div>` : '';
-    return `${cab}${dropP}${cuadreH}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 · Impuesto sobre Sociedades · ${ej}</h3>${tabla(filas)}<div class="muted">Lo que escribes se guarda al salir de la casilla; si la dejas vacía se usa lo sugerido del balance.</div></div>`;
+    return `${cab}${dropP}${cuadreH}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 · Impuesto sobre Sociedades · ${ej}</h3><div class="muted">Impreso con las casillas de las páginas de liquidación. Lo que escribes se guarda al salir de la casilla; si la dejas vacía se usa lo calculado del balance. Con un 200 presentado cargado, cada casilla se marca en verde si coincide y en rojo si no.</div></div>${f200(e, ej, cu, is, pr, { pagos: Object.fromEntries(pres202.map((p) => [String(p.periodo).slice(0, 2), p.importe || 0])), sinPres: !pres202.length })}`;
   }
   return `${cab}${f202(e, ej, per, cu, is)}`;
 }

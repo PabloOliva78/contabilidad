@@ -699,3 +699,8 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 
 .cens-aeat table.cens-is td:last-child { white-space: normal; width: 46%; }
 .cens-aeat table.cens-is td:first-child { width: 34%; }
+
+/* Modelo 200 en formato impreso: casillas que coinciden o no con el 200 presentado */
+.aeat.m200 .cs.ok { outline: 1px solid #97C459; }
+.aeat.m200 .cs.ko { outline: 1px solid #F09595; background: #FCEBEB; }
+.aeat.m200 .g2 { align-items: center; }
