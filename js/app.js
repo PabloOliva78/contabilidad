@@ -237,7 +237,7 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', '']];
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1194,6 +1194,39 @@ function vPendiente() {
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Pendiente de presentación · hasta ${esc(MES[mm - 1])} de ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
     <p class="muted">Se mira lo que marcaste en Empresa › Liquidaciones frente a lo que consta en Presentadas: ${hechas} presentada(s) de ${total} que tocaban. ${filas.length ? `Pendientes: ${filas.length}.` : ''}</p>${tabla}</div>`;
 }
+// ---------- Administración ----------
+const ADM_TABS = [['cal', 'Calendario fiscal']];
+const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Calendario fiscal del año: todas las presentaciones que tocan (según Liquidaciones) cuyo plazo cae en ese año, con su estado
+function vCalendario() {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const ej = ejSel(), idx = crearIndice(e.presentadas || []), hoy = new Date().toISOString().slice(0, 10), items = [];
+  const f2 = (n) => String(n).padStart(2, '0');
+  const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
+  const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, f2(mo)) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
+  const add = (m, nom, per, y, mes, dia, hecho) => { const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return; items.push({ m, nom, per, mes: mm, dia, f: `${yy}-${f2(mm)}-${f2(dia)}`, hecho }); };
+  [ej - 1, ej].forEach((y) => {
+    LIQ_PERIODICAS.forEach(([m, nom]) => {
+      const modo = e['liq_' + m]; if (!modo || modo === 'No presenta' || modo === 'Solo si hay datos') return;
+      for (let mo = 1; mo <= 12; mo++) { if (modo === 'Trimestral' && mo % 3) continue; add(m, nom, modo === 'Trimestral' ? `${mo / 3}T/${y}` : `${f2(mo)}/${y}`, y, mo + 1, m === '303' && mo === 12 ? 30 : 20, pres(m, y, mo)); }
+    });
+    [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => { if (e['liq_202_' + k] === 'Presenta') add('202', 'Pagos fraccionados del Impuesto sobre Sociedades', `${k}/${y}`, y, mes, 20, pres('202', y, mes)); });
+    LIQ_ANUALES.forEach(([m, nom]) => { if (e['liq_' + m] !== 'Anual') return; const hecho = (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(y)); add(m, nom, `0A/${y}`, y + 1, m === '200' ? 7 : 1, m === '200' ? 25 : 31, hecho); });
+  });
+  items.sort((a, b) => a.f.localeCompare(b.f) || a.m.localeCompare(b.m));
+  const est = (x) => (x.hecho ? '<span class="d-ok">✓ Presentado</span>' : x.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>');
+  let mes = 0; const filas = items.map((x) => { const cab = x.mes !== mes ? `<tr class="cens-sec"><td colspan="5">${esc(MES_ES[x.mes - 1])} de ${ej}</td></tr>` : ''; mes = x.mes;
+    return `${cab}<tr data-go="autoliq|modelo|${esc(x.m)}"><td class="c">${x.dia}</td><td class="c">Modelo ${esc(x.m)}</td><td>${esc(x.nom)}</td><td class="c">${esc(x.per)}</td><td class="c">${est(x)}</td></tr>`; }).join('');
+  const hechas = items.filter((x) => x.hecho).length, venc = items.filter((x) => !x.hecho && x.f < hoy).length;
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Calendario fiscal ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+    <p class="muted">Presentaciones con plazo en ${ej} según lo que marcaste en Empresa › Liquidaciones: ${items.length} en total, ${hechas} presentadas${venc ? `, ${venc} vencidas sin presentar` : ''}. El año es el del periodo elegido arriba.</p>
+    ${items.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Día</th><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="muted">Todavía no has indicado qué modelos presenta esta empresa: márcalo en Empresa › Liquidaciones.</p>'}</div>`;
+}
+function vAdmin() {
+  const emp = S.empresa, tab = S.admTab || 'cal';
+  return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
+}
 function vAutoliqPag(d) {
   const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])).concat([['RES', 'Resúmenes'], ['PEND', 'Pendiente presentación'], ['PRES', 'Presentadas']]), S.modelo, 'data-mod');
   if (S.modelo === 'PEND') return `<h2>Autoliquidaciones</h2>${tabs}${vPendiente()}`;
@@ -1560,6 +1593,7 @@ function render() {
   else if (S.vista === 'sii') cuerpo = vSii();
   else if (S.vista === 'ctas') { const t = S.empTab; S.empTab = 'cta'; cuerpo = vEmpresaPag(); S.empTab = t; } // bloque propio: la misma pantalla de cuentas contables, sin las pestañas de Empresa
   else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
+  else if (S.vista === 'admin') cuerpo = vAdmin();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
   if (estadoCarga.fallo) cuerpo = `<div class="warn noprint">No se pudieron leer los datos del destino: ${esc(estadoCarga.fallo)}. Revisa <a class="lnk" data-v="almacen">Empresa › Almacenamiento</a>; mientras tanto no se guardará nada para no pisar los datos del destino.</div>` + cuerpo;
@@ -2176,6 +2210,7 @@ function enlazar() {
   document.querySelectorAll('[data-p200del]').forEach((a) => (a.onclick = async () => { const D = datosIS(); if (D) { delete D.is.p200; await guardar(); render(); } }));
   document.querySelectorAll('[data-pend]').forEach((i) => (i.onchange = async () => { const [m, k] = i.dataset.pend.split('|'), e2 = estado.empresas[S.empresa]; if (!e2) return; ((e2.pago ||= {})[m] ||= {})[k] = i.value.trim(); await guardar(); render(); }));
   document.querySelectorAll('[data-accion]').forEach((i) => (i.onchange = async () => { const e2 = estado.empresas[S.empresa]; if (!e2) return; (e2.accion ||= {})[i.dataset.accion] = i.value; await guardar(); render(); }));
+  document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
   on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
   on('#isPer202', 'onchange', (ev) => { const D = datosIS(); if (D) { D.is.per202 = ev.target.value; render(); } });
