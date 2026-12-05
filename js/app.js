@@ -515,12 +515,38 @@ function vPanel() {
   // 1) impuestos del periodo
   const MODS = [['111', 'Modelo 111', ['03', '06', '09']], ['115', 'Modelo 115', ['03']], ['123', 'Modelo 123', ['09']], ['303', 'Modelo 303', ['46']], ['349', 'Modelo 349', ['02']], ['592', 'Modelo 592', ['08']], ['INTRASTAT', 'Intrastat', ['EXP', 'INT']]];
   const presM = {}; MODS.forEach(([m, , cl]) => { presM[m] = pres(m, cl); });
-  const imps = MODS.filter(([m]) => ['111', '115', '303'].includes(m) || historia(m) || hay(calc[m]) && Math.abs(calc[m]) > 0.005).map(([m, tit]) => {
+  // obligatorio = lo que la empresa presenta según Empresa › Liquidaciones
+  const cfg = (k) => e['liq_' + k], obligatorio = (m) => { const v = cfg(m === 'INTRASTAT' ? 'Intrastat' : m); return !!v && v !== 'No presenta' && v !== 'Solo si hay datos'; };
+  const imps = MODS.filter(([m]) => ['111', '115', '303'].includes(m) || obligatorio(m) || historia(m) || hay(calc[m]) && Math.abs(calc[m]) > 0.005).map(([m, tit]) => {
     const c = calc[m], pr = presM[m], info = m === '349' || m === 'INTRASTAT', val = hay(c) ? c : pr;
     const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
     const cu = !presentado(m) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado y coincide') : ko(`Presentado ${g(pr)}`);
     return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(m) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(m) ? ' dash-rojo' : pr !== null && hay(c) ? ' dash-amarillo' : '');
   });
+  // los demás modelos: anuales (200, 232, 180, 190, 193), pagos fraccionados 202, 583 y los libros del SII, si son obligatorios o ya tienen datos
+  {
+    const regs = (m, y, per) => (e.presentadas || []).filter((p) => p.modelo === m && ejPer(p).ej === String(y) && (!per || String(ejPer(p).per).toUpperCase() === per));
+    const suma = (rs) => (rs.length ? r2n(rs.reduce((s, p) => s + (p.importe || 0), 0)) : null);
+    ['200', '232', '180', '190', '193'].forEach((m) => {
+      const pr = regs(m, ej - 1); if (cfg(m) !== 'Anual' && !pr.length) return;
+      const info = m !== '200', imp = m === '200' ? importeItem(emp, { m, ejOrigen: ej - 1 }) : null, pimp = suma(pr), val = hay(imp) && !Number.isNaN(imp) ? imp : pimp;
+      const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
+      const cuadra = pr.length && !info && hay(pimp) && hay(imp) && !Number.isNaN(imp) ? Math.abs(pimp - imp) <= 1 : null;
+      const cu = !pr.length ? nd('Sin presentar') : cuadra === false ? ko(`Presentado ${g(pimp)}`) : ok(cuadra ? 'Presentado y coincide' : 'Presentado');
+      imps.push(tarjeta('autoliq|modelo|' + m, `Modelo ${m} · ${ej - 1}`, `<div class="dash-v">${info ? '' : g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, !pr.length ? ' dash-rojo' : cuadra === false ? ' dash-amarillo' : ' dash-verde'));
+    });
+    const k202 = ['1P', '2P', '3P'].filter((k) => cfg('202_' + k) === 'Presenta'), r202 = regs('202', ej);
+    if (k202.length || r202.length) { const hechos = k202.filter((k) => regs('202', ej, k).length).length, falta = k202.length - hechos;
+      imps.push(tarjeta('autoliq|modelo|202', `Modelo 202 · ${ej}`, `<div class="dash-v">${g(suma(r202))}</div><div class="dash-s">Pagos fraccionados</div><div class="dash-s">${falta > 0 ? nd(`${hechos} de ${k202.length} presentados`) : ok(k202.length ? 'Todos presentados' : 'Presentado')}</div>`, falta > 0 || (!k202.length && !r202.length) ? ' dash-rojo' : ' dash-verde')); }
+    const k583 = [['3T', ej, '3T'], ['0A', ej - 1, '0A']].filter(([k]) => cfg('583_' + k) === 'Presenta'), r583 = (e.presentadas || []).filter((p) => p.modelo === '583');
+    if (k583.length || r583.length) { const hechos = k583.filter(([, y, per]) => regs('583', y, per).length).length;
+      imps.push(tarjeta('autoliq|modelo|583', `Modelo 583 · ${ej}`, `<div class="dash-v">${g(suma(regs('583', ej).concat(regs('583', ej - 1))))}</div><div class="dash-s">3T y anual</div><div class="dash-s">${hechos < k583.length ? nd(`${hechos} de ${k583.length} presentados`) : ok('Todos presentados')}</div>`, hechos < k583.length ? ' dash-rojo' : ' dash-verde')); }
+    [['E', 'SII emitidas'], ['R', 'SII recibidas']].forEach(([s, n]) => {
+      const cargados = siiDe(emp, s).flatMap(([, x]) => x.registros).filter((r) => Number(r.ej) === ej && mesesDePre(r.per).some((q) => meses.some((x) => +x.slice(5) === q))).length;
+      if (cfg(n) !== 'Mensual' && !cargados) return;
+      imps.push(tarjeta('sii|siiTab|P', n, `<div class="dash-v">${cargados ? fmt(cargados).replace(/,00$/, '') : ''}</div><div class="dash-s">Registros del periodo</div><div class="dash-s">${cargados ? ok('Cargado') : nd('Sin cargar')}</div>`, cargados ? ' dash-verde' : ' dash-rojo'));
+    });
+  }
   // 2) conciliaciones
   const conc = []; const claseConc = (st) => (st.includes('d-ko') ? ' dash-rojo' : st.includes('d-ok') ? ' dash-verde' : '');
   ['111', '115'].forEach((m) => {
