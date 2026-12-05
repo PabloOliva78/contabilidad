@@ -2010,7 +2010,9 @@ function dibujarGlobos() {
       if (!els.length) return; const rs = els.map((x) => x.getBoundingClientRect());
       const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top)), r2 = Math.max(...rs.map((r) => r.right)), b = Math.max(...rs.map((r) => r.bottom));
       const d = document.createElement('div'); d.className = 'globo';
-      d.style.cssText = `left:${l - b0.left - pad}px;top:${t - b0.top - pad}px;width:${r2 - l + pad * 2}px;height:${b - t + pad * 2}px`; box.appendChild(d);
+      // en vertical el margen es como mucho la mitad del hueco entre filas, para que el globo no toque la píldora del título del modelo ni a los globos de abajo
+      const vs = parseFloat((getComputedStyle(tabla).borderSpacing || '').split(' ')[1]) || 8, pv = Math.min(pad, Math.max(2, Math.floor(vs / 2) - 1));
+      d.style.cssText = `left:${l - b0.left - pad}px;top:${t - b0.top - pv}px;width:${r2 - l + pad * 2}px;height:${b - t + pv * 2}px`; box.appendChild(d);
     };
     globo(cab); globo(meses); globo(datos); // la fila del total va sin globo
   });
