@@ -1483,8 +1483,7 @@ function vIntrastat(emp, e, ej) {
     <div class="drop noprint" id="dropIntra"><b>Suelta aquí el Excel o CSV de Dynamics</b> (o de Business Central) o <button class="btn p" id="intraElegir">Elegir archivo</button><input id="intraFile" type="file" accept=".xlsx,.xlsm" multiple hidden> — se añade a lo que hay; las líneas ya cargadas no se repiten</div>
     <div class="noprint" style="margin:8px 0"><textarea id="intraPega" rows="3" style="width:100%;font-size:11px" placeholder="…o pega aquí las filas copiadas de Excel (${INTRA_COLS.join(', ')})"></textarea><button class="btn" id="intraPegaBtn">Añadir lo pegado</button> <button class="btn" id="intraAdd">＋ Añadir línea a mano</button>${vacia}</div>
     ${D.rows.length ? `<div class="bar noprint">Buscar: ${[['fac', 'Nº factura'], ['nif', 'CIF / NIF'], ['pais', 'País']].map(([k, t]) => `<label class="it-l">${t} <input data-intrafil="${k}" size="12"></label>`).join(' ')}</div>` : ''}${subm}${tabla}</div>
-    <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>
-    <div class="card cens-aeat"><h3 style="margin-top:0">Conciliación Intrastat · 349 (bienes) · ${ej}</h3><p class="muted">Cada mes el Intrastat debe cuadrar con las claves E y A del 349 (tolerancia ${esc(String(C.tol))} €). Pulsa un mes para ver factura a factura.</p>${resumen}${detalle}</div>`;
+    <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>`;
 }
 // Modelo 180: inmueble de cada factura de alquiler según el arrendador y el nº de factura (como en ContaGestión)
 const INMUEBLES_180 = { T: { nom: 'Torre Cautiva - Sede', ref: '7723401VG4172D0001IR' }, A: { nom: 'Nueva Nave Sevilla', ref: '4817003TG3341N0001JF' }, L: { nom: 'Local Nueva Sede', ref: '7723401VG4172D0120QB' }, PROF: { nom: 'Nave Profitegra', ref: '3540127VG3034S0000PP' }, SEV: { nom: 'Nave Sevilla', ref: '4610014TG3341S0001QX' } };
