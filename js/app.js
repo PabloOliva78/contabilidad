@@ -17,6 +17,7 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
+import { crearM583592, poner as poner5, datos583, datos592, importar592 } from './m583592.js';
 import { INTRA_COLS, INTRA_CFG0, MES_L, calcIntra, lineaIntra, filasIntra, filasDeTexto, sinRepetir, conciliarMes, oblIntrastat, fdmy, fechaIt } from './intrastat.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
 import { calcularPre303, CASILLAS, PERIODOS, mesesDe as mesesDePre } from './pre303.js?v=1';
@@ -76,6 +77,7 @@ const claveExtra = () => `${S.empresa}|${S.sel}`;
 const extra = () => (estado.extras[claveExtra()] ||= {});
 
 const F = crearFormas({ S, estado, extra, fmt, esc });
+const M5 = crearM583592({ fmt, esc });
 const f200 = crearF200({ fmt, esc });
 const m200 = crearM200({ fmt, esc });
 let ultimaVista = null;
@@ -1535,8 +1537,13 @@ function vPresentaciones() {
 }
 function vAutoliqPag(d) {
   if (['RES', 'PEND', 'PRES'].includes(S.modelo)) S.modelo = '111'; // esas pestañas están ahora en el bloque Presentaciones
-  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])), S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200'], ['583', 'Modelo 583'], ['592', 'Modelo 592']].sort((a, b) => Number(a[0]) - Number(b[0])), S.modelo, 'data-mod');
   if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
+  if (S.modelo === '583' || S.modelo === '592') {
+    const e = estado.empresas[S.empresa]; if (!e) return `<h2>Autoliquidaciones</h2>${tabs}<div class="warn">Elige o crea una empresa.</div>`;
+    const ej = ejSel(), per592 = /^\d{4}-\d{2}$/.test(S.sel) ? S.sel.slice(5) : /^\d{4}-T(\d)$/.test(S.sel) ? S.sel.slice(6) + 'T' : '';
+    return `<h2>Autoliquidaciones</h2>${tabs}${S.modelo === '583' ? M5.m583(e, S.empresa, ej, (cta) => movsDe(S.empresa, cta)) : M5.m592(e, ej, per592)}`;
+  }
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
   return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
 }
@@ -2553,6 +2560,18 @@ function enlazar() {
   document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-cert]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const [tipo, nif] = a.dataset.cert.split('|'); emitirCertificado(tipo, nif); }));
   on('#retImprimir', 'onclick', () => imprimirRetenciones());
   document.querySelectorAll('[data-rtab]').forEach((a) => (a.onclick = () => { S.retTab = a.dataset.rtab; render(); }));
+  { // modelos 583 y 592
+    const e5 = () => estado.empresas[S.empresa], guarda5 = async (f) => { const e2 = e5(); if (!e2) return; f(e2); await guardar(); render(); };
+    document.querySelectorAll('[data-m5]').forEach((i) => (i.onchange = () => guarda5((e2) => poner5(e2, i.dataset.m5, i.type === 'checkbox' ? i.checked : i.value))));
+    document.querySelectorAll('[data-m5per]').forEach((a) => (a.onclick = () => guarda5((e2) => poner5(e2, `583|${ejSel()}|per`, a.dataset.m5per))));
+    document.querySelectorAll('[data-m5add]').forEach((a) => (a.onclick = () => guarda5((e2) => { datos583(e2, +a.dataset.m5add).inst.push({ reg: '', deleg: '', mwh: '', q: ['', '', '', ''], a0: '' }); })));
+    document.querySelectorAll('[data-m5del]').forEach((a) => (a.onclick = () => guarda5((e2) => { const [y, k] = a.dataset.m5del.split('|').map(Number); datos583(e2, y).inst.splice(k, 1); })));
+    document.querySelectorAll('[data-m592del]').forEach((a) => (a.onclick = () => guarda5((e2) => { const [t, ...r] = a.dataset.m592del.split('|'), k = r.join('|'), d = datos592(e2); d[t] = d[t].filter((x) => [x.asiento, x.fecha, x.justificante, x.kg].join('|') !== k); })));
+    const cargar592 = async (fs) => { const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importar592(await leerXlsxHojas(await f.arrayBuffer()), datos592(e2), f.name); toast(`${f.name}: ${r.nA} movimientos del libro registro AIC y ${r.nF} de fabricantes añadidos (sin duplicar)`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
+    on('#m592Elegir', 'onclick', () => $('#m592File').click());
+    on('#m592File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar592(fs); });
+    const d5 = $('#dropM592'); if (d5) { d5.ondragover = (ev) => { ev.preventDefault(); d5.classList.add('over'); }; d5.ondragleave = () => d5.classList.remove('over'); d5.ondrop = (ev) => { ev.preventDefault(); d5.classList.remove('over'); cargar592([...ev.dataTransfer.files]); }; }
+  }
   { // Intrastat
     const eI = () => estado.empresas[S.empresa], cambia = async (f) => { const e2 = eI(); if (!e2) return; f(intraDatos(e2)); await guardar(); render(); };
     const anadir = (filas) => cambia((D) => { const nuevas = filasIntra(filas, (eI().cif || eI().nif)), add = sinRepetir(D.rows, nuevas); D.rows.push(...add); toast(`${add.length} línea(s) Intrastat añadidas${nuevas.length - add.length ? ` · ya cargadas, no se repiten: ${nuevas.length - add.length}` : ''}`); });
