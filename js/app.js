@@ -1350,14 +1350,16 @@ function vRetenciones() {
       ${globo('Capital mobiliario · modelos 123 y 193', cap.length ? tabla(['Perceptor', 'NIF', 'Concepto', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], con.map(fc).join('') + exe.map(fc).join(''), sum(cap, 'base'), sum(cap, 'ret'), 3) : vacio)}</div>`;
   }
   if (tab === 'sop') {
-    const ls = d.lineas.filter((l) => ['R.I.ALQ', 'R.I.INT'].includes(l.cod)).sort((a, b) => String(a.cod).localeCompare(String(b.cod)) || String(a.fecha).localeCompare(String(b.fecha)));
-    const tot = (c) => r2n(ls.filter((l) => l.cod === c).reduce((s, l) => s + (l.cuota || 0), 0));
-    const resumen = ['R.I.ALQ', 'R.I.INT'].map((c) => `<tr><td class="c">${c}</td><td>${c === 'R.I.ALQ' ? 'Retenciones soportadas por alquileres' : 'Retenciones soportadas por intereses'}</td><td class="n">${g(ls.filter((l) => l.cod === c).reduce((s, l) => s + (l.base || 0), 0))}</td><td class="n">${g(tot(c))}</td></tr>`).join('');
-    return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Retenciones soportadas · ${per}</h3>
-      <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Código</th><th>Concepto</th><th>Base</th><th>Retención</th></tr></thead><tbody>${resumen}<tr class="tot200"><td colspan="3">Total</td><td class="n">${g(tot('R.I.ALQ') + tot('R.I.INT'))}</td></tr></tbody></table></div>
-      ${ls.length ? `<h3>Detalle</h3><div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Código</th><th>Asiento</th><th>Documento</th><th>Fecha</th><th>NIF</th><th>Nombre</th><th>Base</th><th>%</th><th>Retención</th></tr></thead><tbody>${ls.map((l) => `<tr><td class="c">${esc(l.cod)}</td><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td class="c">${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${esc(l.pct)}</td><td class="n">${g(l.cuota)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay líneas con retenciones soportadas (R.I.ALQ o R.I.INT) en este periodo.</p>'}</div>`;
-  }
-  const meses = S.sel ? mesesDeSel(emp, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
+    // un globo para los alquileres (R.I.ALQ) y otro para los intereses (R.I.INT)
+    const GRUPOS = [['R.I.ALQ', 'Alquileres · R.I.ALQ'], ['R.I.INT', 'Intereses · R.I.INT']];
+    const globo = ([cod, tit]) => {
+      const ls = d.lineas.filter((l) => l.cod === cod).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      const base = r2n(ls.reduce((s, l) => s + (l.base || 0), 0)), ret = r2n(ls.reduce((s, l) => s + (l.cuota || 0), 0));
+      return `<section class="gret"><h4>${tit}</h4>${ls.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Asiento</th><th>Documento</th><th>Fecha</th><th>NIF</th><th>Nombre</th><th>Base</th><th>%</th><th>Retención</th></tr></thead><tbody>${ls.map((l) => `<tr><td>${esc(l.asiento)}</td><td>${esc(l.doc)}</td><td class="c">${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${esc(l.pct)}</td><td class="n">${g(l.cuota)}</td></tr>`).join('')}<tr class="tot200"><td colspan="5">Total</td><td class="n">${g(base)}</td><td></td><td class="n">${g(ret)}</td></tr></tbody></table></div>` : `<p class="muted">No hay líneas ${cod} en este periodo.</p>`}</section>`;
+    };
+    const total = r2n(d.lineas.filter((l) => ['R.I.ALQ', 'R.I.INT'].includes(l.cod)).reduce((s, l) => s + (l.cuota || 0), 0));
+    return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Retenciones soportadas · ${per}</h3>${GRUPOS.map(globo).join('')}<p class="muted">Total retenciones soportadas: ${g(total)}</p></div>`;
+  }  const meses = S.sel ? mesesDeSel(emp, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
   const nom = r2n(meses.map((m) => (estado.nominas || {})[`${emp}|${m}`]).filter(Boolean).reduce((s, r) => s + (tot(r, 'irpf') || 0), 0));
   const nomDev = r2n(meses.map((m) => (estado.nominas || {})[`${emp}|${m}`]).filter(Boolean).reduce((s, r) => s + (tot(r, 'dev') || 0), 0)); // base de las nóminas: el total devengado de la nómina del mes
   const c111 = calcular111(d.lineas), c115 = calcular115(d.lineas), c123 = calcular123(d.lineas);
