@@ -684,3 +684,18 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cens-aeat table.cens-cc td input { width: 100%; border: 0; background: transparent; padding: 6px 10px; font-size: 14px; box-sizing: border-box; }
 .cens-aeat table.cens-cc td:last-child { padding: 0 6px; border: 0; background: transparent; }
 .cens-aeat table.cens-cc { min-width: 620px; }
+
+/* Modelos 200 y 202 */
+.cens-aeat table.cens-is td.n { text-align: right; padding: 0; }
+.cens-aeat table.cens-is td.n input { text-align: right; }
+.cens-aeat table.cens-is td.n:not(:has(input)) { padding: 6px 10px; }
+.cens-aeat table.cens-is tr.cens-tot td { background: #FFFFCC; }
+.cens-aeat table.cens-is tr.cens-ok td.muted-o { color: #27500A; }
+.cens-aeat table.cens-is tr.cens-ko td.muted-o { color: #791F1F; }
+.cens-aeat table.cens-is td.muted-o { font-size: 12px; color: #4b6788; }
+.cens-aeat table.cens-is { min-width: 900px; }
+.cens-aeat table.cens-is td:last-child { border: 1px solid #a9d3ee; border-radius: 12px; padding: 6px 10px; background: #fff; }
+.cens-aeat .chip { display: inline-block; border: 1px solid #a9d3ee; border-radius: 12px; padding: 3px 10px; margin: 2px 4px 2px 0; font-size: 13px; }
+
+.cens-aeat table.cens-is td:last-child { white-space: normal; width: 46%; }
+.cens-aeat table.cens-is td:first-child { width: 34%; }

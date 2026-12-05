@@ -5,6 +5,7 @@ import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, g
 import * as AL from './almacen.js';
 import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
+import { leerSYS as leerSYSis, calcular200, calcular202 } from './impsoc.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1127,11 +1128,104 @@ function vPresentadas() {
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
 function vAutoliqPag(d) {
-  const tabs = pestañas('autoliq', [...MODELOS, ['RES', 'Resúmenes'], ['PRES', 'Presentadas']], S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200'], ['RES', 'Resúmenes'], ['PRES', 'Presentadas']], S.modelo, 'data-mod');
   if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
   if (S.modelo === 'RES') return `<h2>Autoliquidaciones</h2>${tabs}${vResumenes()}`;
+  if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
   return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
+}
+
+// ---------- Impuesto sobre Sociedades: modelos 202 y 200 a partir del balance de sumas y saldos ----------
+const PER_IS = [['FIN', 'Cierre del ejercicio'], ['1P', '1P · a 31 de marzo'], ['2P', '2P · a 30 de septiembre'], ['3P', '3P · a 30 de noviembre']];
+const pnum = (s) => { const t = String(s ?? '').trim(); if (!t) return null; const v = parseFloat(t.replace(/\./g, '').replace(',', '.')); return Number.isNaN(v) ? null : v; };
+const ejSel = () => +(/^(\d{4})/.exec(S.sel) || [])[1] || new Date().getFullYear();
+function datosIS() {
+  const e = estado.empresas[S.empresa]; if (!e) return null;
+  const ej = ejSel(); e.sys ||= {}; e.is ||= {};
+  return { e, ej, sys: (e.sys[ej] ||= {}), is: (e.is[ej] ||= {}) };
+}
+function vIS(modelo) {
+  const D = datosIS(); if (!D) return '<p class="muted">Elige primero una empresa.</p>';
+  const { e, ej, sys, is } = D, per = modelo === '200' ? 'FIN' : (is.per202 || '1P');
+  const bal = sys[per], ejs = ej;
+  const pres202 = (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej)));
+  const orden = { '1P': 1, '2P': 2, '3P': 3 }, nPer = orden[per] || 4;
+  const sumaPres = (f) => r2n(pres202.filter(f).reduce((a, p) => a + (p.importe || 0), 0));
+  const cargados = PER_IS.filter(([k]) => sys[k]).map(([k, t]) => `<span class="chip">${esc(t)}: ${esc(sys[k].nombre)} · ${sys[k].cuentas.length} cuentas <a class="lnk noprint" data-isdel="${k}">Quitar</a></span>`).join(' ') || '<span class="muted">Aún no hay ningún balance cargado de este ejercicio.</span>';
+  const sel = modelo === '202' ? `<label class="fld" style="max-width:260px"><span>Pago fraccionado</span><select id="isPer202">${PER_IS.filter(([k]) => k !== 'FIN').map(([k, t]) => `<option value="${k}" ${k === per ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '';
+  const cab = `<div class="card cens-aeat"><h3 style="margin-top:0">Balance de sumas y saldos · ${esc(PER_IS.find(([k]) => k === per)[1])} · ${ej}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>${sel}
+    <div class="drop noprint" id="dropIs">Suelta aquí el <b>balance de sumas y saldos</b> (Excel de Dynamics 365) del ${per === 'FIN' ? 'cierre del ejercicio' : 'periodo ' + per} o <button class="btn p" id="isElegir">Elegir archivo</button><input id="isFile" type="file" accept=".xlsx" hidden></div>
+    <div style="margin-top:8px">${cargados}</div></div>`;
+  if (!bal) return `${cab}<div class="card cens-aeat"><p class="muted">Carga el balance de ${per === 'FIN' ? 'cierre' : per} para calcular el modelo ${modelo}.</p></div>`;
+  const cu = bal.cuentas, tipoU = pnum(is.tipo);
+  const inp = (k, ph) => `<input data-is="${esc(k)}" value="${esc(is[k] ?? '')}" placeholder="${esc(ph === undefined || ph === null ? '' : fmt(ph))}" inputmode="decimal">`;
+  const fila = (t, v, o = '', cls = '') => `<tr${cls ? ` class="${cls}"`:''}><td>${t}</td><td class="n">${v}</td><td class="muted-o">${o}</td></tr>`;
+  const sec = (t) => `<tr class="cens-sec"><td colspan="3">${t}</td></tr>`;
+  const nf = (v) => fmt(v);
+  const tabla = (filas) => `<div class="cens-wrap"><table class="dash-tab cens-liq cens-cc cens-is"><thead><tr><th>Concepto</th><th>Importe</th><th>Origen</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+  if (modelo === '200') {
+    const c = calcular200(cu, { tipo: tipoU === null ? undefined : tipoU / 100, aumPerm: is.aumPerm, disPerm: is.disPerm, aumTemp: is.aumTemp, disTemp: is.disTemp, binIni: is.binIni, binComp: is.binComp, deducciones: is.deducciones,
+      pagosFracc: is.pagosFracc !== undefined && is.pagosFracc !== '' ? is.pagosFracc : sumaPres(() => true) || undefined, retenciones: is.retenciones });
+    const filas = sec('Resultado contable') + fila('Resultado de la cuenta de pérdidas y ganancias', nf(c.resultado), 'Grupos 6 y 7 del balance')
+      + fila('Impuesto sobre Sociedades contabilizado (63)', nf(c.impuesto), 'Cuentas 630, 633 y 638') + fila('Resultado contable antes de impuestos', nf(c.antesImp), 'Suma de las dos líneas anteriores', 'cens-tot')
+      + sec('Ajustes al resultado contable')
+      + fila('Aumentos · diferencias permanentes', inp('aumPerm', 0), 'Lo escribes tú (multas, donativos, gastos no deducibles…)') + fila('Disminuciones · diferencias permanentes', inp('disPerm', 0), 'Lo escribes tú (exenciones, reservas de capitalización…)')
+      + fila('Aumentos · diferencias temporarias', inp('aumTemp', c.temp.aumento), `Sugerido del balance: variación 4740 (${nf(c.temp.activo)}) y 479 (${nf(c.temp.pasivo)}) entre el tipo`)
+      + fila('Disminuciones · diferencias temporarias', inp('disTemp', c.temp.disminucion), 'Sugerido del balance; se puede cambiar')
+      + fila('Base imponible previa', nf(c.basePrevia), 'Resultado antes de impuestos más ajustes', 'cens-tot')
+      + sec('Bases imponibles negativas') + fila('Pendientes al inicio del ejercicio', inp('binIni', c.binIni), 'Sugerido: apertura de la 4745 entre el tipo')
+      + fila('Límite de compensación', nf(c.limite), `Según la cifra de negocios (${nf(c.cifra)}): 70 %, 50 % o 25 % de la base previa y siempre hasta 1.000.000 €`) + fila('Compensadas en este ejercicio', inp('binComp', Math.min(c.binIni, c.limite)), 'Sugerido: lo pendiente hasta el límite')
+      + fila('Pendientes al final del ejercicio', nf(c.binFin), c.binGenerada ? `Incluye ${nf(c.binGenerada)} generadas en este ejercicio` : 'Pendientes menos compensadas', 'cens-tot')
+      + sec('Liquidación') + fila('Base imponible', nf(c.base), 'Base previa menos bases negativas compensadas', 'cens-tot') + fila('Tipo de gravamen (%)', inp('tipo', c.tipo * 100), 'Por defecto el 25 %; cámbialo para micropymes, ERD, nuevas empresas…')
+      + fila('Cuota íntegra', nf(c.cuotaInt), 'Base imponible por el tipo') + fila('Deducciones y bonificaciones', inp('deducciones', 0), 'Lo escribes tú') + fila('Cuota líquida', nf(c.cuotaLiq), 'Cuota íntegra menos deducciones', 'cens-tot')
+      + fila('Retenciones e ingresos a cuenta', inp('retenciones', c.ret), `Sugerido: saldo de la 473 (${nf(c.total473)}) menos los pagos fraccionados`) + fila('Pagos fraccionados (202)', inp('pagosFracc', c.pagos), 'Sugerido: suma de los 202 presentados de este ejercicio')
+      + fila('Cuota diferencial · a ingresar (+) o a devolver (−)', nf(c.dif), 'Cuota líquida menos retenciones y pagos fraccionados', 'cens-tot')
+      + sec('Cuadre con la contabilidad') + fila('Impuesto corriente contabilizado (6300)', nf(c.corriente), 'Balance') + fila('Diferencia con la cuota líquida', nf(c.difCorriente), Math.abs(c.difCorriente) <= 1 ? '✓ Cuadra' : '✕ Revisar el asiento del impuesto', Math.abs(c.difCorriente) <= 1 ? 'cens-ok' : 'cens-ko')
+      + fila('Saldo acreedor de la 4752', nf(c.cta4752), 'Balance') + fila('Diferencia con la cuota diferencial', nf(c.difSaldo), Math.abs(c.difSaldo) <= 1 ? '✓ Cuadra' : '✕ Revisar la 4752 y los pagos a cuenta', Math.abs(c.difSaldo) <= 1 ? 'cens-ok' : 'cens-ko');
+    return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 · Impuesto sobre Sociedades · ${ej}</h3>${tabla(filas)}<div class="muted">Lo que escribes se guarda al salir de la casilla; si la dejas vacía se usa lo sugerido del balance.</div></div>`;
+  }
+  const metodo = /40\.2/.test(e.pagoFrac || '') ? 'cuota' : 'base';
+  const pk = (k) => `p202|${per}|${k}`, g = (k) => (is.p202 || {})[per]?.[k];
+  const inp2 = (k, ph) => `<input data-is="${esc(pk(k))}" value="${esc(g(k) ?? '')}" placeholder="${esc(ph === undefined || ph === null ? '' : fmt(ph))}" inputmode="decimal">`;
+  const antes = sumaPres((p) => (orden[String(p.periodo).slice(0, 2)] || 9) < nPer);
+  const c = calcular202(cu, { metodo, tipo: tipoU === null ? undefined : tipoU / 100, aum: g('aum'), dis: g('dis'), binIni: g('binIni'), binComp: g('binComp'), retenciones: g('retenciones'), pagosAnt: g('pagosAnt') !== undefined && g('pagosAnt') !== '' ? g('pagosAnt') : antes || undefined,
+    ciUlt: g('ciUlt'), dedUlt: g('dedUlt'), retUlt: g('retUlt'), grande: e.grande === 'Sí' });
+  let filas;
+  if (metodo === 'cuota') {
+    filas = sec('Art. 40.2 · sobre la cuota del último ejercicio') + fila('Cuota íntegra del último 200 presentado', inp2('ciUlt', 0), 'Lo escribes tú: casilla de la cuota íntegra del último modelo 200')
+      + fila('Deducciones y bonificaciones del último 200', inp2('dedUlt', 0), 'Lo escribes tú') + fila('Retenciones e ingresos a cuenta del último 200', inp2('retUlt', 0), 'Lo escribes tú')
+      + fila('Base del pago', nf(c.baseC), 'Cuota íntegra menos deducciones y retenciones') + fila('Porcentaje', '18 %', 'Art. 40.2 LIS', '')
+      + fila(`Pago fraccionado ${per} · a ingresar`, nf(c.pago), '18 % de la base del pago', 'cens-tot');
+  } else {
+    filas = sec('Art. 40.3 · sobre la base del periodo') + fila('Resultado contable antes de impuestos del periodo', nf(c.antesImp), 'Grupos 6 y 7 del balance cargado')
+      + fila('Aumentos al resultado', inp2('aum', 0), 'Lo escribes tú') + fila('Disminuciones al resultado', inp2('dis', 0), 'Lo escribes tú') + fila('Base previa', nf(c.basePrevia), 'Resultado más ajustes', 'cens-tot')
+      + fila('Bases imponibles negativas pendientes', inp2('binIni', c.binIni), 'Sugerido: apertura de la 4745 entre el tipo') + fila('Compensadas en el periodo', inp2('binComp', Math.min(c.binIni, c.limite)), `Sugerido; límite ${nf(c.limite)}`)
+      + fila('Base del pago fraccionado', nf(c.base), 'Base previa menos bases negativas', 'cens-tot') + fila('Tipo de gravamen (%)', inp('tipo', (tipoU ?? 25)), 'Por defecto el 25 %')
+      + fila('Porcentaje del pago', `${c.pct} %`, c.grande ? 'Cifra de negocios de 10 millones o más (o «Gran empresa» en Datos censales): 24 %' : '5/7 del tipo de gravamen, redondeado por defecto')
+      + fila('Pago antes de minoraciones', nf(c.bruto), 'Base por el porcentaje') + (c.grande ? fila('Pago mínimo', nf(c.minimo), '23 % del resultado contable positivo del periodo') : '')
+      + fila('Retenciones e ingresos a cuenta', inp2('retenciones', c.ret), `Sugerido: saldo de la 473 (${nf(c.total473)}) menos los pagos anteriores`)
+      + fila('Pagos fraccionados anteriores', inp2('pagosAnt', c.ant), 'Sugerido: suma de los 202 presentados de periodos anteriores de este ejercicio')
+      + fila(`Pago fraccionado ${per} · a ingresar`, nf(c.pago), 'Pago menos retenciones y pagos anteriores', 'cens-tot');
+  }
+  return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 202 · pago fraccionado ${per} · ${ej}</h3>${tabla(filas)}<div class="muted">El método (art. 40.2 o 40.3) sale de «Pago fraccionado (202)» en Datos censales. Lo que escribes se guarda al salir de la casilla.</div></div>`;
+}
+async function cargarBalanceIS(files, per) {
+  const D = datosIS(); if (!D) return toast('Elige primero una empresa');
+  for (const f of files) {
+    try {
+      const filas = await leerXlsx(await f.arrayBuffer()), cuentas = leerSYSis(filas);
+      if (!cuentas) { toast(`${f.name}: no parece un balance de sumas y saldos`); continue; }
+      D.sys[per] = { nombre: f.name, cuentas, cargado: new Date().toISOString().slice(0, 10) };
+      await guardar(); render(); toast(`${f.name}: ${cuentas.length} cuentas cargadas en ${PER_IS.find(([k]) => k === per)[1]}`);
+    } catch (err) { toast(`${f.name}: ${err.message}`); }
+  }
+}
+function setIs(path, valor) {
+  const D = datosIS(); if (!D) return;
+  const p = path.split('|'); let o = D.is;
+  for (const k of p.slice(0, -1)) o = (o[k] ||= {});
+  const v = String(valor).trim(); if (v === '') delete o[p[p.length - 1]]; else o[p[p.length - 1]] = v;
 }
 
 // ---------- animaciones tras pintar ----------
@@ -1950,6 +2044,13 @@ function enlazar() {
   on('#aeatFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarAeat(fs); });
   const da = $('#dropAeat');
   if (da) { da.ondragover = (ev) => { ev.preventDefault(); da.classList.add('over'); }; da.ondragleave = () => da.classList.remove('over'); da.ondrop = (ev) => { ev.preventDefault(); da.classList.remove('over'); cargarAeat([...ev.dataTransfer.files]); }; }
+  on('#isElegir', 'onclick', () => $('#isFile').click());
+  on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
+  on('#isPer202', 'onchange', (ev) => { const D = datosIS(); if (D) { D.is.per202 = ev.target.value; render(); } });
+  const di = $('#dropIs');
+  if (di) { di.ondragover = (ev) => { ev.preventDefault(); di.classList.add('over'); }; di.ondragleave = () => di.classList.remove('over'); di.ondrop = (ev) => { ev.preventDefault(); di.classList.remove('over'); cargarBalanceIS([...ev.dataTransfer.files], S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); }; }
+  document.querySelectorAll('[data-isdel]').forEach((a) => (a.onclick = async () => { const D = datosIS(); if (D) { delete D.sys[a.dataset.isdel]; await guardar(); render(); } }));
+  document.querySelectorAll('[data-is]').forEach((i) => (i.onchange = async () => { setIs(i.dataset.is, i.value); await guardar(); render(); }));
   on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
   on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
   const dp = $('#dropPdf');
