@@ -1325,7 +1325,7 @@ function vAdmin() {
   return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
 }
 // ---------- Retenciones: las que soporta la empresa (R.I.ALQ y R.I.INT) y las que practica (modelos 111, 115 y 123) ----------
-const RET_TABS = [['sop', 'Retenciones soportadas (R.I.ALQ y R.I.INT)'], ['prac', 'Retenciones practicadas (modelos 111, 115 y 123)']];
+const RET_TABS = [['sop', 'Retenciones soportadas (R.I.ALQ y R.I.INT)'], ['prac', 'Retenciones practicadas (modelos 111, 115 y 123)'], ['lis', 'Listado retenciones']];
 function vRetenciones() {
   const tab = S.retTab || 'sop', emp = S.empresa, e = estado.empresas[emp];
   const cab = `<h2>Retenciones${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('ret', RET_TABS, tab, 'data-rtab')}`;
@@ -1333,6 +1333,22 @@ function vRetenciones() {
   let d = null; try { d = datos(); } catch { /* sin libros */ }
   if (!d || !d.lineas || !d.lineas.length) return cab + '<div class="warn">Todavía no hay libros de IVA de este periodo: importa los libros y esta pantalla se rellenará.</div>';
   const per = esc(periodoES(S.sel)), g = (v) => fmt(v || 0);
+  if (tab === 'lis') {
+    // Listado de retenciones del ejercicio entero por perceptor, como lo declara la AEAT en los resúmenes anuales 190, 180 y 193 (nóminas aparte)
+    const ejr = ejSel(), ms = mesesDeSel(emp, String(ejr)).filter((m) => /^\d{4}-\d{2}$/.test(m)), L = procesar(lineasDe(emp, ms)).lineas;
+    const agr = (cods, porCod) => { const m = new Map(); for (const l of L.filter((x) => cods.includes(x.cod))) { const k = l.nif + '|' + (porCod ? l.cod : ''), p = m.get(k) || { nif: l.nif, nombre: l.nombre, cod: l.cod, base: 0, ret: 0 }; p.base = r2n(p.base + (l.base || 0)); p.ret = r2n(p.ret + Math.abs(l.cuota || 0)); m.set(k, p); } return [...m.values()].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))); };
+    const tipoP = (x) => (x.base ? fmt((x.ret / x.base) * 100) + ' %' : '—'), sum = (a, k) => r2n(a.reduce((s, x) => s + x[k], 0));
+    const tabla = (cols, filas, tb, tr, ncol) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas}<tr class="tot200"><td colspan="${ncol}">Total</td><td class="n">${g(tb)}</td><td></td><td class="n">${g(tr)}</td></tr></tbody></table></div>`;
+    const globo = (tit, cuerpo) => `<section class="gret"><h4>${tit}</h4>${cuerpo}</section>`;
+    const prof = agr(['I.PR.GN', 'I.PR.PRA']), alq = agr(['I.ALQ']), cap = agr(['I.DV', 'I.DV.E', 'I.INT'], true), exe = cap.filter((x) => x.cod === 'I.DV.E'), con = cap.filter((x) => x.cod !== 'I.DV.E');
+    const fp = (x) => `<tr><td>${esc(x.nombre)}</td><td>${esc(x.nif)}</td><td class="n">${g(x.base)}</td><td class="n">${tipoP(x)}</td><td class="n">${g(x.ret)}</td></tr>`;
+    const fc = (x) => `<tr><td>${esc(x.nombre)}</td><td>${esc(x.nif)}</td><td>${x.cod === 'I.INT' ? 'Intereses' : x.cod === 'I.DV.E' ? 'Dividendos exentos' : 'Dividendos'}</td><td class="n">${g(x.base)}</td><td class="n">${tipoP(x)}</td><td class="n">${g(x.ret)}</td></tr>`;
+    const vacio = '<p class="muted">Sin operaciones en el ejercicio.</p>';
+    return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Listado de retenciones · ejercicio ${ejr}</h3><p class="muted">Retenciones del ejercicio entero por perceptor, tal como se declaran en los resúmenes anuales de la AEAT (190, 180 y 193). Las nóminas no entran: van en la pestaña de retenciones practicadas.</p>
+      ${globo('Profesionales · modelos 111 y 190', prof.length ? tabla(['Profesional', 'NIF', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], prof.map(fp).join(''), sum(prof, 'base'), sum(prof, 'ret'), 2) : vacio)}
+      ${globo('Arrendamientos · modelos 115 y 180', alq.length ? tabla(['Arrendador', 'NIF', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], alq.map(fp).join(''), sum(alq, 'base'), sum(alq, 'ret'), 2) : vacio)}
+      ${globo('Capital mobiliario · modelos 123 y 193', cap.length ? tabla(['Perceptor', 'NIF', 'Concepto', 'Base ejercicio', 'Tipo', 'Retención ejercicio'], con.map(fc).join('') + exe.map(fc).join(''), sum(cap, 'base'), sum(cap, 'ret'), 3) : vacio)}</div>`;
+  }
   if (tab === 'sop') {
     const ls = d.lineas.filter((l) => ['R.I.ALQ', 'R.I.INT'].includes(l.cod)).sort((a, b) => String(a.cod).localeCompare(String(b.cod)) || String(a.fecha).localeCompare(String(b.fecha)));
     const tot = (c) => r2n(ls.filter((l) => l.cod === c).reduce((s, l) => s + (l.cuota || 0), 0));
