@@ -1338,6 +1338,38 @@ async function emitirCertificado(tipo, nifP) {
   const pagador = { nif: String(e.nif || ''), razon, muni: String((cen.fiscal && cen.fiscal.municipio) || (cen.social && cen.social.municipio) || 'GRANADA').toUpperCase(), hoy: new Date() };
   try { await (tipo === 'prof' ? certificadoProfesional : certificadoCapital)({ nifP, ej: String(ej), L, pagador, fmt }); } catch (err) { toast(err.message); }
 }
+// Informe imprimible (PDF) de todas las retenciones practicadas del periodo: mensual en gran empresa; en el resto, el trimestre completo
+function periodoRetenciones(e) {
+  const meses = S.sel ? mesesDeSel(S.empresa, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : []; if (!meses.length) return null;
+  const ym = meses[meses.length - 1], y = +ym.slice(0, 4), mm = +ym.slice(5), gran = e.grande === 'Sí';
+  if (gran) return { gran, ms: [ym], txt: `${MES_ES[mm - 1]} ${y}` };
+  const q = Math.ceil(mm / 3), ms = [0, 1, 2].map((i) => `${y}-${String(q * 3 - 2 + i).padStart(2, '0')}`);
+  return { gran, ms, txt: `${q}.º trimestre de ${y} (${MES_ES[q * 3 - 3]} a ${MES_ES[q * 3 - 1]})` };
+}
+function imprimirRetenciones() {
+  const emp = S.empresa, e = estado.empresas[emp]; if (!e) return toast('Elige una empresa');
+  const P = periodoRetenciones(e); if (!P) return toast('Todavía no hay periodos');
+  const L = procesar(lineasDe(emp, P.ms)).lineas, nomR = P.ms.map((m) => (estado.nominas || {})[`${emp}|${m}`]).filter(Boolean);
+  const nom = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0)), nomDev = r2n(nomR.reduce((s, r) => s + (tot(r, 'dev') || 0), 0));
+  const g = (v) => fmt(v || 0), porc = (l) => { const p = Math.abs(Number(l.pct)); if (p && !Number.isNaN(p)) return p; return l.base ? Math.abs((l.cuota || 0) / l.base) * 100 : 0; };
+  const GR = [['111', 'Trabajo y actividades profesionales', ['I.PR.GN', 'I.PR.PRA']], ['115', 'Arrendamientos', ['I.ALQ']], ['123', 'Capital mobiliario', ['I.DV', 'I.DV.E', 'I.INT']]];
+  let total = nom;
+  const sec = GR.map(([m, tit, cods]) => {
+    const ls = L.filter((l) => cods.includes(l.cod)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))), base = r2n(ls.reduce((s, l) => s + (l.base || 0), 0)), ret = r2n(ls.reduce((s, l) => s + Math.abs(l.cuota || 0), 0));
+    const extra = m === '111' ? `<tr><td colspan="5">Rendimientos del trabajo (nóminas): total devengado ${g(nomDev)}</td><td class="n">${g(nom)}</td></tr>` : '';
+    total += ret;
+    return `<section><h2>Modelo ${m} · ${esc(tit)}</h2><table><thead><tr><th>Fecha</th><th>NIF</th><th>Factura</th><th>Perceptor</th><th>Base</th><th>% ret.</th><th>Retención</th></tr></thead><tbody>${ls.map((l) => `<tr><td>${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.doc)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${fmt(porc(l))} %</td><td class="n">${g(Math.abs(l.cuota || 0))}</td></tr>`).join('') || '<tr><td colspan="7">Sin retenciones en el periodo.</td></tr>'}${extra.replace('colspan="5"', 'colspan="6"')}<tr class="tot"><td colspan="4">Total modelo ${m}</td><td class="n">${g(base)}</td><td></td><td class="n">${g(m === '111' ? nom + ret : ret)}</td></tr></tbody></table></section>`;
+  }).join('');
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Retenciones practicadas ${esc(emp)} · ${esc(P.txt)}</title><style>
+    body{font:12px Arial,Helvetica,sans-serif;color:#000;margin:18px} h1{font-size:16px;margin:0 0 4px} h2{font-size:13px;margin:16px 0 6px;border-bottom:1px solid #153e66;padding-bottom:2px} p{margin:2px 0}
+    table{border-collapse:collapse;width:100%;font-size:11px} th,td{border:1px solid #888;padding:3px 6px;text-align:left} th{background:#ffc;text-align:center} td.n{text-align:right} tr.tot td{font-weight:bold;background:#eee} section{page-break-inside:avoid}
+    @media print{.noprint{display:none}}</style></head><body>
+    <h1>Retenciones practicadas · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}${e.nif ? ' · ' + esc(e.nif) : ''}</h1>
+    <p>Periodo: ${esc(P.txt)} · ${P.gran ? 'gran empresa: declaración mensual' : 'declaración trimestral'}</p>${sec}
+    <p style="margin-top:10px"><b>Total retenciones practicadas del periodo: ${g(total)}</b></p><p class="noprint" style="margin-top:12px"><button onclick="window.print()">Imprimir / Guardar como PDF</button></p></body></html>`;
+  const w = window.open('', '_blank'); if (!w) return toast('El navegador ha bloqueado la ventana de impresión: permite las ventanas emergentes de esta página');
+  w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* el usuario puede imprimir con el botón */ } }, 500);
+}
 function vRetenciones() {
   const tab = S.retTab || 'sop', emp = S.empresa, e = estado.empresas[emp];
   const cab = `<h2>Retenciones${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('ret', RET_TABS, tab, 'data-rtab')}`;
@@ -1379,11 +1411,11 @@ function vRetenciones() {
   // un globo por cada retención (111, 115 y 123), cada uno con su resumen y el detalle de sus perceptores
   const tabla = (cols, filas) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>`;
   const porc = (l) => { const p = Math.abs(Number(l.pct)); if (p && !Number.isNaN(p)) return p; return l.base ? Math.abs((l.cuota || 0) / l.base) * 100 : 0; };
-  const percepL = (cods) => { const ls = d.lineas.filter((l) => cods.includes(l.cod)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))); return ls.length ? `<h5>Facturas</h5>${tabla(['Factura', 'Fecha', 'NIF', 'Perceptor', 'Base', '% retención', 'Retención'], ls.map((l) => `<tr><td>${esc(l.doc)}</td><td class="c">${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${fmt(porc(l))} %</td><td class="n">${g(Math.abs(l.cuota || 0))}</td></tr>`).join(''))}` : ''; };
+  const percepL = (cods) => { const ls = d.lineas.filter((l) => cods.includes(l.cod)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))); return ls.length ? `<h5>Facturas</h5>${tabla(['Fecha', 'NIF', 'Factura', 'Perceptor', 'Base', '% retención', 'Retención'], ls.map((l) => `<tr><td class="c">${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.doc)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${fmt(porc(l))} %</td><td class="n">${g(Math.abs(l.cuota || 0))}</td></tr>`).join(''))}` : ''; };
   const percep = (c) => (c.perceptores.length ? `<h5>Perceptores</h5>${tabla(['NIF', 'Perceptor', 'Base', 'Retención'], c.perceptores.map((q) => `<tr><td>${esc(q.nif)}</td><td>${esc(q.nombre)}</td><td class="n">${g(q.base)}</td><td class="n">${g(q.ret)}</td></tr>`).join(''))}` : '');
   const fila = (t, n, b, r) => `<tr><td>${esc(t)}</td><td class="n">${n}</td><td class="n">${b === null ? '' : g(b)}</td><td class="n">${g(r)}</td></tr>`;
   const globo = (m, tit, filas, total, cods) => `<section class="gret"><h4>Modelo ${m} · ${esc(tit)}</h4>${tabla(['Concepto', 'Perceptores', 'Base', 'Retención'], filas + `<tr class="tot200"><td colspan="3">Total modelo ${m}</td><td class="n">${g(total)}</td></tr>`)}${percepL(cods)}</section>`;
-  return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Retenciones practicadas · ${per}</h3>
+  return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Retenciones practicadas · ${per}</h3><div class="bar noprint"><button class="btn p" id="retImprimir">Imprimir / PDF de las retenciones del periodo</button><span class="muted">${e.grande === 'Sí' ? 'Gran empresa: sale el mes elegido.' : 'Sale el trimestre completo.'}</span></div>
     ${globo('111', 'Trabajo y actividades profesionales', fila('Rendimientos del trabajo (nóminas)', '', nomDev, nom) + fila('Actividades profesionales (I.PR.GN, I.PR.PRA)', c111.n, c111.base, c111.ret), nom + c111.ret, ['I.PR.GN', 'I.PR.PRA'])}
     ${globo('115', 'Arrendamientos', fila('Arrendamientos de inmuebles urbanos (I.ALQ)', c115.n, c115.base, c115.ret), c115.ret, ['I.ALQ'])}
     ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, ['I.DV', 'I.DV.E', 'I.INT'])}
@@ -2411,6 +2443,7 @@ function enlazar() {
   const dc = $('#dropCal');
   if (dc) { dc.ondragover = (ev) => { ev.preventDefault(); dc.classList.add('over'); }; dc.ondragleave = () => dc.classList.remove('over'); dc.ondrop = (ev) => { ev.preventDefault(); dc.classList.remove('over'); cargarCalAeat([...ev.dataTransfer.files]); }; }
   document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-cert]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const [tipo, nif] = a.dataset.cert.split('|'); emitirCertificado(tipo, nif); }));
+  on('#retImprimir', 'onclick', () => imprimirRetenciones());
   document.querySelectorAll('[data-rtab]').forEach((a) => (a.onclick = () => { S.retTab = a.dataset.rtab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
