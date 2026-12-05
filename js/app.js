@@ -933,15 +933,15 @@ function vEmpresaPag() {
       estado123 = `<div class="muted">${r === null ? 'Carga los libros del periodo para comprobarlo.' : r.n > 0 ? `<b>${esc(periodoES(S.sel))}: hay datos</b> (${r.n} perceptor${r.n === 1 ? '' : 'es'}, retenciones ${fmt(r.ret)}) → <b>se presenta</b>.` : `<b>${esc(periodoES(S.sel))}: no hay datos</b> → no se presenta.`}</div>`;
     }
     return `${cab}
-    <div class="card"><h3 style="margin-top:0">Periódicas · mensual o trimestral</h3><table class="t"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
-     ${LIQ_PERIODICAS.map(([i, t]) => (i === '123' ? fila(i, t, ['No presenta', 'Mensual', 'Trimestral', 'Solo si hay datos'], 'No presenta', estado123) : fila(i, t, ['No presenta', 'Mensual', 'Trimestral'], 'No presenta'))).join('')}</table></div>
-    <div class="card"><h3 style="margin-top:0">Anuales</h3><table class="t"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
-     ${LIQ_ANUALES.map(([i, t]) => fila(i, t, ['No presenta', 'Anual'], 'No presenta')).join('')}</table></div>
-    <div class="card"><h3 style="margin-top:0">Modelo 202 · pagos fraccionados</h3><table class="t"><tr><th>Pago</th><th>Periodo</th><th>Se presenta</th></tr>
-     ${LIQ_202.map(([i, t]) => `<tr><td><b>${i}</b></td><td>${t}</td><td>${sel('202_' + i, ['No presenta', 'Presenta'], 'No presenta')}</td></tr>`).join('')}</table></div>
-    <div class="card"><h3 style="margin-top:0">Modelo 583 · impuesto sobre el valor de la producción de energía eléctrica</h3><table class="t"><tr><th>Periodo</th><th>Cuándo</th><th>Se presenta</th></tr>
+    <div class="card cens-aeat"><h3 style="margin-top:0">Periódicas · mensual o trimestral</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
+     ${LIQ_PERIODICAS.map(([i, t]) => (i === '123' ? fila(i, t, ['No presenta', 'Mensual', 'Trimestral', 'Solo si hay datos'], 'No presenta', estado123) : fila(i, t, ['No presenta', 'Mensual', 'Trimestral'], 'No presenta'))).join('')}</table></div></div>
+    <div class="card cens-aeat"><h3 style="margin-top:0">Anuales</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><tr><th>Modelo</th><th>Concepto</th><th>Se presenta</th></tr>
+     ${LIQ_ANUALES.map(([i, t]) => fila(i, t, ['No presenta', 'Anual'], 'No presenta')).join('')}</table></div></div>
+    <div class="card cens-aeat"><h3 style="margin-top:0">Modelo 202 · pagos fraccionados</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><tr><th>Pago</th><th>Periodo</th><th>Se presenta</th></tr>
+     ${LIQ_202.map(([i, t]) => `<tr><td><b>${i}</b></td><td>${t}</td><td>${sel('202_' + i, ['No presenta', 'Presenta'], 'No presenta')}</td></tr>`).join('')}</table></div></div>
+    <div class="card cens-aeat"><h3 style="margin-top:0">Modelo 583 · impuesto sobre el valor de la producción de energía eléctrica</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><tr><th>Periodo</th><th>Cuándo</th><th>Se presenta</th></tr>
      <tr><td><b>3T/${ej}</b></td><td>Tercer trimestre del ejercicio</td><td>${sel('583_3T', ['No presenta', 'Presenta'], 'No presenta')}</td></tr>
-     <tr><td><b>0A/${ej - 1}</b></td><td>Anual del ejercicio anterior, el mismo mes que el 3T</td><td>${sel('583_0A', ['No presenta', 'Presenta'], 'No presenta')}</td></tr></table></div>
+     <tr><td><b>0A/${ej - 1}</b></td><td>Anual del ejercicio anterior, el mismo mes que el 3T</td><td>${sel('583_0A', ['No presenta', 'Presenta'], 'No presenta')}</td></tr></table></div></div>
     ${nota}`;
   }
   if (['act', 'sit', 'soc', 'obl', 'rep'].includes(S.empTab)) return `${cab}${vCensoAeat(e, S.empTab)}`;
