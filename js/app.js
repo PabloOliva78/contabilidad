@@ -17,7 +17,7 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
-import { crearM583592, poner as poner5, datos583, datos592, importar592, datosA22, importarA22, csvA22, pasarA22 } from './m583592.js';
+import { crearM583592, calc583, calc592, poner as poner5, datos583, datos592, importar592, datosA22, importarA22, csvA22, pasarA22 } from './m583592.js';
 import { INTRA_COLS, INTRA_CFG0, MES_L, calcIntra, lineaIntra, filasIntra, filasDeTexto, sinRepetir, conciliarMes, oblIntrastat, fdmy, fechaIt } from './intrastat.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
 import { calcularPre303, CASILLAS, PERIODOS, mesesDe as mesesDePre } from './pre303.js?v=1';
@@ -1442,7 +1442,7 @@ function intraLibros(emp, ej, existentes) {
   for (let m = 1; m <= 12; m++) { const ym = `${ej}-${String(m).padStart(2, '0')}`; if (!existentes.has(ym)) { porMes[m] = { ent: [], adq: [] }; continue; } const L = procesar(lineasDe(emp, [ym])).lineas; porMes[m] = { ent: L.filter(esEnt), adq: L.filter(esAdq) }; ent.push(...porMes[m].ent); adq.push(...porMes[m].adq); }
   return { ent, adq, porMes };
 }
-function vIntrastat(emp, e, ej) {
+function vIntrastat(emp, e, ej, soloConc) {
   const D = intraDatos(e), C = D.cfg, existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m))), LB = intraLibros(emp, ej, existentes);
   const O = calcIntra(D.rows, C, LB.ent, LB.adq), nf2 = (v) => fmt(v || 0), gu = (v) => (Math.abs(v || 0) < 0.005 ? '<span class="cero">-</span>' : nf2(v));
   const idx0 = O.map((o, i) => [o, i]).filter(([o]) => o.anio === ej || o.anio === ''), mSel = S.intraMes || 0, idx = mSel ? idx0.filter(([o]) => o.mes === mSel) : idx0;
@@ -1480,12 +1480,84 @@ function vIntrastat(emp, e, ej) {
   const mc = S.intraConc && resMes.some((r) => r.m === S.intraConc) ? S.intraConc : (resMes[resMes.length - 1] || {}).m;
   const resumen = resMes.length ? `<div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th>Mes</th><th>Intrastat expediciones</th><th>349 clave E</th><th>Diferencia</th><th>Intrastat introducciones</th><th>349 clave A</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${resMes.map(({ m, x }) => { const dE = r2n(x['Expedición'].it - x['Expedición'].lib), dI = r2n(x['Introducción'].it - x['Introducción'].lib), ko = bad(x); return `<tr data-intraconc="${m}" style="cursor:pointer${m === mc ? ';font-weight:bold' : ''}"><td>${MES_L[m - 1]}</td><td class="n">${gu(x['Expedición'].it)}</td><td class="n">${gu(x['Expedición'].lib)}</td><td class="n">${gu(dE)}</td><td class="n">${gu(x['Introducción'].it)}</td><td class="n">${gu(x['Introducción'].lib)}</td><td class="n">${gu(dI)}</td><td class="c">${ko ? '<span class="d-ko">✖ Revisar</span>' : '<span class="d-ok">✓ Cuadra</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Sin líneas Intrastat ni facturas de bienes del 349 en el ejercicio.</p>';
   const detalle = mc ? (() => { const x = cm(mc); return ['Expedición', 'Introducción'].map((fl) => { const T = x[fl], ko = T.F.filter((f) => f.est[0] === 'ko'); return `<section class="gret"><h4>${fl === 'Expedición' ? 'Expediciones · 349 clave E' : 'Introducciones · 349 clave A'} · ${MES_L[mc - 1]} ${ej}</h4>${T.F.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Factura</th><th>Intrastat</th><th>349 (libros)</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${T.F.map((f) => `<tr><td>${esc(f.fac)}</td><td class="n">${gu(f.it)}</td><td class="n">${gu(f.lib)}</td><td class="n">${gu(f.dif)}</td><td class="${f.est[0] === 'ok' ? 'd-ok' : 'd-ko'}">${f.est[0] === 'ok' ? '✓' : '✖'} ${esc(f.est[1])}</td></tr>`).join('')}<tr class="tot200"><td>Total</td><td class="n">${gu(T.it)}</td><td class="n">${gu(T.lib)}</td><td class="n">${gu(r2n(T.it - T.lib))}</td><td>${ko.length ? `${ko.length} factura(s) a revisar` : 'Todo cuadra'}</td></tr></tbody></table></div>` : '<p class="muted">Sin operaciones.</p>'}</section>`; }).join(''); })() : '';
+  if (soloConc) return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación Intrastat - 349 · bienes · ${ej}${emp ? ' · ' + esc(emp) : ''}</h3>${resumen}<p class="muted">Intrastat (líneas de Dynamics de la pestaña Informativas › Intrastat) frente al 349 de los libros: expediciones con la clave E (R.UE) e introducciones con la clave A (S.UE.NR/RD/SR), mes a mes y por factura. Pulsa un mes para ver las facturas. Cuadra si la diferencia no pasa de la tolerancia (${esc(String(C.tol))} €). Solo lee: no cambia ningún dato.</p></div>${detalle}`;
   const vacia = D.rows.length ? ` <button class="btn" data-intravaciar="1">Vaciar las líneas de ${ej}</button>${mSel ? ` <button class="btn" data-intravaciarmes="${mSel}">Vaciar ${MES_L[mSel - 1].toLowerCase()}</button>` : ''}` : '';
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Intrastat · líneas de Dynamics · ${ej}</h3><p class="muted">Distribuciones = Expedición, Llegadas = Introducción. País ISO3 → ISO2. Los servicios (Categoría con «${esc(C.txtServ)}») se excluyen; un producto sin NC toma el NC por defecto. El 349 se calcula desde los libros (R.UE y S.UE.NR/RD/SR).</p>${cfg}${dia4}
     <div class="drop noprint" id="dropIntra"><b>Suelta aquí el Excel o CSV de Dynamics</b> (o de Business Central) o <button class="btn p" id="intraElegir">Elegir archivo</button><input id="intraFile" type="file" accept=".xlsx,.xlsm" multiple hidden> — se añade a lo que hay; las líneas ya cargadas no se repiten</div>
     <div class="noprint" style="margin:8px 0"><textarea id="intraPega" rows="3" style="width:100%;font-size:11px" placeholder="…o pega aquí las filas copiadas de Excel (${INTRA_COLS.join(', ')})"></textarea><button class="btn" id="intraPegaBtn">Añadir lo pegado</button> <button class="btn" id="intraAdd">＋ Añadir línea a mano</button>${vacia}</div>
     ${D.rows.length ? `<div class="bar noprint">Buscar: ${[['fac', 'Nº factura'], ['nif', 'CIF / NIF'], ['pais', 'País']].map(([k, t]) => `<label class="it-l">${t} <input data-intrafil="${k}" size="12"></label>`).join(' ')}</div>` : ''}${subm}${tabla}</div>
     <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>`;
+}
+// ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
+const CF_TABS = [['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
+const CC_TABS = [['ss', 'Seguridad Social'], ['cruce', 'Cruce facturas del grupo']];
+const pilC = { ok: '<span class="d-ok">✓</span>', ko: '<span class="d-ko">✖</span>', aviso: '<span class="muted">●</span>', nd: '<span class="muted">○</span>' };
+function filasCalcPres(modelo, ej) {
+  const out = [], f = (v) => (v === null || v === undefined ? '—' : fmt(v));
+  for (const [emp, e] of Object.entries(estado.empresas)) {
+    const pres = (e.presentadas || []).filter((p) => String(p.modelo) === modelo && ejPer(p).ej === String(ej)), pPer = (per) => pres.filter((p) => String(ejPer(p).per).toUpperCase() === per);
+    let calc = [];
+    if (modelo === '592' && e.m592 && ((e.m592.fab || []).length || (e.m592.aic || []).length)) {
+      const d = datos592(e), pers = new Set(pres.map((p) => String(ejPer(p).per).toUpperCase()));
+      [...d.fab, ...d.aic].forEach((r) => { const fd = fechaIt(r.fecha); if (fd && fd.getUTCFullYear() === +ej) pers.add(String(fd.getUTCMonth() + 1).padStart(2, '0')); });
+      calc = [...pers].sort().map((per) => [per, calc592(d, ej, per).res]);
+    } else if (modelo === '583' && e.m583 && e.m583[ej]) {
+      const R = calc583(e, +ej, (cta) => movsDe(emp, cta)); if (R.inst.some((x) => x.tiene)) calc = R.pers.map((p) => [p, R.tot(p)]);
+    }
+    const pers = new Set([...calc.map((c) => c[0]), ...pres.map((p) => String(ejPer(p).per).toUpperCase())]);
+    [...pers].sort().forEach((per) => {
+      const c = calc.find((x) => x[0] === per), ps = pPer(per), pi = ps.length ? ps.reduce((s, p) => s + (+p.importe || 0), 0) : null, dif = c && pi !== null ? r2n(c[1] - pi) : null;
+      const est = !ps.length ? ['aviso', 'Pendiente de presentar'] : !c ? ['aviso', 'Presentado; faltan datos para calcular'] : Math.abs(dif) <= 1 ? ['ok', 'Cuadra'] : ['ko', 'Diferencia'];
+      out.push({ emp, per, calc: c ? c[1] : null, pres: pi, dif, est });
+    });
+  }
+  return { out, f };
+}
+function vConcModelo(modelo, ej) {
+  const { out, f } = filasCalcPres(modelo, ej), k = (x) => out.filter((r) => r.est[0] === x).length;
+  const nom = modelo === '592' ? 'impuesto especial sobre los envases de plástico no reutilizables' : 'impuesto sobre el valor de la producción de energía eléctrica';
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación modelo ${modelo} · ${nom} · ${ej}</h3>
+    <p class="muted">${pilC.ok} ${k('ok')} cuadran · ${pilC.ko} ${k('ko')} con diferencia · ${pilC.aviso} ${k('aviso')} pendientes o sin datos para calcular</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Empresa</th><th>Periodo</th><th>${modelo === '592' ? 'A ingresar' : 'Cuota diferencial'} calculado</th><th>${modelo === '592' ? 'A ingresar' : 'Cuota diferencial'} presentado</th><th>Diferencia</th><th></th><th>Estado</th></tr></thead><tbody>
+    ${out.map((r) => `<tr><td>${esc(r.emp)}</td><td class="c">${r.per} ${ej}</td><td class="n">${f(r.calc)}</td><td class="n">${f(r.pres)}</td><td class="n">${f(r.dif)}</td><td class="c">${pilC[r.est[0]]}</td><td>${esc(r.est[1])}</td></tr>`).join('') || `<tr><td colspan="7" class="c muted">Sin periodos del ${modelo} en ${ej}: cálculos de «Autoliquidaciones › Modelo ${modelo}» ni presentaciones cargadas.</td></tr>`}</tbody></table></div>
+    <p class="muted">Calculado = el mismo cálculo de la pestaña «Modelo ${modelo}» de Autoliquidaciones. Presentado = el importe del ${modelo} cargado en Presentaciones. Cuadra si la diferencia es de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
+}
+function vConcFiscales() {
+  const tab = S.cfisTab || '592', ej = +ejSel(), emp = S.empresa, e = estado.empresas[emp];
+  const cab = `<h2>Conciliaciones · Fiscales</h2>${pestañas('cfis', CF_TABS, tab, 'data-cft')}`;
+  if (tab === '349') return cab + (e ? vIntrastat(emp, e, ej, true) : '<div class="warn">Elige o crea una empresa.</div>');
+  return cab + vConcModelo(tab, ej);
+}
+// cruce de facturas entre empresas del grupo: emitidas de una (R.*) contra recibidas de la otra (S.*), por NIF y nº de factura
+function vCruceGrupo(ej) {
+  const nifN = (x) => String(x ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().replace(/^ES/, ''), docN = (x) => String(x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+/, '');
+  const emps = Object.entries(estado.empresas).map(([n, e]) => ({ n, nif: nifN(e.cif || e.nif) })).filter((x) => x.nif);
+  const lib = {};
+  emps.forEach((x) => { const ms = mesesDeSel(x.n, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)); lib[x.n] = ms.length ? procesar(lineasDe(x.n, ms)).lineas : []; });
+  const pares = [], inc = [];
+  emps.forEach((a) => emps.forEach((b) => {
+    if (a === b) return;
+    const E = lib[a.n].filter((l) => /^R\./.test(l.cod || '') && nifN(l.nif) === b.nif), R = lib[b.n].filter((l) => /^S\./.test(l.cod || '') && nifN(l.nif) === a.nif);
+    if (!E.length && !R.length) return;
+    const usadas = new Set(), filas = [];
+    E.forEach((le) => { const k = docN(le.doc), j = R.findIndex((lr, i) => !usadas.has(i) && docN(lr.doc) === k); if (j < 0) { filas.push({ e: le, r: null, est: ['ko', 'Solo en emitidas'] }); return; } usadas.add(j); const lr = R[j], dB = r2n((+le.base || 0) - (+lr.base || 0)), dC = r2n((+le.cuota || 0) - (+lr.cuota || 0)); filas.push({ e: le, r: lr, dB, dC, est: Math.abs(dB) <= 1 && Math.abs(dC) <= 1 ? ['ok', 'Cuadra'] : ['ko', 'Distinto importe'] }); });
+    R.forEach((lr, i) => { if (!usadas.has(i)) filas.push({ e: null, r: lr, est: ['ko', 'Solo en recibidas'] }); });
+    const sum = (xs, k) => r2n(xs.reduce((s, l) => s + (+l[k] || 0), 0));
+    pares.push({ a: a.n, b: b.n, n: filas.length, ok: filas.filter((f) => f.est[0] === 'ok').length, ko: filas.filter((f) => f.est[0] === 'ko').length, bE: sum(E, 'base'), bR: sum(R, 'base') });
+    filas.filter((f) => f.est[0] !== 'ok').forEach((f) => inc.push({ a: a.n, b: b.n, ...f }));
+  }));
+  const mia = S.empresa, ver = inc.filter((x) => !mia || x.a === mia || x.b === mia), vp = pares.filter((x) => !mia || x.a === mia || x.b === mia), g = (v) => (v === null || v === undefined ? '—' : fmt(v));
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Cruce de facturas del grupo · ${ej}${mia ? ' · ' + esc(mia) : ''}</h3>
+    <p class="muted">Por cada pareja de empresas del grupo compara lo que una emite con lo que la otra tiene en recibidas, por NIF y nº de factura (sin ceros ni símbolos). Marca las facturas que están solo en un lado y las de distinto importe (base o cuota). Con una empresa elegida arriba, solo se ven sus parejas. Solo lee: no cambia ningún dato.</p>
+    <h4 style="margin:8px 0 4px">Por pareja de empresas</h4>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Emisora</th><th>Receptora</th><th>Facturas</th><th>Cuadran</th><th>A revisar</th><th>Base emitida</th><th>Base recibida</th><th>Diferencia</th></tr></thead><tbody>${vp.map((p) => `<tr><td>${esc(p.a)}</td><td>${esc(p.b)}</td><td class="n">${p.n}</td><td class="n">${p.ok}</td><td class="n">${p.ko}</td><td class="n">${fmt(p.bE)}</td><td class="n">${fmt(p.bR)}</td><td class="n">${fmt(r2n(p.bE - p.bR))}</td></tr>`).join('') || `<tr><td colspan="8" class="c muted">No hay facturas entre empresas del grupo en ${ej}.</td></tr>`}</tbody></table></div>
+    <h4 style="margin:12px 0 4px">Facturas con diferencia o sin pareja</h4>
+    <div class="cens-wrap" style="max-height:480px;overflow:auto"><table class="dash-tab"><thead><tr><th>Emisora</th><th>Receptora</th><th>Factura emitida</th><th>Factura recibida</th><th>Fecha emitida</th><th>Fecha recibida</th><th>Base emitida</th><th>Base recibida</th><th>Dif. base</th><th>Dif. cuota</th><th>Estado</th></tr></thead><tbody>${ver.map((f) => `<tr><td>${esc(f.a)}</td><td>${esc(f.b)}</td><td>${esc(f.e ? f.e.doc : '—')}</td><td>${esc(f.r ? f.r.doc : '—')}</td><td class="c">${esc(f.e ? String(f.e.fecha ?? '') : '—')}</td><td class="c">${esc(f.r ? String(f.r.fecha ?? '') : '—')}</td><td class="n">${g(f.e ? +f.e.base : null)}</td><td class="n">${g(f.r ? +f.r.base : null)}</td><td class="n">${g(f.dB)}</td><td class="n">${g(f.dC)}</td><td class="d-ko">${esc(f.est[1])}</td></tr>`).join('') || '<tr><td colspan="11" class="c muted">Sin diferencias.</td></tr>'}</tbody></table></div></div>`;
+}
+function vConcContables() {
+  const tab = S.cconTab || 'ss', cab = `<h2>Conciliaciones · Contables</h2>${pestañas('ccon', CC_TABS, tab, 'data-cct')}`;
+  if (tab === 'cruce') return cab + vCruceGrupo(+ejSel());
+  return cab + vConciliacionSS();
 }
 // Modelo 180: inmueble de cada factura de alquiler según el arrendador y el nº de factura (como en ContaGestión)
 const INMUEBLES_180 = { T: { nom: 'Torre Cautiva - Sede', ref: '7723401VG4172D0001IR' }, A: { nom: 'Nueva Nave Sevilla', ref: '4817003TG3341N0001JF' }, L: { nom: 'Local Nueva Sede', ref: '7723401VG4172D0120QB' }, PROF: { nom: 'Nave Profitegra', ref: '3540127VG3034S0000PP' }, SEV: { nom: 'Nave Sevilla', ref: '4610014TG3341S0001QX' } };
@@ -1934,7 +2006,8 @@ function render() {
   else if (S.vista === 'admin') cuerpo = vAdmin();
   else if (S.vista === 'pres') cuerpo = vPresentaciones();
   else if (S.vista === 'inf') cuerpo = vInformativas();
-  else if (S.vista === 'cfis' || S.vista === 'ccon') cuerpo = `<h2>Conciliaciones · ${S.vista === 'cfis' ? 'Fiscales' : 'Contables'}${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card muted">Bloque vacío por ahora: aquí irán las conciliaciones ${S.vista === 'cfis' ? 'fiscales' : 'contables'}.</div>`;
+  else if (S.vista === 'cfis') cuerpo = vConcFiscales();
+  else if (S.vista === 'ccon') cuerpo = vConcContables();
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
@@ -2604,6 +2677,8 @@ function enlazar() {
     const filtrar = () => { const q = {}; document.querySelectorAll('[data-intrafil]').forEach((i) => (q[i.dataset.intrafil] = i.value.trim().toUpperCase())); document.querySelectorAll('tr[data-fnif]').forEach((tr) => { tr.style.display = (!q.fac || (tr.dataset.ffac || '').includes(q.fac)) && (!q.nif || tr.dataset.fnif.includes(q.nif)) && (!q.pais || tr.dataset.fpais.includes(q.pais)) ? '' : 'none'; }); };
     document.querySelectorAll('[data-intrafil]').forEach((i) => (i.oninput = filtrar));
   }
+  document.querySelectorAll('[data-cft]').forEach((a) => (a.onclick = () => { S.cfisTab = a.dataset.cft; render(); }));
+  document.querySelectorAll('[data-cct]').forEach((a) => (a.onclick = () => { S.cconTab = a.dataset.cct; render(); }));
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
