@@ -1427,10 +1427,46 @@ function vRetenciones() {
     ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, ['I.DV', 'I.DV.E', 'I.INT'])}
     <p class="muted">Total retenciones practicadas: ${g(nom + c111.ret + c115.ret + c123.ret)}</p></div>`;
 }// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
-const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
+const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación'], ['INF', 'Informativas']];
+// Informativas: resúmenes anuales 190 (trabajo y profesionales), 180 (alquileres) y 193 (capital mobiliario), por perceptor y mes a mes
+const INF_MODS = { 190: ['Modelo 190 · resumen anual de retenciones del trabajo y de actividades profesionales', '111'], 180: ['Modelo 180 · resumen anual de retenciones por arrendamientos de inmuebles urbanos', '115'], 193: ['Modelo 193 · resumen anual de retenciones del capital mobiliario', '123'] };
+function vInformativas() {
+  const emp = S.empresa, e = estado.empresas[emp], mod = S.infMod || '190';
+  const sub = pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193']], mod, 'data-itab');
+  if (!emp || !e) return sub + '<div class="warn">Elige o crea una empresa.</div>';
+  const ej = ejSel(), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)));
+  const ms = Array.from({ length: 12 }, (_, i) => `${ej}-${String(i + 1).padStart(2, '0')}`), g = (v) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '<span class="cero">-</span>' : fmt(v));
+  const lin = ms.map((m) => (existentes.has(m) ? procesar(lineasDe(emp, [m])).lineas : null));
+  const CODS = { 190: [['I.PR.GN', 'G'], ['I.PR.PRA', 'G'], ['I.PR.SR', 'H']], 180: [['I.ALQ', '']], 193: [['I.INT', 'Intereses'], ['I.DV', 'Dividendos'], ['I.DV.E', 'Dividendos exentos']] }[mod];
+  const filas = new Map(); // clave perceptor|código → { nif, nombre, clave, m:[{base,ret}] }
+  lin.forEach((L, i) => (L || []).forEach((l) => {
+    const c = CODS.find(([cod]) => cod === l.cod); if (!c) return;
+    const k = `${l.nif}|${l.cod}`, f = filas.get(k) || { nif: l.nif, nombre: l.nombre, clave: c[1], cod: l.cod, m: Array.from({ length: 12 }, () => ({ base: 0, ret: 0 })) };
+    f.m[i].base = r2n(f.m[i].base + (l.base || 0)); f.m[i].ret = r2n(f.m[i].ret + Math.abs(l.cuota || 0)); filas.set(k, f);
+  }));
+  const orden = [...filas.values()].sort((a, b) => CODS.findIndex(([x]) => x === a.cod) - CODS.findIndex(([x]) => x === b.cod) || String(a.nombre).localeCompare(String(b.nombre)));
+  let nom = null;
+  if (mod === '190') nom = ms.map((m) => { const r = (estado.nominas || {})[`${emp}|${m}`]; return r ? { base: tot(r, 'dev') || 0, ret: tot(r, 'irpf') || 0 } : { base: 0, ret: 0 }; });
+  const sumM = (arr) => arr.map((_, i) => ({ base: r2n(arr[i].reduce((s, x) => s + x.base, 0)), ret: r2n(arr[i].reduce((s, x) => s + x.ret, 0)) }));
+  const totM = Array.from({ length: 12 }, (_, i) => ({ base: r2n(orden.reduce((s, f) => s + f.m[i].base, 0) + (nom ? nom[i].base : 0)), ret: r2n(orden.reduce((s, f) => s + f.m[i].ret, 0) + (nom ? nom[i].ret : 0)) }));
+  const anio = (m) => ({ base: r2n(m.reduce((s, x) => s + x.base, 0)), ret: r2n(m.reduce((s, x) => s + x.ret, 0)) });
+  const celdas = (m, ex) => m.map((x, i) => (ex && !existentes.has(ms[i]) ? '<td class="n gi">' + g(null) + '</td><td class="n">' + g(null) + '</td>' : `<td class="n gi">${g(x.base)}</td><td class="n">${g(x.ret)}</td>`)).join('') + `<td class="n gi ano">${g(anio(m).base)}</td><td class="n ano">${g(anio(m).ret)}</td>`;
+  const fila = (nombre, nif, clave, m, cls) => `<tr class="${cls || ''}"><td>${esc(nombre)}</td><td>${esc(nif)}</td><td class="c">${esc(clave)}</td>${celdas(m, true)}</tr>`;
+  const cuerpo = (nom ? `<tr class="sec"><td colspan="3">Rendimientos del trabajo · nóminas (pestaña Nóminas)</td>${'<td colspan="2"></td>'.repeat(13)}</tr>${fila('Total devengado e IRPF', '', 'A', nom)}` : '')
+    + (orden.length || !nom ? `<tr class="sec"><td colspan="3">${mod === '190' ? 'Actividades profesionales' : mod === '180' ? 'Arrendamientos' : 'Capital mobiliario'}</td>${'<td colspan="2"></td>'.repeat(13)}</tr>` : '')
+    + orden.map((f) => fila(f.nombre, f.nif, f.clave, f.m)).join('') + (!orden.length ? `<tr><td colspan="29" class="muted">Sin perceptores en el ejercicio ${ej}.</td></tr>` : '')
+    + fila(`TOTAL MODELO ${mod}`, '', '', totM, 'tot200');
+  const MES3 = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const cabM = [...MES3, `Año ${ej}`].map((t) => `<th colspan="2" class="gi">${t}</th>`).join(''), cabB = Array.from({ length: 13 }, () => '<th class="gi">Base</th><th>Retención</th>').join('');
+  const perc = new Set(orden.map((f) => f.nif)).size, ta = anio(totM);
+  return `${sub}<div class="card cens-aeat"><h3 style="margin-top:0">${esc(INF_MODS[mod][0])} · ejercicio ${ej}</h3>
+    <p class="muted">Resumen del ejercicio mes a mes y por perceptor, con los mismos datos que el modelo ${INF_MODS[mod][1]} de cada periodo. ${mod === '190' ? 'Claves: A trabajo, G profesionales, H actividades agrícolas y ganaderas. Las nóminas salen del total devengado y el IRPF de cada mes.' : mod === '180' ? 'El 180 pide además la referencia catastral de cada inmueble, que no viene en los libros.' : 'Los dividendos exentos salen aparte; confirma con tu asesor si van en el 193.'}</p>
+    <div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th rowspan="2">Perceptor</th><th rowspan="2">NIF</th><th rowspan="2">Clave</th>${cabM}</tr><tr>${cabB}</tr></thead><tbody>${cuerpo}</tbody></table></div>
+    <p class="muted">Base de retenciones del año: ${fmt(ta.base)} · Retenciones: ${fmt(ta.ret)} · Perceptores${nom ? ' (sin contar nóminas)' : ''}: ${perc}</p></div>`;
+}
 function vPresentaciones() {
   const tab = S.presTab || 'RES';
-  return `<h2>Presentaciones${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('pres', PRES_TABS, tab, 'data-ptab')}${tab === 'PEND' ? vPendiente() : tab === 'PRES' ? vPresentadas() : vResumenes()}`;
+  return `<h2>Presentaciones${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('pres', PRES_TABS, tab, 'data-ptab')}${tab === 'INF' ? vInformativas() : tab === 'PEND' ? vPendiente() : tab === 'PRES' ? vPresentadas() : vResumenes()}`;
 }
 function vAutoliqPag(d) {
   if (['RES', 'PEND', 'PRES'].includes(S.modelo)) S.modelo = '111'; // esas pestañas están ahora en el bloque Presentaciones
@@ -2451,6 +2487,7 @@ function enlazar() {
   document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-cert]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const [tipo, nif] = a.dataset.cert.split('|'); emitirCertificado(tipo, nif); }));
   on('#retImprimir', 'onclick', () => imprimirRetenciones());
   document.querySelectorAll('[data-rtab]').forEach((a) => (a.onclick = () => { S.retTab = a.dataset.rtab; render(); }));
+  document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
   document.querySelectorAll('[data-calmes]').forEach((a) => (a.onclick = () => { S.calMes = +a.dataset.calmes; render(); }));
