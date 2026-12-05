@@ -115,7 +115,7 @@ export function htmlResumenes({ presentadas, año, tipo, fmt, esc, aspecto = 'cl
       ${cuerpo}${unaFila ? '' : `<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr>`}</table></div>`);
   }
   // disposición: 111, 115 y 123 en la misma fila; 303 y 349 en la siguiente; el resto, a continuación y pasando de fila cuando no caben
-  const FILAS = [['111', '115', '123'], ['303', '349']], usados = FILAS.flat(), resto = ORDEN.filter((m) => !usados.includes(m));
+  const FILAS = [['111', '115', '123'], ['303', '349'], ['INTRASTAT', '592']], usados = FILAS.flat(), resto = ORDEN.filter((m) => !usados.includes(m));
   return [...FILAS, resto].map((f) => `<div class="resfila">${f.map((m) => porModelo[m] || '').join('')}</div>`).join('');
 }
 
