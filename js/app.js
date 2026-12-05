@@ -507,7 +507,7 @@ function vPanel() {
     const c = calc[m], pr = presM[m], info = m === '349' || m === 'INTRASTAT', val = hay(c) ? c : pr;
     const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
     const cu = !presentado(m) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado y coincide') : ko(`Presentado ${g(pr)}`);
-    return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(m) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(m) ? ' dash-rojo' : '');
+    return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(m) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(m) ? ' dash-rojo' : pr !== null && hay(c) ? ' dash-amarillo' : '');
   });
   // 2) conciliaciones
   const conc = [];

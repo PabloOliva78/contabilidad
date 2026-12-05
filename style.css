@@ -625,3 +625,7 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 /* Tarjeta de modelo sin presentar: rosa suave con borde rojo claro */
 .dash-c.dash-rojo { background: #FCEBEB; border: 1px solid #F09595; color: #791F1F; }
 .dash-c.dash-rojo .dash-t, .dash-c.dash-rojo .dash-v, .dash-c.dash-rojo .dash-s, .dash-c.dash-rojo .d-nd { color: #791F1F; }
+
+/* Tarjeta de modelo presentado que no coincide con la contabilidad: crema con borde ambar claro */
+.dash-c.dash-amarillo { background: #FAEEDA; border: 1px solid #FAC775; color: #633806; }
+.dash-c.dash-amarillo .dash-t, .dash-c.dash-amarillo .dash-v, .dash-c.dash-amarillo .dash-s { color: #633806; }
