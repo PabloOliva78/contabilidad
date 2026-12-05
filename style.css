@@ -763,3 +763,9 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .modbar a { padding: 4px 16px; border-radius: 50px; cursor: pointer; color: #153e66; border: 1px solid #a9d3ee; background: #fff; }
 .modbar a.on { background: #153e66; color: #fff; border-color: #153e66; }
 .wrap { min-height: calc(100vh - 82px); }
+
+/* Franja de módulos en verde manzana claro */
+.modbar { background: #C5E384; border-bottom: 1px solid #b3d46a; }
+.modbar a { border-color: #9bbf3f; }
+.modbar a:hover { background: #f3fadf; }
+.modbar a.on { background: #153e66; color: #fff; border-color: #153e66; }
