@@ -3020,7 +3020,8 @@ function enlazar() {
       if (b) break;
     }
     if (!b) { if (w) w.close(); toast(`No se encuentra el PDF. ${AL.activo() ? `Destino (${AL.cfg.modo}): ${fallo || 'no está en ' + probadas.join(' ni en ')}` : 'No hay destino activo y no está en este navegador.'}`); return; }
-    const url = URL.createObjectURL(b);
+    // el destino devuelve el archivo sin tipo (octet-stream) y el navegador lo descargaba con un nombre de código: se marca como PDF para que se abra en pantalla
+    const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' }));
     if (w) w.location = url; else window.open(url, '_blank');
   };
   const vincularPdf = (p) => {
