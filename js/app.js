@@ -1509,7 +1509,7 @@ function dibujarGlobos() {
   });
   document.querySelectorAll('.resm.a-pildoras').forEach((box) => {
     const tabla = box.querySelector('table'); if (!tabla) return;
-    const filas = [...tabla.rows], tot = filas.find((r) => r.classList.contains('tt')), cuerpo = filas.slice(2).filter((r) => r !== tot);
+    const filas = [...tabla.rows], tot = filas.find((r) => r.classList.contains('tt')), cuerpo = filas.slice(2).filter((r) => r !== tot && !r.classList.contains('sep'));
     const cab = filas[1] ? [...filas[1].querySelectorAll('th.rc2')] : [];
     const meses = cuerpo.map((r) => r.querySelector('th.rl')).filter(Boolean), datos = cuerpo.flatMap((r) => [...r.querySelectorAll('td')]), totales = tot ? [...tot.querySelectorAll('td')] : [];
     [...meses, ...datos].forEach((c) => c.classList.add('mesb')); // cada píldora de mes y de datos, con su borde azul marino fino

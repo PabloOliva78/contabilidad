@@ -109,10 +109,10 @@ export function htmlResumenes({ presentadas, año, tipo, fmt, esc, aspecto = 'cl
     const filasMes = fs.map((fi) => `<tr><th class="rl">${esc(fi.etiqueta)}</th>${cols.map((col) => td(fi.c, col)).join('')}</tr>`).join('');
     const cuerpo = fs.length === 12 ? `<tbody class="meses">${filasMes}</tbody>` : filasMes;
     const tot = cols.map((col) => { const vs = fs.map((fi) => celda(fi.c, col)).filter((v) => v !== null); return `<td>${vs.length ? f(r2(vs.reduce((a, v) => a + v, 0)), col) : '<span class="rz0">–</span>'}</td>`; }).join('');
-    const unaFila = fs.length === 1;
+    const unaFila = fs.length === 1, sep = `<tr class="sep"><td colspan="${cols.length + 1}"></td></tr>`; // fila de aire entre cabeceras, meses y total (solo se ve en Píldoras)
     porModelo[modelo] = (`<div class="resm a-${aspecto}${tieneAlgo ? '' : ' vacia'}"><table><tr><th class="rl">${unaFila ? 'Ejercicio' : 'Periodo'}</th><th class="rt" colspan="${cols.length}">${modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo}</th></tr>
       <tr><th class="rl"></th>${cols.map((c) => `<th class="rc2">${esc(c[0])}<small>${esc(c[1])}</small></th>`).join('')}</tr>
-      ${cuerpo}${unaFila ? '' : `<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr>`}</table></div>`);
+      ${sep}${cuerpo}${unaFila ? '' : `${sep}<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr>`}</table></div>`);
   }
   // disposición: 111, 115 y 123 en la misma fila; 303 y 349 en la siguiente; el resto, a continuación y pasando de fila cuando no caben
   const FILAS = [['111', '115', '123'], ['303', '349'], ['INTRASTAT', '592'], ['180', '190', '193', '200'], ['202', '583']], usados = FILAS.flat(), resto = ORDEN.filter((m) => !usados.includes(m));
