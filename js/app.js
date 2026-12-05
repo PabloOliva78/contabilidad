@@ -489,8 +489,7 @@ const TAREAS_MES = [
   ['nomina', 'Nómina del mes cargada', (c) => c.nomina],
   ['asiento', 'Asiento de nómina contabilizado', null],
   ['sii', 'Libros del SII del mes cargados', (c) => c.sii],
-  ['conc', 'Conciliaciones cuadradas (111, 115, 303 · SII, Seguridad Social)', (c) => c.conc],
-  ['ctas', 'Saldos de las cuentas 47x cruzados con los impuestos', (c) => c.ctas],
+  ['alq', 'Facturas de alquiler contabilizadas (I.ALQ)', (c) => c.alq],
   ['pres', 'Liquidaciones del periodo presentadas', (c) => c.pres],
   ['copia', 'Copia de seguridad hecha', null],
 ];
@@ -624,7 +623,7 @@ function vPanel() {
     + (pend.length ? `<table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Importe</th></tr></thead><tbody>${pend.map((f) => `<tr data-go="pres|presTab|PEND"><td class="c">${/^\d+$/.test(f.mod) ? 'Modelo ' + esc(f.mod) : esc(f.mod)}</td><td class="c">${esc(f.per)}</td><td class="n">${g(f.imp)}</td></tr>`).join('')}</tbody></table><p class="hint">${pend.length} liquidación(es) sin presentar en el periodo.</p>` : (e.presentadas || []).length ? `<p>${ok('Todas las liquidaciones del periodo están presentadas')}</p>` : '<p class="hint">Todavía no hay autoliquidaciones presentadas cargadas (Autoliquidaciones): sin ellas no se sabe qué falta.</p>');
   // 5) tareas de fin de mes (algunas se marcan solas al detectar los datos; todas se pueden marcar a mano)
   const man = ((e.tareasMes || {})[ym]) || {};
-  const auto = { libros: !!L, mayor: movsDe(emp, '4760.01').some((q) => String(q.fecha).slice(0, 7) === ym) || Object.values((estado.mayor || {})[emp] || {}).some((q) => String(q.f).slice(0, 7) === ym), nomina: nomR.length > 0, sii: siiN('E') + siiN('R') > 0, conc: conc.length > 0 && nMal === 0 && conc.some((c) => c.includes('d-ok')), ctas: filasC.length > 0 && !filasC.some((f) => f.includes('d-ko')), pres: pend.length === 0 && (e.presentadas || []).length > 0 };
+  const auto = { libros: !!L, mayor: movsDe(emp, '4760.01').some((q) => String(q.fecha).slice(0, 7) === ym) || Object.values((estado.mayor || {})[emp] || {}).some((q) => String(q.f).slice(0, 7) === ym), nomina: nomR.length > 0, sii: siiN('E') + siiN('R') > 0, alq: !!L && L.some((l) => /^I\.ALQ/.test(l.cod || '')), pres: pend.length === 0 && (e.presentadas || []).length > 0 };
   const tareas = TAREAS_MES.map(([id, txt, f]) => { const a = f ? !!f(auto) : false, v = man[id] === undefined ? a : man[id]; return `<label class="tarea${v ? ' hecha' : ''}"><input type="checkbox" data-tarea="${id}|${ym}"${v ? ' checked' : ''}> ${esc(txt)}${f ? ` <small class="muted">${a ? '· detectado' : '· no detectado'}</small>` : ''}</label>`; }).join('');
   const hechas = TAREAS_MES.filter(([id, , f]) => (man[id] === undefined ? (f ? !!f(auto) : false) : man[id])).length;
   return `<div class="inicio"><h2>Panel · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h2>
