@@ -1,4 +1,4 @@
-﻿import { leerXlsx } from './xlsx.js';
+import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel, causaExencion, tratamiento, paisDeNif, CAUSAS_EXENCION } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js?v=2';
@@ -499,15 +499,15 @@ function vPanel() {
     if (L) { calc['111'] = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0) + calcular111(L).ret); calc['115'] = calcular115(L).ret; calc['123'] = calcular123(L).ret; calc['303'] = calcular303(L).c['46']; calc['349'] = calcular349(L, estado.terceros || {}).importe; }
     else if (nomR.length) calc['111'] = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0));
   } catch { /* sin datos suficientes */ }
-  const tarjeta = (go, tit, cuerpo) => `<div class="dash-c" data-go="${go}"><div class="dash-t">${esc(tit)}</div>${cuerpo}</div>`;
+  const tarjeta = (go, tit, cuerpo, cls = '') => `<div class="dash-c${cls}" data-go="${go}"><div class="dash-t">${esc(tit)}</div>${cuerpo}</div>`;
   // 1) impuestos del periodo
   const MODS = [['111', 'Modelo 111', ['03', '06', '09']], ['115', 'Modelo 115', ['03']], ['123', 'Modelo 123', ['09']], ['303', 'Modelo 303', ['46']], ['349', 'Modelo 349', ['02']], ['592', 'Modelo 592', ['08']], ['INTRASTAT', 'Intrastat', ['EXP', 'INT']]];
   const presM = {}; MODS.forEach(([m, , cl]) => { presM[m] = pres(m, cl); });
   const imps = MODS.filter(([m]) => ['111', '115', '303'].includes(m) || historia(m) || hay(calc[m]) && Math.abs(calc[m]) > 0.005).map(([m, tit]) => {
     const c = calc[m], pr = presM[m], info = m === '349' || m === 'INTRASTAT', val = hay(c) ? c : pr;
     const sub = info ? 'Informativa' : !hay(val) ? '' : val > 0.005 ? 'A ingresar' : val < -0.005 ? 'A compensar' : 'Cero';
-    const cu = !presentado(m) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado') : ko(`Presentado ${g(pr)}`);
-    return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`);
+    const cu = !presentado(m) ? nd('Sin presentar') : pr === null || !hay(c) ? ok('Presentado') : Math.abs(pr - c) <= 1 ? ok('Presentado y coincide') : ko(`Presentado ${g(pr)}`);
+    return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(m) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(m) ? ' dash-rojo' : '');
   });
   // 2) conciliaciones
   const conc = [];

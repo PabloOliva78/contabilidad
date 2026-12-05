@@ -618,3 +618,10 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 /* Tarjetas del Panel (píldoras): textos y números centrados */
 .dash-c { text-align: center; }
 .dash-c .dash-v { text-align: center; }
+/* Tarjeta de modelo presentado y que coincide con la contabilidad: verde suave con borde verde */
+.dash-c.dash-verde { background: #EAF3DE; border: 1px solid #97C459; color: #27500A; }
+.dash-c.dash-verde .dash-t, .dash-c.dash-verde .dash-v, .dash-c.dash-verde .dash-s, .dash-c.dash-verde .d-ok { color: #27500A; }
+
+/* Tarjeta de modelo sin presentar: rosa suave con borde rojo claro */
+.dash-c.dash-rojo { background: #FCEBEB; border: 1px solid #F09595; color: #791F1F; }
+.dash-c.dash-rojo .dash-t, .dash-c.dash-rojo .dash-v, .dash-c.dash-rojo .dash-s, .dash-c.dash-rojo .d-nd { color: #791F1F; }
