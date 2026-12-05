@@ -238,6 +238,10 @@ function vAvisos(d) {
 }
 
 // ---------- armazón ----------
+// Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
+const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social']];
+const MOD_BLOQUES = { aeat: ['panel', 'empresa', 'libros', 'autoliq', 'sii', 'ctas', 'admin'], ss: ['ss'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : 'aeat');
 const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
@@ -1662,12 +1666,14 @@ function render() {
   // el servidor exige usuario y contraseña: hasta iniciar sesión no se enseña nada de la aplicación
   if (estadoCarga.login) { $('#app').innerHTML = vLogin(); enlazarLogin(); return; }
   const ses = AL.cfg.modo === 'local' || AL.cfg.modo === 'supabase' ? AL.sesion() : null;
+  const modulo = moduloDe(S.vista); (S.lastV ||= {})[modulo] = S.vista; // la última pantalla de cada módulo, para volver a ella
   const logoTop = estado.empresas[S.empresa]?.logo; // el logo de la empresa sustituye al título; sin logo se ve «Contabilidad»
   $('#app').innerHTML = `<div class="top"><div class="tl">${logoTop ? `<span class="toplogo" data-v="panel" title="Ir al panel de la empresa" style="cursor:pointer"><img src="${logoTop}" alt="Logo"></span>` : ''}</div>
    <b class="toptit">ContaGestión</b>
    <div class="tr"><select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
-  <div class="wrap"><div class="nav">${NAV.map(([id, t]) => {
+  <div class="modbar noprint">${MODULOS.map(([id, t]) => `<a data-modulo="${id}" class="${id === modulo ? 'on' : ''}">${t}</a>`).join('')}</div>
+  <div class="wrap"><div class="nav">${NAV.filter(([id]) => MOD_BLOQUES[modulo].includes(id)).map(([id, t]) => {
     const on = S.vista === id || (id === 'libros' && S.vista === 'importar');
     return `<a data-v="${id}" class="${on ? 'on' : ''}">${t}${id === 'libros' && d && d.avisos.length ? `<span class="n">${d.avisos.length}</span>` : ''}</a>`;
   }).join('')}</div><div class="main ${S.vista !== ultimaVista ? 'anim' : ''}">${cuerpo}</div></div>
@@ -2277,6 +2283,7 @@ function enlazar() {
   if (dc) { dc.ondragover = (ev) => { ev.preventDefault(); dc.classList.add('over'); }; dc.ondragleave = () => dc.classList.remove('over'); dc.ondrop = (ev) => { ev.preventDefault(); dc.classList.remove('over'); cargarCalAeat([...ev.dataTransfer.files]); }; }
   document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
   document.querySelectorAll('[data-calmes]').forEach((a) => (a.onclick = () => { S.calMes = +a.dataset.calmes; render(); }));
+  document.querySelectorAll('[data-modulo]').forEach((a) => (a.onclick = () => { const m = a.dataset.modulo; S.vista = (S.lastV || {})[m] || MOD_BLOQUES[m][0]; render(); }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
   on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
   on('#isPer202', 'onchange', (ev) => { const D = datosIS(); if (D) { D.is.per202 = ev.target.value; render(); } });
