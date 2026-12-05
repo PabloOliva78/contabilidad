@@ -2018,7 +2018,8 @@ function dibujarGlobos() {
   });
 }
 function postRender() {
-  requestAnimationFrame(dibujarGlobos); if (document.fonts && document.fonts.ready) document.fonts.ready.then(dibujarGlobos);
+  const pintaRes = () => { aplicarAnchosRes(); dibujarGlobos(); };
+  requestAnimationFrame(pintaRes); if (document.fonts && document.fonts.ready) document.fonts.ready.then(pintaRes);
   setTimeout(avisoEmergente, 400);
   const clave = [S.vista, S.modelo, S.libro, S.sel, S.empresa].join('|');
   const cambio = clave !== claveVista;
@@ -2061,7 +2062,7 @@ let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Los anchos que ajustas se guardan CON LOS DATOS (estado.ajustes: en el destino o en la base de datos del navegador), no solo en el navegador:
 // así no se pierden al cambiar de versión, de navegador o de equipo. localStorage queda como copia y para recuperar lo que ya tenías.
-const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid', 'ctas-split'];
+const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid', 'ctas-split', 'anchos-res'];
 const aj = () => (estado.ajustes ||= {});
 let tAj = 0;
 const guardarAj = (k, v) => { aj()[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} clearTimeout(tAj); tAj = setTimeout(() => guardar(), 500); };
@@ -2158,6 +2159,65 @@ function aplicarAnchos() {
     else if (arr.w) { anchos[arr.k] = Math.round(arr.w); guardarAj('anchos-v1', anchos); }
     arr = null; document.body.classList.remove('ew');
   });
+})();
+
+// ---------- Presentaciones › Resúmenes: anchos de columnas, píldoras y globos ----------
+// Se arrastra el borde derecho de una píldora (cabecera, dato o total) y cambia el ancho de TODA la columna; el del título del modelo o el de un globo reescala las columnas que engloba.
+// El borde derecho del globo de los meses ensancha la columna de los meses. Doble clic en cualquiera de esos bordes devuelve el modelo a su ancho de origen.
+const RES_AJ = 'anchos-res';
+const resModelo = (box) => ((box.querySelector('th.rt') || {}).textContent || '').trim();
+const resNCols = (box) => box.querySelectorAll('th.rc2').length;
+const resCeldas = (box, j) => [...box.querySelectorAll('tr')].map((r) => [...r.cells].find((c) => c.cellIndex === j && c.colSpan === 1)).filter(Boolean);
+const resPon = (box, j, w) => resCeldas(box, j).forEach((c) => { c.style.boxSizing = 'border-box'; c.style.width = c.style.minWidth = c.style.maxWidth = w + 'px'; });
+const resAncho = (box, j) => { const c = resCeldas(box, j)[0]; return c ? c.getBoundingClientRect().width : 0; };
+function aplicarAnchosRes() {
+  const A = leerAj(RES_AJ, {});
+  document.querySelectorAll('#app .resm.a-pildoras').forEach((box) => { const m = resModelo(box); for (let j = 0; j <= resNCols(box); j++) { const w = A[`${m}|${j}`]; if (w) resPon(box, j, w); } });
+}
+(function activarAnchosRes() {
+  const golpe = (e) => {
+    if (S.vista !== 'pres' || !e.target.closest) return null;
+    const box = e.target.closest('.resm.a-pildoras'); if (!box) return null;
+    for (const g of box.querySelectorAll('.globo')) { const r = g.getBoundingClientRect(); if (Math.abs(e.clientX - r.right) <= 4 && e.clientY >= r.top && e.clientY <= r.bottom) return { box, globo: g }; }
+    const c = e.target.closest('th, td'); if (!c || !box.contains(c) || (c.colSpan > 1 && !c.matches('th.rt'))) return null;
+    const r = c.getBoundingClientRect(); if (e.clientX < r.right - 6 || e.clientX > r.right + 1) return null;
+    return c.matches('th.rt') ? { box, todas: true } : { box, j: c.cellIndex };
+  };
+  const columnas = (h) => {
+    const n = resNCols(h.box), datos = Array.from({ length: n }, (_, i) => i + 1);
+    if (h.todas) return datos;
+    if (h.globo) { const rc = h.box.querySelector('th.rc2').getBoundingClientRect(); return h.globo.getBoundingClientRect().right > rc.left ? datos : [0]; } // el globo que llega a las columnas de datos las reescala; el de los meses, la columna de los meses
+    return [h.j];
+  };
+  let d = null, raf = 0;
+  window.addEventListener('pointermove', (e) => {
+    if (d) {
+      e.stopImmediatePropagation();
+      const f = Math.max(0.1, (d.sum + e.clientX - d.x0) / d.sum);
+      d.js.forEach((j, i) => { d.w[i] = Math.max(30, Math.round(d.w0[i] * f)); resPon(d.box, j, d.w[i]); });
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; dibujarGlobos(); });
+      return;
+    }
+    const h = golpe(e); document.body.classList.toggle('ew', !!h); if (h) e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('pointerdown', (e) => {
+    const h = golpe(e); if (!h) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const js = columnas(h), w0 = js.map((j) => resAncho(h.box, j));
+    d = { box: h.box, js, w0, w: [...w0], sum: w0.reduce((a, b) => a + b, 0) || 1, x0: e.clientX, moved: false };
+    document.body.classList.add('ew');
+  }, true);
+  window.addEventListener('pointerup', () => {
+    if (!d) return;
+    const A = { ...leerAj(RES_AJ, {}) }, m = resModelo(d.box);
+    d.js.forEach((j, i) => { if (Math.abs(d.w[i] - d.w0[i]) > 0.5) A[`${m}|${j}`] = d.w[i]; });
+    guardarAj(RES_AJ, A); d = null; document.body.classList.remove('ew');
+  }, true);
+  window.addEventListener('dblclick', (e) => {
+    const h = golpe(e); if (!h) return; e.preventDefault(); e.stopImmediatePropagation();
+    const A = { ...leerAj(RES_AJ, {}) }, m = resModelo(h.box); Object.keys(A).filter((k) => k.startsWith(m + '|')).forEach((k) => delete A[k]);
+    guardarAj(RES_AJ, A); render();
+  }, true);
 })();
 
 // Al repintar la pantalla (tras modificar una celda, un filtro…) se conserva dónde estabas: desplazamiento de la página y de las tablas, y la celda en que ibas a escribir
@@ -3109,7 +3169,7 @@ function enlazar() {
   const emps = Object.keys(estado.empresas);
   S.vista = 'panel'; // al abrir la aplicación se ve el panel de la empresa
   render();
-  window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349 };
+  window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349, guardar };
 })();
 
 
