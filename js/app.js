@@ -1325,7 +1325,7 @@ function vAdmin() {
   return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
 }
 // ---------- Retenciones: las que soporta la empresa (R.I.ALQ y R.I.INT) y las que practica (modelos 111, 115 y 123) ----------
-const RET_TABS = [['sop', 'Retenciones soportadas (R.I.ALQ y R.I.INT)'], ['prac', 'Retenciones practicadas (modelos 111, 115 y 123)'], ['lis', 'Listado retenciones']];
+const RET_TABS = [['sop', 'Soportadas'], ['prac', 'Practicadas'], ['lis', 'Listado retenciones']];
 function vRetenciones() {
   const tab = S.retTab || 'sop', emp = S.empresa, e = estado.empresas[emp];
   const cab = `<h2>Retenciones${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('ret', RET_TABS, tab, 'data-rtab')}`;
