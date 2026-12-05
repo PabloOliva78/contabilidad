@@ -1430,6 +1430,15 @@ function vRetenciones() {
 const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
 // Informativas: resúmenes anuales 190 (trabajo y profesionales), 180 (alquileres) y 193 (capital mobiliario), por perceptor y mes a mes
 const INF_MODS = { 190: ['Modelo 190 · resumen anual de retenciones del trabajo y de actividades profesionales', '111'], 180: ['Modelo 180 · resumen anual de retenciones por arrendamientos de inmuebles urbanos', '115'], 193: ['Modelo 193 · resumen anual de retenciones del capital mobiliario', '123'] };
+// Modelo 180: inmueble de cada factura de alquiler según el arrendador y el nº de factura (como en ContaGestión)
+const INMUEBLES_180 = { T: { nom: 'Torre Cautiva - Sede', ref: '7723401VG4172D0001IR' }, A: { nom: 'Nueva Nave Sevilla', ref: '4817003TG3341N0001JF' }, L: { nom: 'Local Nueva Sede', ref: '7723401VG4172D0120QB' }, PROF: { nom: 'Nave Profitegra', ref: '3540127VG3034S0000PP' }, SEV: { nom: 'Nave Sevilla', ref: '4610014TG3341S0001QX' } };
+function inmueble180(l) {
+  const nom = String(l.nombre ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), fac = String(l.doc ?? '').trim().toUpperCase();
+  if (/herogra/.test(nom) && fac.startsWith('A/')) return INMUEBLES_180.SEV;
+  if (/alientagr/.test(nom)) return INMUEBLES_180[fac.charAt(0)] ?? null;
+  if (/inverprode/.test(nom)) return INMUEBLES_180.PROF;
+  return null;
+}
 function vInformativas() {
   const emp = S.empresa, e = estado.empresas[emp], mod = S.infMod || '190';
   const sub = '<h2>Informativas' + (emp ? ' · ' + esc(emp) : '') + '</h2>' + pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193']], mod, 'data-itab');
@@ -1441,7 +1450,7 @@ function vInformativas() {
   const filas = new Map(); // clave perceptor|código → { nif, nombre, clave, m:[{base,ret}] }
   lin.forEach((L, i) => (L || []).forEach((l) => {
     const c = CODS.find(([cod]) => cod === l.cod); if (!c) return;
-    const k = `${l.nif}|${l.cod}`, f = filas.get(k) || { nif: l.nif, nombre: l.nombre, clave: c[1], cod: l.cod, m: Array.from({ length: 12 }, () => ({ base: 0, ret: 0 })) };
+    const im = mod === '180' ? inmueble180(l) : null, k = `${l.nif}|${l.cod}|${im ? im.ref : ''}`, f = filas.get(k) || { nif: l.nif, nombre: l.nombre + (mod === '180' ? (im ? ` · ${im.nom} · Ref. catastral ${im.ref}` : ' · inmueble sin identificar') : ''), clave: c[1], cod: l.cod, m: Array.from({ length: 12 }, () => ({ base: 0, ret: 0 })) };
     f.m[i].base = r2n(f.m[i].base + (l.base || 0)); f.m[i].ret = r2n(f.m[i].ret + Math.abs(l.cuota || 0)); filas.set(k, f);
   }));
   const orden = [...filas.values()].sort((a, b) => CODS.findIndex(([x]) => x === a.cod) - CODS.findIndex(([x]) => x === b.cod) || String(a.nombre).localeCompare(String(b.nombre)));
@@ -1460,7 +1469,7 @@ function vInformativas() {
   const cabM = [...MES3, `Año ${ej}`].map((t) => `<th colspan="2" class="gi">${t}</th>`).join(''), cabB = Array.from({ length: 13 }, () => '<th class="gi">Base</th><th>Retención</th>').join('');
   const perc = new Set(orden.map((f) => f.nif)).size, ta = anio(totM);
   return `${sub}<div class="card cens-aeat"><h3 style="margin-top:0">${esc(INF_MODS[mod][0])} · ejercicio ${ej}</h3>
-    <p class="muted">Resumen del ejercicio mes a mes y por perceptor, con los mismos datos que el modelo ${INF_MODS[mod][1]} de cada periodo. ${mod === '190' ? 'Claves: A trabajo, G profesionales, H actividades agrícolas y ganaderas. Las nóminas salen del total devengado y el IRPF de cada mes.' : mod === '180' ? 'El 180 pide además la referencia catastral de cada inmueble, que no viene en los libros.' : 'Los dividendos exentos salen aparte; confirma con tu asesor si van en el 193.'}</p>
+    <p class="muted">Resumen del ejercicio mes a mes y por perceptor, con los mismos datos que el modelo ${INF_MODS[mod][1]} de cada periodo. ${mod === '190' ? 'Claves: A trabajo, G profesionales, H actividades agrícolas y ganaderas. Las nóminas salen del total devengado y el IRPF de cada mes.' : mod === '180' ? 'Cada arrendador se desglosa por inmueble (referencia catastral) según el nº de factura; en Alientagrico, la letra inicial T, A o L.' : 'Los dividendos exentos salen aparte; confirma con tu asesor si van en el 193.'}</p>
     <div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th rowspan="2">Perceptor</th><th rowspan="2">NIF</th><th rowspan="2">Clave</th>${cabM}</tr><tr>${cabB}</tr></thead><tbody>${cuerpo}</tbody></table></div>
     <p class="muted">Base de retenciones del año: ${fmt(ta.base)} · Retenciones: ${fmt(ta.ret)} · Perceptores${nom ? ' (sin contar nóminas)' : ''}: ${perc}</p></div>`;
 }
