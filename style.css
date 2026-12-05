@@ -751,3 +751,9 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 /* Aviso de vencimientos */
 .aviso-venc { background: #FAEEDA; border: 1px solid #FAC775; border-radius: 12px; padding: 8px 14px; margin: 0 0 10px; color: #633806; }
 .aviso-venc ul { margin: 4px 0 2px; padding-left: 18px; } .aviso-venc li { cursor: pointer; margin: 2px 0; } .aviso-venc li.venc { color: #791F1F; }
+
+/* Aviso emergente de vencimientos */
+.pop-ov { position: fixed; inset: 0; background: rgba(11, 23, 54, .45); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.pop-c { background: #fff; border-radius: 16px; box-shadow: 0 12px 40px rgba(11, 23, 54, .35); padding: 18px 22px; max-width: min(720px, 92vw); max-height: 86vh; overflow: auto; border-top: 6px solid #FAC775; }
+.pop-c .aviso-venc { border: 0; background: none; padding: 0; margin: 0; font-size: 15px; } .pop-c .aviso-venc ul { padding-left: 20px; margin: 8px 0; } .pop-c .aviso-venc li { margin: 6px 0; }
+.pop-b { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }

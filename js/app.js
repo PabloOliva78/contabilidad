@@ -1245,6 +1245,23 @@ function avisoVencimientos() {
     return `<li class="${n < 0 ? 'venc' : ''}" data-go="autoliq|modelo|${esc(x.m)}"><b>Modelo ${esc(x.m)}</b> · ${esc(x.per)} · ${esc(diaES(x.f))} (${cuando}) · importe ${imp === null || Number.isNaN(imp) ? 'sin calcular' : fmt(imp) + ' €'}${imp !== null && !Number.isNaN(imp) ? (imp > 0.005 ? ' · a pagar' : imp < -0.005 ? ' · a compensar' : ' · negativa') : ''}</li>`; };
   return `<div class="aviso-venc noprint"><b>⚠ Vencimientos próximos · ${esc(emp)}</b><ul>${lista.slice(0, 8).map(fila).join('')}</ul>${lista.length > 8 ? `<div>y ${lista.length - 8} más: ábrelos en Administración › Calendario fiscal.</div>` : ''}</div>`;
 }
+// Aviso emergente en el centro de la pantalla: una vez al día por empresa, antes de que venza algo
+function avisoEmergente() {
+  if (document.getElementById('avisoPop')) return;
+  const emp = S.empresa; if (!emp || !estado.empresas[emp]) return;
+  const hoyS = new Date().toISOString().slice(0, 10), clave = `avisoVenc|${emp}|${hoyS}`;
+  try { if (localStorage.getItem(clave)) return; } catch { /* sin almacenamiento local: se avisa siempre */ }
+  const h = avisoVencimientos(); if (!h) return;
+  const ov = document.createElement('div'); ov.id = 'avisoPop'; ov.className = 'pop-ov noprint'; ov.setAttribute('role', 'alertdialog');
+  ov.innerHTML = `<div class="pop-c">${h}<div class="pop-b"><button class="btn" id="avisoVer">Ver el calendario fiscal</button><button class="btn p" id="avisoOk">Entendido</button></div></div>`;
+  const cerrar = (marcar) => { if (marcar) { try { localStorage.setItem(clave, '1'); } catch { /* nada */ } } ov.remove(); document.removeEventListener('keydown', esc1); };
+  const esc1 = (ev) => { if (ev.key === 'Escape') cerrar(true); };
+  document.addEventListener('keydown', esc1);
+  document.body.appendChild(ov);
+  ov.querySelector('#avisoOk').onclick = () => cerrar(true);
+  ov.querySelector('#avisoVer').onclick = () => { cerrar(true); S.vista = 'admin'; S.admTab = 'cal'; render(); };
+  ov.querySelectorAll('li[data-go]').forEach((li) => (li.onclick = () => { cerrar(true); const [v, , m] = li.dataset.go.split('|'); S.vista = v; S.modelo = m; render(); }));
+}
 // Calendario fiscal del año en formato calendario: un mes grande a la vez, con cada presentación en su día (lo que cae en fin de semana pasa al lunes)
 function vCalendario() {
   const emp = S.empresa, e = estado.empresas[emp];
@@ -1480,6 +1497,7 @@ function contar(el, destino, txt) {
   })(s);
 }
 function postRender() {
+  setTimeout(avisoEmergente, 400);
   const clave = [S.vista, S.modelo, S.libro, S.sel, S.empresa].join('|');
   const cambio = clave !== claveVista;
   claveVista = clave;
@@ -1678,7 +1696,6 @@ function render() {
   else if (S.vista === 'admin') cuerpo = vAdmin();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
-  if (S.vista !== 'importar') cuerpo = avisoVencimientos() + cuerpo;
   if (estadoCarga.fallo) cuerpo = `<div class="warn noprint">No se pudieron leer los datos del destino: ${esc(estadoCarga.fallo)}. Revisa <a class="lnk" data-v="almacen">Empresa › Almacenamiento</a>; mientras tanto no se guardará nada para no pisar los datos del destino.</div>` + cuerpo;
   let grupo = '';
   // el servidor exige usuario y contraseña: hasta iniciar sesión no se enseña nada de la aplicación
