@@ -731,3 +731,20 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cens-aeat table.cens-pend select.acc-3 { color: #633806; }
 
 .cens-aeat table.cens-pend select.acc-4 { color: #4b6788; }
+
+/* Calendario fiscal */
+.cal-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.cal-pill { border: 1px solid #a9d3ee; border-radius: 14px; background: #fff; padding: 3px 10px; cursor: pointer; font-size: 13px; text-transform: capitalize; }
+.cal-pill.on { background: #153e66; color: #fff; border-color: #153e66; }
+.cal-pill.ko:not(.on) { border-color: #F09595; background: #FCEBEB; } .cal-pill.pe:not(.on) { border-color: #FAC775; background: #FAEEDA; } .cal-pill.ok:not(.on) { border-color: #97C459; background: #EAF3DE; }
+.cal-pill .cal-n { font-size: 11px; opacity: .8; }
+.cal-tit { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0; }
+.cal-nav { border: 1px solid #a9d3ee; border-radius: 50%; width: 28px; height: 28px; background: #fff; cursor: pointer; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-h { text-align: center; font-size: 12px; color: #4b6788; padding: 2px 0; }
+.cal-d { min-height: 92px; border: 1px solid #cfe6f5; border-radius: 10px; padding: 4px 5px; background: #fff; display: flex; flex-direction: column; gap: 3px; }
+.cal-d.vacio { border: 0; background: transparent; } .cal-d.fin { background: #f4f9fd; } .cal-d.hoy { outline: 2px solid #153e66; }
+.cal-num { font-size: 12px; color: #4b6788; text-align: right; }
+.cal-ch { display: block; border-radius: 8px; padding: 2px 6px; font-size: 12px; line-height: 1.25; cursor: pointer; border: 1px solid transparent; }
+.cal-ch.ok { background: #EAF3DE; border-color: #97C459; color: #27500A; } .cal-ch.pe { background: #FAEEDA; border-color: #FAC775; color: #633806; } .cal-ch.ko { background: #FCEBEB; border-color: #F09595; color: #791F1F; }
+.cal-leyenda { margin: 8px 0; display: flex; gap: 8px; } .cal-leyenda .cal-ch { cursor: default; display: inline-block; }

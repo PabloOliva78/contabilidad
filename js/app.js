@@ -1197,7 +1197,7 @@ function vPendiente() {
 // ---------- Administración ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-// Calendario fiscal del año: todas las presentaciones que tocan (según Liquidaciones) cuyo plazo cae en ese año, con su estado
+// Calendario fiscal del año en formato calendario: un mes grande a la vez, con cada presentación en su día (lo que cae en fin de semana pasa al lunes)
 function vCalendario() {
   const emp = S.empresa, e = estado.empresas[emp];
   if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
@@ -1205,7 +1205,8 @@ function vCalendario() {
   const f2 = (n) => String(n).padStart(2, '0');
   const reg = (m, y, per) => (e.presentadas || []).some((p) => String(p.modelo).toUpperCase() === m.toUpperCase() && ejPer(p).ej === String(y) && ejPer(p).per.toUpperCase() === String(per).toUpperCase());
   const pres = (m, y, mo) => !!(casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo) || reg(m, y, f2(mo)) || (mo % 3 === 0 && reg(m, y, `${mo / 3}T`)) || (m === '202' && reg(m, y, { 4: '1P', 10: '2P', 12: '3P' }[mo] || '')));
-  const add = (m, nom, per, y, mes, dia, hecho) => { const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return; items.push({ m, nom, per, mes: mm, dia, f: `${yy}-${f2(mm)}-${f2(dia)}`, hecho }); };
+  const habil = (y, mm, dd) => { const d = new Date(Date.UTC(y, mm - 1, dd)); const w = d.getUTCDay(); if (w === 6) d.setUTCDate(d.getUTCDate() + 2); else if (w === 0) d.setUTCDate(d.getUTCDate() + 1); return d; };
+  const add = (m, nom, per, y, mes, dia, hecho) => { const yy = mes > 12 ? y + 1 : y, mm = mes > 12 ? 1 : mes; if (yy !== ej) return; const d = habil(yy, mm, dia), f = d.toISOString().slice(0, 10); items.push({ m, nom, per, mes: d.getUTCMonth() + 1, dia: d.getUTCDate(), f, hecho, mov: d.getUTCDate() !== dia }); };
   [ej - 1, ej].forEach((y) => {
     LIQ_PERIODICAS.forEach(([m, nom]) => {
       const modo = e['liq_' + m]; if (!modo || modo === 'No presenta' || modo === 'Solo si hay datos') return;
@@ -1215,15 +1216,26 @@ function vCalendario() {
     LIQ_ANUALES.forEach(([m, nom]) => { if (e['liq_' + m] !== 'Anual') return; const hecho = (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(y)); add(m, nom, `0A/${y}`, y + 1, m === '200' ? 7 : 1, m === '200' ? 25 : 31, hecho); });
   });
   items.sort((a, b) => a.f.localeCompare(b.f) || a.m.localeCompare(b.m));
-  const est = (x) => (x.hecho ? '<span class="d-ok">✓ Presentado</span>' : x.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>');
-  let mes = 0; const filas = items.map((x) => { const cab = x.mes !== mes ? `<tr class="cens-sec"><td colspan="5">${esc(MES_ES[x.mes - 1])} de ${ej}</td></tr>` : ''; mes = x.mes;
-    return `${cab}<tr data-go="autoliq|modelo|${esc(x.m)}"><td class="c">${x.dia}</td><td class="c">Modelo ${esc(x.m)}</td><td>${esc(x.nom)}</td><td class="c">${esc(x.per)}</td><td class="c">${est(x)}</td></tr>`; }).join('');
-  const hechas = items.filter((x) => x.hecho).length, venc = items.filter((x) => !x.hecho && x.f < hoy).length;
+  const estado1 = (x) => (x.hecho ? 'ok' : x.f < hoy ? 'ko' : 'pe');
+  const hoyD = new Date(), mesDef = hoyD.getFullYear() === ej ? hoyD.getMonth() + 1 : (S.sel && /^\d{4}-(\d{2})/.test(S.sel) ? +S.sel.slice(5, 7) : 1);
+  const mes = Math.min(12, Math.max(1, S.calMes || mesDef)), hechas = items.filter((x) => x.hecho).length, venc = items.filter((x) => !x.hecho && x.f < hoy).length;
+  const pills = MES_ES.map((n, i) => { const its = items.filter((x) => x.mes === i + 1), k = its.some((x) => !x.hecho && x.f < hoy) ? 'ko' : its.some((x) => !x.hecho) ? 'pe' : its.length ? 'ok' : '';
+    return `<button class="cal-pill ${i + 1 === mes ? 'on' : ''} ${k}" data-calmes="${i + 1}">${n.slice(0, 3)}${its.length ? ` <span class="cal-n">${its.length}</span>` : ''}</button>`; }).join('');
+  const primero = new Date(Date.UTC(ej, mes - 1, 1)), desfase = (primero.getUTCDay() + 6) % 7, dias = new Date(Date.UTC(ej, mes, 0)).getUTCDate(), celdas = [];
+  for (let i = 0; i < desfase; i++) celdas.push('<div class="cal-d vacio"></div>');
+  for (let d = 1; d <= dias; d++) {
+    const w = (desfase + d - 1) % 7, f = `${ej}-${f2(mes)}-${f2(d)}`, del = items.filter((x) => x.f === f);
+    celdas.push(`<div class="cal-d ${w > 4 ? 'fin' : ''} ${f === hoy ? 'hoy' : ''}"><div class="cal-num">${d}</div>${del.map((x) => `<a class="cal-ch ${estado1(x)}" data-go="autoliq|modelo|${esc(x.m)}" title="${esc(x.nom)} · ${esc(x.per)}${x.mov ? ' · el plazo caía en fin de semana' : ''}">${esc(x.m)} · ${esc(x.per)}</a>`).join('')}</div>`);
+  }
+  const delMes = items.filter((x) => x.mes === mes);
+  const lista = delMes.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Día</th><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>${delMes.map((x) => `<tr data-go="autoliq|modelo|${esc(x.m)}"><td class="c">${x.dia}</td><td class="c">Modelo ${esc(x.m)}</td><td>${esc(x.nom)}</td><td class="c">${esc(x.per)}</td><td class="c">${x.hecho ? '<span class="d-ok">✓ Presentado</span>' : x.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay presentaciones con plazo este mes.</p>';
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Calendario fiscal ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
-    <p class="muted">Presentaciones con plazo en ${ej} según lo que marcaste en Empresa › Liquidaciones: ${items.length} en total, ${hechas} presentadas${venc ? `, ${venc} vencidas sin presentar` : ''}. El año es el del periodo elegido arriba.</p>
-    ${items.length ? `<div class="cens-wrap"><table class="dash-tab cens-pend"><thead><tr><th>Día</th><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="muted">Todavía no has indicado qué modelos presenta esta empresa: márcalo en Empresa › Liquidaciones.</p>'}</div>`;
-}
-function vAdmin() {
+    <p class="muted">Presentaciones con plazo en ${ej} según Empresa › Liquidaciones: ${items.length} en total, ${hechas} presentadas${venc ? `, ${venc} vencidas sin presentar` : ''}. El año es el del periodo elegido arriba. Los plazos que caen en sábado o domingo pasan al lunes.</p>
+    <div class="cal-pills">${pills}</div>
+    <div class="cal-tit"><button class="cal-nav" data-calmes="${mes > 1 ? mes - 1 : 1}">‹</button><b>${esc(MES_ES[mes - 1].charAt(0).toUpperCase() + MES_ES[mes - 1].slice(1))} de ${ej}</b><button class="cal-nav" data-calmes="${mes < 12 ? mes + 1 : 12}">›</button></div>
+    <div class="cal-grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((n) => `<div class="cal-h">${n}</div>`).join('')}${celdas.join('')}</div>
+    <div class="cal-leyenda"><span class="cal-ch ok">Presentado</span> <span class="cal-ch pe">Pendiente</span> <span class="cal-ch ko">Vencido</span></div>${lista}</div>`;
+}function vAdmin() {
   const emp = S.empresa, tab = S.admTab || 'cal';
   return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
 }
@@ -2211,6 +2223,7 @@ function enlazar() {
   document.querySelectorAll('[data-pend]').forEach((i) => (i.onchange = async () => { const [m, k] = i.dataset.pend.split('|'), e2 = estado.empresas[S.empresa]; if (!e2) return; ((e2.pago ||= {})[m] ||= {})[k] = i.value.trim(); await guardar(); render(); }));
   document.querySelectorAll('[data-accion]').forEach((i) => (i.onchange = async () => { const e2 = estado.empresas[S.empresa]; if (!e2) return; (e2.accion ||= {})[i.dataset.accion] = i.value; await guardar(); render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
+  document.querySelectorAll('[data-calmes]').forEach((a) => (a.onclick = () => { S.calMes = +a.dataset.calmes; render(); }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
   on('#isFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarBalanceIS(fs, S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); });
   on('#isPer202', 'onchange', (ev) => { const D = datosIS(); if (D) { D.is.per202 = ev.target.value; render(); } });
