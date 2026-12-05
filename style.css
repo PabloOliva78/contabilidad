@@ -784,18 +784,18 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 
 .resm.a-pildoras .mesb { border: 1px solid #153e66 !important; }
 
-.resm.a-pildoras table { border-spacing: 16px 14px; }
+.resm.a-pildoras table { border-spacing: 20px 18px; }
 
 /* Resúmenes: los modelos uno al lado del otro */
 .resfila { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; margin-bottom: 20px; }
 .resfila > .resm { flex: none; }
 
 /* Resúmenes: modelos apretados para que quepan en la misma fila */
-.resfila.apretado .resm.a-pildoras table { border-spacing: 8px 12px; }
+.resfila.apretado .resm.a-pildoras table { border-spacing: 12px 14px; }
 .resfila.apretado .resm th, .resfila.apretado .resm td { font-size: 11px; }
 .resfila.apretado .resm th.rl { width: 62px; min-width: 0; }
 .resfila.apretado .resm td { min-width: 0; }
-.resfila.apretado2 .resm.a-pildoras table { border-spacing: 5px 10px; }
+.resfila.apretado2 .resm.a-pildoras table { border-spacing: 10px 12px; }
 .resfila.apretado2 .resm th, .resfila.apretado2 .resm td { font-size: 10px; padding-left: 3px; padding-right: 3px; }
 .resfila.apretado2 .resm th.rl { width: 52px; }
 
