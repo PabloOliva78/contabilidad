@@ -1347,28 +1347,34 @@ function periodoRetenciones(e) {
   return { gran, ms, txt: `${q}.º trimestre de ${y} (${MES_ES[q * 3 - 3]} a ${MES_ES[q * 3 - 1]})` };
 }
 function imprimirRetenciones() {
+  // PDF con la estructura del modelo 111 y el estilo de la aplicación: I. rendimientos del trabajo (mes a mes, con base y retención), II. actividades profesionales (factura a factura) y resultado
   const emp = S.empresa, e = estado.empresas[emp]; if (!e) return toast('Elige una empresa');
   const P = periodoRetenciones(e); if (!P) return toast('Todavía no hay periodos');
-  const L = procesar(lineasDe(emp, P.ms)).lineas, nomR = P.ms.map((m) => (estado.nominas || {})[`${emp}|${m}`]).filter(Boolean);
-  const nom = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0)), nomDev = r2n(nomR.reduce((s, r) => s + (tot(r, 'dev') || 0), 0));
-  const g = (v) => fmt(v || 0), porc = (l) => { const p = Math.abs(Number(l.pct)); if (p && !Number.isNaN(p)) return p; return l.base ? Math.abs((l.cuota || 0) / l.base) * 100 : 0; };
-  const GR = [['111', 'Trabajo y actividades profesionales', ['I.PR.GN', 'I.PR.PRA']], ['115', 'Arrendamientos', ['I.ALQ']], ['123', 'Capital mobiliario', ['I.DV', 'I.DV.E', 'I.INT']]];
-  let total = nom;
-  const sec = GR.map(([m, tit, cods]) => {
-    const ls = L.filter((l) => cods.includes(l.cod)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))), base = r2n(ls.reduce((s, l) => s + (l.base || 0), 0)), ret = r2n(ls.reduce((s, l) => s + Math.abs(l.cuota || 0), 0));
-    const extra = m === '111' ? `<tr><td colspan="5">Rendimientos del trabajo (nóminas): total devengado ${g(nomDev)}</td><td class="n">${g(nom)}</td></tr>` : '';
-    total += ret;
-    return `<section><h2>Modelo ${m} · ${esc(tit)}</h2><table><thead><tr><th>Fecha</th><th>NIF</th><th>Factura</th><th>Perceptor</th><th>Base</th><th>% ret.</th><th>Retención</th></tr></thead><tbody>${ls.map((l) => `<tr><td>${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.doc)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${fmt(porc(l))} %</td><td class="n">${g(Math.abs(l.cuota || 0))}</td></tr>`).join('') || '<tr><td colspan="7">Sin retenciones en el periodo.</td></tr>'}${extra.replace('colspan="5"', 'colspan="6"')}<tr class="tot"><td colspan="4">Total modelo ${m}</td><td class="n">${g(base)}</td><td></td><td class="n">${g(m === '111' ? nom + ret : ret)}</td></tr></tbody></table></section>`;
-  }).join('');
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Retenciones practicadas ${esc(emp)} · ${esc(P.txt)}</title><style>
-    body{font:12px Arial,Helvetica,sans-serif;color:#000;margin:18px} h1{font-size:16px;margin:0 0 4px} h2{font-size:13px;margin:16px 0 6px;border-bottom:1px solid #153e66;padding-bottom:2px} p{margin:2px 0}
-    table{border-collapse:collapse;width:100%;font-size:11px} th,td{border:1px solid #888;padding:3px 6px;text-align:left} th{background:#ffc;text-align:center} td.n{text-align:right} tr.tot td{font-weight:bold;background:#eee} section{page-break-inside:avoid}
-    @media print{.noprint{display:none}}</style></head><body>
-    <h1>Retenciones practicadas · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}${e.nif ? ' · ' + esc(e.nif) : ''}</h1>
-    <p>Periodo: ${esc(P.txt)} · ${P.gran ? 'gran empresa: declaración mensual' : 'declaración trimestral'}</p>${sec}
-    <p style="margin-top:10px"><b>Total retenciones practicadas del periodo: ${g(total)}</b></p><p class="noprint" style="margin-top:12px"><button onclick="window.print()">Imprimir / Guardar como PDF</button></p></body></html>`;
+  const L = procesar(lineasDe(emp, P.ms)).lineas, nomMes = P.ms.map((m) => [m, (estado.nominas || {})[`${emp}|${m}`]]);
+  const nomR = nomMes.map(([, r]) => r).filter(Boolean), nom = r2n(nomR.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0)), nomDev = r2n(nomR.reduce((s, r) => s + (tot(r, 'dev') || 0), 0));
+  const c = calcular111(L), g = (v) => fmt(v || 0), cero = (v) => (Math.abs(v || 0) < 0.005 ? '' : g(v));
+  const porc = (l) => { const p = Math.abs(Number(l.pct)); if (p && !Number.isNaN(p)) return p; return l.base ? Math.abs((l.cuota || 0) / l.base) * 100 : 0; };
+  const ls = L.filter((l) => ['I.PR.GN', 'I.PR.PRA'].includes(l.cod)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const total = r2n(nom + c.ret), ejP = P.ms[0].slice(0, 4), perP = P.gran ? String(+P.ms[0].slice(5)).padStart(2, '0') : `${Math.ceil(+P.ms[0].slice(5) / 3)}T`;
+  const cs = (n, v) => `<span class="cs"><i>${n}</i><b>${v}</b></span>`;
+  const filaNom = nomMes.map(([m, r]) => `<tr><td>${esc(MES_ES[+m.slice(5) - 1])} ${m.slice(0, 4)}</td><td class="n">${r ? g(tot(r, 'dev')) : '—'}</td><td class="n">${r ? g(tot(r, 'irpf')) : '—'}</td></tr>`).join('');
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Modelo 111 · ${esc(emp)} · ${esc(P.txt)}</title><link rel="stylesheet" href="fuentes/fuentes.css"><link rel="stylesheet" href="style.css"><style>
+    body{margin:0;padding:18px 22px;background:#fff;color:#153e66;font-family:'KG Numeros','Pathway','Segoe UI',sans-serif;font-size:14px}
+    .cab{display:flex;justify-content:space-between;align-items:center;background:#153e66;color:#fff;border-radius:14px;padding:10px 18px}.cab b{font-size:18px;font-weight:400;display:block}.cab span{font-size:13px}.cab .mn{font-size:34px}
+    h3{margin:16px 0 6px;font-size:15px;font-style:normal;font-weight:400;color:#153e66;border-left:4px solid #153e66;padding-left:8px}
+    .box{border:1px solid #a9d3ee;border-radius:14px;padding:8px 12px;display:flex;gap:16px;flex-wrap:wrap}.box div{display:flex;flex-direction:column}.box small{font-size:11px;color:#4b6788}.box span{border:1px solid #a9d3ee;border-radius:50px;padding:3px 14px;min-width:80px}
+    table{border-collapse:separate;border-spacing:0;width:100%;border:1px solid #9AA6C4;border-radius:10px;overflow:hidden}th,td{border-right:1px solid #9AA6C4;border-bottom:1px solid #9AA6C4;padding:4px 8px;font-size:13px;text-align:left}th{background:#FFFFCC;text-align:center;font-weight:400}th:last-child,td:last-child{border-right:0}tr:last-child td{border-bottom:0}td.n{text-align:right}tr.tot td{background:#e6f3fc}
+    .res{display:flex;justify-content:space-between;align-items:center;border:1px solid #a9d3ee;border-radius:50px;padding:5px 16px;margin:6px 0}.cs{display:inline-flex;border:1px solid #153e66;border-radius:50px;overflow:hidden}.cs i{background:#FFFFCC;border-right:1px solid #153e66;padding:2px 10px;font-style:normal;font-size:12px}.cs b{padding:2px 14px;font-weight:400;min-width:110px;text-align:right}
+    section{page-break-inside:avoid}@media print{.noprint{display:none}body{padding:8px}}</style></head><body>
+    <div class="cab"><div><b>Retenciones e ingresos a cuenta del IRPF</b><span>Modelo 111 · Autoliquidación · ${esc(P.txt)}${P.gran ? ' · gran empresa, mensual' : ' · trimestral'}</span></div><div class="mn">111</div></div>
+    <h3>Declarante (1)</h3><div class="box"><div><small>NIF</small><span>${esc(e.nif || '')}</span></div><div style="flex:1"><small>Apellidos y nombre o razón social</small><span>${esc(e.nombre || emp)}</span></div></div>
+    <h3>Devengo (2)</h3><div class="box"><div><small>Ejercicio</small><span>${esc(ejP)}</span></div><div><small>Período</small><span>${esc(perP)}</span></div></div>
+    <section><h3>I. Rendimientos del trabajo · casillas 02 y 03</h3><table><thead><tr><th>Mes</th><th>Base (total devengado)</th><th>Retenciones (IRPF)</th></tr></thead><tbody>${filaNom}<tr class="tot"><td>Total</td><td class="n">${g(nomDev)}</td><td class="n">${g(nom)}</td></tr></tbody></table></section>
+    <section><h3>II. Rendimientos de actividades profesionales · casillas 07, 08 y 09 · ${c.n} perceptor${c.n === 1 ? '' : 'es'}</h3><table><thead><tr><th>Fecha</th><th>NIF</th><th>Factura</th><th>Perceptor</th><th>Base</th><th>% retención</th><th>Retención</th></tr></thead><tbody>${ls.map((l) => `<tr><td>${esc(fechaES(l.fecha))}</td><td>${esc(l.nif)}</td><td>${esc(l.doc)}</td><td>${esc(l.nombre)}</td><td class="n">${g(l.base)}</td><td class="n">${fmt(porc(l))} %</td><td class="n">${g(Math.abs(l.cuota || 0))}</td></tr>`).join('') || '<tr><td colspan="7">Sin retenciones de actividades profesionales en el periodo.</td></tr>'}<tr class="tot"><td colspan="4">Total</td><td class="n">${g(c.base)}</td><td></td><td class="n">${g(c.ret)}</td></tr></tbody></table></section>
+    <section><h3>Resultado</h3><div class="res"><span>Total liquidación · retenciones del trabajo y de actividades profesionales</span>${cs('28', g(total))}</div><div class="res"><span>Resultado a ingresar (28 − 29)</span>${cs('30', g(total))}</div></section>
+    <p class="noprint" style="margin-top:12px"><button onclick="window.print()">Imprimir / Guardar como PDF</button></p></body></html>`;
   const w = window.open('', '_blank'); if (!w) return toast('El navegador ha bloqueado la ventana de impresión: permite las ventanas emergentes de esta página');
-  w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* el usuario puede imprimir con el botón */ } }, 500);
+  w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch { /* el usuario puede imprimir con el botón */ } }, 900);
 }
 function vRetenciones() {
   const tab = S.retTab || 'sop', emp = S.empresa, e = estado.empresas[emp];
