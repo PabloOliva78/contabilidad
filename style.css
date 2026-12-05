@@ -800,3 +800,6 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .resfila.apretado2 .resm th.rl { width: 52px; }
 
 .resfila.apretado { gap: 12px; }
+
+/* Resúmenes · Píldoras: borde azul marino fino en los enunciados de las columnas y en el título del modelo */
+.resm.a-pildoras th.rc2, .resm.a-pildoras th.rt { border: 1px solid #153e66 !important; }
