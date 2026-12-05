@@ -510,11 +510,11 @@ function vPanel() {
     return tarjeta('autoliq|modelo|' + m, tit, `<div class="dash-v">${g(val)}</div><div class="dash-s">${sub || '&nbsp;'}</div><div class="dash-s">${cu}</div>`, presentado(m) && pr !== null && hay(c) && Math.abs(pr - c) <= 1 ? ' dash-verde' : !presentado(m) ? ' dash-rojo' : pr !== null && hay(c) ? ' dash-amarillo' : '');
   });
   // 2) conciliaciones
-  const conc = [];
+  const conc = []; const claseConc = (st) => (st.includes('d-ko') ? ' dash-rojo' : st.includes('d-ok') ? ' dash-verde' : '');
   ['111', '115'].forEach((m) => {
     const pr = presM[m], c = calc[m]; let st = nd(), dif = '';
     if (pr !== null && hay(c)) { const df = r2n(pr - c); st = Math.abs(df) > 1 ? ko() : ok(); if (Math.abs(df) > 1) dif = `<div class="dash-s">Presentado − libros: ${g(df)} €</div>`; }
-    conc.push(tarjeta('autoliq|modelo|' + m, 'Conciliación ' + m, `<div class="dash-s">${st}</div>${dif}`));
+    conc.push(tarjeta('autoliq|modelo|' + m, 'Conciliación ' + m, `<div class="dash-s">${st}</div>${dif}`, claseConc(st)));
   });
   { let st = nd(), dif = '';
     try {
@@ -522,14 +522,14 @@ function vPanel() {
       const p = meses.length === 1 ? String(mm).padStart(2, '0') : meses.length === 3 && mm % 3 === 0 ? `${mm / 3}T` : '';
       if ((E.length || R.length) && p && pr !== null) { const c = calcularPre303(E, R, String(ej), p), df = r2n(pr - c.dif); st = Math.abs(df) > 1 ? ko() : ok(); if (Math.abs(df) > 1) dif = `<div class="dash-s">Presentado − SII: ${g(df)} €</div>`; }
     } catch { /* sin SII */ }
-    conc.push(tarjeta('sii|siiTab|P', 'Conciliación 303 · SII', `<div class="dash-s">${st}</div>${dif}`)); }
+    conc.push(tarjeta('sii|siiTab|P', 'Conciliación 303 · SII', `<div class="dash-s">${st}</div>${dif}`, claseConc(st))); }
   { let st = nd(), det = '';
     try {
       const mal = [], cal = meses.map((m) => [m, ssMes(emp, m)]).filter(([, x]) => x.cont && x.pag);
       cal.forEach(([m, x]) => { if (Math.abs(x.dif) > 1) mal.push(`<div class="dash-s">${esc(MESES[+m.slice(5) - 1])}: descuadra ${g(x.dif)}</div>`); });
       if (cal.length) { st = mal.length ? ko() : ok(); det = mal.slice(0, 6).join(''); }
     } catch { /* sin mayor */ }
-    conc.push(tarjeta('ss|ssTab|con', 'Conciliación Seguridad Social', `<div class="dash-s">${st}</div>${det}`)); }
+    conc.push(tarjeta('ss|ssTab|con', 'Conciliación Seguridad Social', `<div class="dash-s">${st}</div>${det}`, claseConc(st))); }
   const nMal = conc.filter((c) => c.includes('d-ko')).length;
   // 3) saldos de las cuentas contables a fin del periodo, cruzados con el impuesto presentado
   const neg = (v) => (v === null ? null : r2n(-v));
