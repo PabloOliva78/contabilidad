@@ -1545,6 +1545,14 @@ function vConc202(ej) {
     ${out.map((r) => `<tr><td>${esc(r.emp)}</td><td class="c">${r.per} ${ej}</td><td class="c">${r.modal ? 'Art. ' + r.modal : ''}</td><td class="n">${f(r.calc)}</td><td class="n">${f(r.pres)}</td><td class="n">${f(r.dif)}</td><td class="c">${pilC[r.est[0]]}</td><td>${esc(r.est[1])}</td></tr>`).join('') || `<tr><td colspan="8" class="c muted">Ninguna empresa con 202 en ${ej}.</td></tr>`}</tbody></table></div>
     <p class="muted">Calculado = el mismo cálculo de «Autoliquidaciones › Modelo 202» con el balance de cada periodo y lo escrito en el modelo. Presentado = el 202 cargado en Presentaciones. Cuadra si la diferencia es de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
 }
+// Impreso del 202 tal cual el de la AEAT (el mismo de Autoliquidaciones) para la empresa y el pago fraccionado elegidos
+function vConc202Impreso() {
+  const D = datosIS(); if (!D) return '';
+  const { e, ej, sys, is } = D, per = is.per202 || '1P', bal = sys[per];
+  const cab = `<div class="noprint"><h3>Impreso del modelo 202 · ${esc(S.empresa)} · ${ej}</h3>${pestañas('c202', PER_IS.filter(([k]) => k !== 'FIN').map(([k, t]) => [k, t]), per, 'data-c202p')}</div>`;
+  if (!bal) return `${cab}<div class="card cens-aeat"><p class="muted">Falta el balance de sumas y saldos de ${esc(per)} ${ej} de ${esc(S.empresa)}: cárgalo en Autoliquidaciones › Modelo 202 para ver el impreso.</p></div>`;
+  return cab + f202(e, ej, per, bal.cuentas, is);
+}
 function vConc200(ej) {
   const y = ej - 1, out = [], f = (v) => (v === null || v === undefined ? '—' : fmt(v));
   for (const [emp, e] of Object.entries(estado.empresas)) {
@@ -1567,7 +1575,7 @@ function vConcModelo(modelo, ej) {
   if (['111', '115', '123'].includes(modelo)) return vConcRet(modelo, ej);
   if (modelo === '303') return vConc303(ej);
   if (modelo === 'siiE' || modelo === 'siiR') return vConcSii(modelo.slice(3), ej);
-  if (modelo === '202') return vConc202(ej);
+  if (modelo === '202') return vConc202(ej) + vConc202Impreso();
   if (modelo === '200') return vConc200(ej);
   const { out, f } = filasCalcPres(modelo, ej), k = (x) => out.filter((r) => r.est[0] === x).length;
   const nom = modelo === '592' ? 'impuesto especial sobre los envases de plástico no reutilizables' : 'impuesto sobre el valor de la producción de energía eléctrica';
@@ -2807,6 +2815,7 @@ function enlazar() {
   document.querySelectorAll('[data-csiicod]').forEach((a) => (a.onclick = () => { (S.siiCod ||= {})[S.cfisTab === 'siiR' ? 'R' : 'E'] = a.dataset.csiicod; render(); }));
   document.querySelectorAll('[data-csiitodo]').forEach((a) => (a.onclick = () => { S.siiTodo = true; render(); }));
   document.querySelectorAll('[data-cft]').forEach((a) => (a.onclick = () => { S.cfisTab = a.dataset.cft; render(); }));
+  document.querySelectorAll('[data-c202p]').forEach((a) => (a.onclick = () => { const D = datosIS(); if (D) { D.is.per202 = a.dataset.c202p; render(); } }));
   document.querySelectorAll('[data-cct]').forEach((a) => (a.onclick = () => { S.cconTab = a.dataset.cct; render(); }));
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
