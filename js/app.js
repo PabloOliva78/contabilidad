@@ -1441,8 +1441,19 @@ function inmueble180(l) {
 }
 function vInformativas() {
   const emp = S.empresa, e = estado.empresas[emp], mod = S.infMod || '190';
-  const sub = '<h2>Informativas' + (emp ? ' · ' + esc(emp) : '') + '</h2>' + pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193']], mod, 'data-itab');
+  const sub = '<h2>Informativas' + (emp ? ' · ' + esc(emp) : '') + '</h2>' + pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193'], ['INTRASTAT', 'Intrastat']], mod, 'data-itab');
   if (!emp || !e) return sub + '<div class="warn">Elige o crea una empresa.</div>';
+  if (mod === 'INTRASTAT') {
+    // Intrastat presentado, mes a mes: expediciones (exportaciones UE) e introducciones (importaciones UE), importe y masa neta
+    const ej = ejSel(), idx = crearIndice(e.presentadas || []), MES3 = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const cs = Array.from({ length: 12 }, (_, i) => casillasMes(idx, 'INTRASTAT', ej, i + 1));
+    const FIL = [['Expediciones (exportaciones UE) · importe', 'EXP'], ['Expediciones · masa neta (kg)', 'KGE'], ['Introducciones (importaciones UE) · importe', 'INT'], ['Introducciones · masa neta (kg)', 'KGI']];
+    const v = (x) => (typeof x === 'number' && Math.abs(x) >= 0.005 ? fmt(x) : '<span class="cero">-</span>');
+    const fila = ([t, k], i) => { const n = cs.map((c) => (c && typeof c[k] === 'number' ? c[k] : null)), s = r2n(n.reduce((a, b) => a + (b || 0), 0)); return `<tr class="${i === 2 ? 'sepfila' : ''}"><td>${esc(t)}</td>${n.map((x) => `<td class="n gi">${v(x)}</td>`).join('')}<td class="n gi ano">${v(s)}</td></tr>`; };
+    const hay = cs.some(Boolean);
+    return `${sub}<div class="card cens-aeat"><h3 style="margin-top:0">Intrastat · estadística de intercambio de bienes · ejercicio ${ej}</h3><p class="muted">Datos de las declaraciones Intrastat presentadas (PDF cargados en Presentadas), mes a mes.${hay ? '' : ' Todavía no hay ninguna presentada en este ejercicio.'}</p>
+      <div class="cens-wrap"><table class="dash-tab inf"><thead><tr><th>Concepto</th>${[...MES3, `Año ${ej}`].map((t) => `<th class="gi">${t}</th>`).join('')}</tr></thead><tbody>${FIL.map(fila).join('')}</tbody></table></div></div>`;
+  }
   const ej = ejSel(), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)));
   const ms = Array.from({ length: 12 }, (_, i) => `${ej}-${String(i + 1).padStart(2, '0')}`), g = (v) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '<span class="cero">-</span>' : fmt(v));
   const lin = ms.map((m) => (existentes.has(m) ? procesar(lineasDe(emp, [m])).lineas : null));
