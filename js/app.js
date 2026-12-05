@@ -1185,8 +1185,8 @@ function vPresentadas() {
     <label class="fld"><span>Nº justificante / NRC</span><input id="pJust"></label>
    </div><button class="btn p" id="pAdd">Añadir</button></div>
   <h3>Presentadas${S.empresa ? ' · ' + esc(S.empresa) : ''}</h3>
-  ${lista.length ? `<div class="scroll"><table class="t"><tr><th>Modelo</th><th>Periodo</th><th>Fecha</th><th>Resultado</th><th class="r">Importe</th><th>Justificante / NRC</th><th>PDF</th><th class="noprint"></th></tr>
-   ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="r">${fmt(p.importe || 0)}</td><td>${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</table></div>`
+  ${lista.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Fecha</th><th>Resultado</th><th>Importe</th><th>Justificante / NRC</th><th>PDF</th><th class="noprint"></th></tr></thead><tbody>
+   ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="n">${fmt(p.importe || 0)}</td><td class="c">${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</tbody></table></div>`
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
 // ---------- Administración (constantes) ----------
@@ -2068,7 +2068,25 @@ let tAj = 0;
 const guardarAj = (k, v) => { aj()[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} clearTimeout(tAj); tAj = setTimeout(() => guardar(), 500); };
 const leerAj = (k, def) => { const v = aj()[k]; if (v !== undefined) return v; try { const l = localStorage.getItem(k); if (l !== null) return JSON.parse(l); } catch {} return def; };
 let ajRef;
+// mes y año que figuran en el nombre de un archivo («… ABRIL 2026.pdf»); null si no están
+const MESES_ARCH = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+function perDeNombre(nombre) {
+  const n = String(nombre || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), a = /(?:^|\D)(20\d{2})(?:\D|$)/.exec(n), m = MESES_ARCH.findIndex((x) => new RegExp(`(^|[^a-z])${x}([^a-z]|$)`).test(n));
+  if (!a || m < 0) return null;
+  return { per: String(m === 9 ? 9 : m > 9 ? m : m + 1).padStart(2, '0'), ej: a[1] };
+}
+// Intrastat ya guardados sin periodo: se completa con el del nombre de su PDF
+function repararPeriodosIntrastat() {
+  let cambios = 0;
+  for (const e of Object.values(estado.empresas || {})) for (const p of e.presentadas || []) {
+    if (p.modelo !== 'INTRASTAT' || (p.per && p.ej)) continue;
+    const x = perDeNombre(p.pdfNombre); if (!x) continue;
+    p.per = p.per || x.per; p.ej = p.ej || x.ej; p.periodo = `${p.per}/${p.ej}`; cambios++;
+  }
+  if (cambios) guardar();
+}
 function cargarAjustes() {
+  repararPeriodosIntrastat();
   let migrado = false;
   for (const k of AJ_CLAVES) if (aj()[k] === undefined) { try { const l = localStorage.getItem(k); if (l !== null) { aj()[k] = JSON.parse(l); migrado = true; } } catch {} }
   if (migrado) guardar();
@@ -2858,6 +2876,8 @@ function enlazar() {
       await guardarPdf(id, f);
       copiaDoc({ empresa: destino, ej: L && L.devengo.ejercicio, tipo: 'PRESENTADAS', nombre: f.name }, f);
       const modelo = (L && L.registro.modelo) || (MODELOS_PRES.find((m) => new RegExp(`(^|[^0-9])${m}([^0-9]|$)`, 'i').test(f.name)) || '');
+      // si el PDF no trae el periodo (Intrastat), se toma del nombre del archivo: «… AGOSTO 2026.pdf» → 08/2026
+      if (L && !L.devengo.periodo && modelo === 'INTRASTAT') { const x = perDeNombre(f.name); if (x) { L.devengo.periodo = x.per; L.devengo.ejercicio ||= x.ej; } }
       const per = L ? [L.devengo.periodo, L.devengo.ejercicio].filter(Boolean).join('/') : '';
       const tipo = (L && L.registro.tipo) || '';
       const res = /DEVOLUCI/i.test(tipo) ? 'A devolver' : /NEGATIVA|SIN ACTIVIDAD|CERO/i.test(tipo) ? 'Negativa' : /COMPENSA/i.test(tipo) ? 'A compensar' : 'A ingresar';
