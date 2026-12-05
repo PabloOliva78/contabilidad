@@ -17,7 +17,7 @@ import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
 import { leerXlsxHojas } from './xlsx.js';
-import { crearM583592, poner as poner5, datos583, datos592, importar592 } from './m583592.js';
+import { crearM583592, poner as poner5, datos583, datos592, importar592, datosA22, importarA22, csvA22, pasarA22 } from './m583592.js';
 import { INTRA_COLS, INTRA_CFG0, MES_L, calcIntra, lineaIntra, filasIntra, filasDeTexto, sinRepetir, conciliarMes, oblIntrastat, fdmy, fechaIt } from './intrastat.js';
 import { leerSII, leerCsv, vigente, recalcular } from './sii.js?v=2';
 import { calcularPre303, CASILLAS, PERIODOS, mesesDe as mesesDePre } from './pre303.js?v=1';
@@ -1537,12 +1537,12 @@ function vPresentaciones() {
 }
 function vAutoliqPag(d) {
   if (['RES', 'PEND', 'PRES'].includes(S.modelo)) S.modelo = '111'; // esas pestañas están ahora en el bloque Presentaciones
-  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200'], ['583', 'Modelo 583'], ['592', 'Modelo 592']].sort((a, b) => Number(a[0]) - Number(b[0])), S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200'], ['583', 'Modelo 583'], ['592', 'Modelo 592'], ['A22', 'Modelo A22']].sort((a, b) => (Number(a[0]) || 9999) - (Number(b[0]) || 9999)), S.modelo, 'data-mod');
   if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
-  if (S.modelo === '583' || S.modelo === '592') {
+  if (S.modelo === '583' || S.modelo === '592' || S.modelo === 'A22') {
     const e = estado.empresas[S.empresa]; if (!e) return `<h2>Autoliquidaciones</h2>${tabs}<div class="warn">Elige o crea una empresa.</div>`;
     const ej = ejSel(), per592 = /^\d{4}-\d{2}$/.test(S.sel) ? S.sel.slice(5) : /^\d{4}-T(\d)$/.test(S.sel) ? S.sel.slice(6) + 'T' : '';
-    return `<h2>Autoliquidaciones</h2>${tabs}${S.modelo === '583' ? M5.m583(e, S.empresa, ej, (cta) => movsDe(S.empresa, cta)) : M5.m592(e, ej, per592)}`;
+    return `<h2>Autoliquidaciones</h2>${tabs}${S.modelo === '583' ? M5.m583(e, S.empresa, ej, (cta) => movsDe(S.empresa, cta)) : S.modelo === 'A22' ? M5.a22(e, ej) : M5.m592(e, ej, per592)}`;
   }
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
   return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
@@ -2570,6 +2570,15 @@ function enlazar() {
     const cargar592 = async (fs) => { const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importar592(await leerXlsxHojas(await f.arrayBuffer()), datos592(e2), f.name); toast(`${f.name}: ${r.nA} movimientos del libro registro AIC y ${r.nF} de fabricantes añadidos (sin duplicar)`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
     on('#m592Elegir', 'onclick', () => $('#m592File').click());
     on('#m592File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar592(fs); });
+    const cargarA22 = async (fs) => { const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importarA22(await leerXlsxHojas(await f.arrayBuffer()), datosA22(e2), f.name); toast(`${f.name}: ${r.nc} compras y ${r.nv} líneas de venta leídas`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
+    on('#a22Elegir', 'onclick', () => $('#a22File').click());
+    on('#a22File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarA22(fs); });
+    const dA = $('#dropA22'); if (dA) { dA.ondragover = (ev) => { ev.preventDefault(); dA.classList.add('over'); }; dA.ondragleave = () => dA.classList.remove('over'); dA.ondrop = (ev) => { ev.preventDefault(); dA.classList.remove('over'); cargarA22([...ev.dataTransfer.files]); }; }
+    on('#a22Add', 'onclick', () => guarda5((e2) => { const a = datosA22(e2); a.filas.push({ per: `${ejSel()}-`, fpres: '', motivo: '', kg: '', imp: '', estado: 'Pendiente', fdev: '', dev: '', obs: '' }); }));
+    on('#a22Quitar', 'onclick', () => guarda5((e2) => { datosA22(e2).src = { compras: [], ventas: [], archivos: [] }; }));
+    on('#a22Pasar', 'onclick', () => guarda5((e2) => pasarA22(datosA22(e2))));
+    document.querySelectorAll('[data-a22del]').forEach((a) => (a.onclick = () => guarda5((e2) => { datosA22(e2).filas.splice(+a.dataset.a22del, 1); })));
+    document.querySelectorAll('[data-a22csv]').forEach((b) => (b.onclick = () => { const e2 = e5(); if (!e2) return; const r = csvA22(datosA22(e2), b.dataset.a22csv, e2), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.texto], { type: 'text/csv' })); a.download = r.nombre; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }));
     const d5 = $('#dropM592'); if (d5) { d5.ondragover = (ev) => { ev.preventDefault(); d5.classList.add('over'); }; d5.ondragleave = () => d5.classList.remove('over'); d5.ondrop = (ev) => { ev.preventDefault(); d5.classList.remove('over'); cargar592([...ev.dataTransfer.files]); }; }
   }
   { // Intrastat
