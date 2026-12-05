@@ -548,7 +548,10 @@ function vPanel() {
     [['E', 'SII emitidas'], ['R', 'SII recibidas']].forEach(([s, n]) => {
       const cargados = siiDe(emp, s).flatMap(([, x]) => x.registros).filter((r) => Number(r.ej) === ej && mesesDePre(r.per).some((q) => meses.some((x) => +x.slice(5) === q))).length;
       if (cfg(n) !== 'Mensual' && !cargados) return;
-      imps.push(tarjeta('sii|siiTab|P', n, `<div class="dash-v">${cargados ? fmt(cargados).replace(/,00$/, '') : ''}</div><div class="dash-s">Registros del periodo</div><div class="dash-s">${cargados ? ok('Cargado') : nd('Sin cargar')}</div>`, cargados ? ' dash-verde' : ' dash-rojo'));
+      // importe total del IVA devengado (emitidas) o deducible (recibidas) del periodo elegido, según los libros del SII cargados
+      let iva = null;
+      if (cargados) { try { const per0 = meses.length === 1 ? String(mm).padStart(2, '0') : meses.length === 3 && mm % 3 === 0 ? `${mm / 3}T` : '0A', E0 = siiDe(emp, 'E').flatMap(([, x]) => x.registros), R0 = siiDe(emp, 'R').flatMap(([, x]) => x.registros), c0 = calcularPre303(E0, R0, String(ej), per0); iva = s === 'E' ? c0.totDev : c0.totDed; } catch { iva = null; } }
+      imps.push(tarjeta('sii|siiTab|P', n, `<div class="dash-v">${g(iva)}</div><div class="dash-s">${s === 'E' ? 'IVA devengado' : 'IVA deducible'}${cargados ? ` · ${cargados} registros` : ''}</div><div class="dash-s">${cargados ? ok('Cargado') : nd('Sin cargar')}</div>`, cargados ? ' dash-verde' : ' dash-rojo'));
     });
   }
   // 2) conciliaciones
