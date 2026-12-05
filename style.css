@@ -785,3 +785,7 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .resm.a-pildoras .mesb { border: 1px solid #153e66 !important; }
 
 .resm.a-pildoras table { border-spacing: 16px 14px; }
+
+/* Resúmenes: los modelos uno al lado del otro */
+.resfila { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; margin-bottom: 20px; }
+.resfila > .resm { flex: none; }
