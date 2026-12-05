@@ -1503,9 +1503,9 @@ function dibujarGlobos() {
   document.querySelectorAll('.resm .globo').forEach((g) => g.remove());
   // si los modelos de una fila no caben en el ancho disponible, se aprietan (menos espacio y letra más pequeña) antes de dejar que pasen a la fila siguiente
   document.querySelectorAll('.resfila').forEach((f) => {
-    f.classList.remove('apretado', 'apretado2'); const ch = [...f.children]; if (ch.length < 2) return;
+    f.classList.remove('apretado', 'apretado2', 'apretado3'); const ch = [...f.children]; if (ch.length < 2) return;
     const parte = () => new Set(ch.map((c) => c.offsetTop)).size > 1;
-    if (parte()) { f.classList.add('apretado'); if (parte()) f.classList.add('apretado2'); }
+    if (parte()) { f.classList.add('apretado'); if (parte()) { f.classList.add('apretado2'); if (parte()) f.classList.add('apretado3'); } }
   });
   document.querySelectorAll('.resm.a-pildoras').forEach((box) => {
     const tabla = box.querySelector('table'); if (!tabla) return;
@@ -1513,7 +1513,7 @@ function dibujarGlobos() {
     const cab = filas[1] ? [...filas[1].querySelectorAll('th.rc2')] : [];
     const meses = cuerpo.map((r) => r.querySelector('th.rl')).filter(Boolean), datos = cuerpo.flatMap((r) => [...r.querySelectorAll('td')]), totales = tot ? [...tot.querySelectorAll('td')] : [];
     [...meses, ...datos].forEach((c) => c.classList.add('mesb')); // cada píldora de mes y de datos, con su borde azul marino fino
-    const hs = parseFloat(getComputedStyle(tabla).borderSpacing) || 16, b0 = box.getBoundingClientRect(), pad = Math.max(2, Math.min(5, hs / 2 - 3)); // margen del globo según el hueco entre columnas
+    const hs = parseFloat(getComputedStyle(tabla).borderSpacing) || 16, b0 = box.getBoundingClientRect(), pad = Math.max(3, Math.min(8, hs / 2 - 4)); // margen del globo según el hueco entre columnas
     const globo = (els) => {
       if (!els.length) return; const rs = els.map((x) => x.getBoundingClientRect());
       const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top)), r2 = Math.max(...rs.map((r) => r.right)), b = Math.max(...rs.map((r) => r.bottom));
