@@ -1344,14 +1344,17 @@ function vRetenciones() {
   const meses = S.sel ? mesesDeSel(emp, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
   const nom = r2n(meses.map((m) => (estado.nominas || {})[`${emp}|${m}`]).filter(Boolean).reduce((s, r) => s + (tot(r, 'irpf') || 0), 0));
   const c111 = calcular111(d.lineas), c115 = calcular115(d.lineas), c123 = calcular123(d.lineas);
-  const filas = [['111', 'Rendimientos del trabajo (nóminas)', '', null, nom], ['111', 'Actividades profesionales (I.PR.GN, I.PR.PRA)', c111.n, c111.base, c111.ret], ['115', 'Arrendamientos de inmuebles urbanos (I.ALQ)', c115.n, c115.base, c115.ret], ['123', 'Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret]];
-  const resumen = filas.map(([m, t, n, b, r]) => `<tr data-go="autoliq|modelo|${m}"><td class="c">Modelo ${m}</td><td>${esc(t)}</td><td class="n">${n}</td><td class="n">${b === null ? '' : g(b)}</td><td class="n">${g(r)}</td></tr>`).join('');
-  const det = (tit, c) => (c.perceptores.length ? `<h3>${tit}</h3><div class="cens-wrap"><table class="dash-tab"><thead><tr><th>NIF</th><th>Perceptor</th><th>Base</th><th>Retención</th></tr></thead><tbody>${c.perceptores.map((q) => `<tr><td>${esc(q.nif)}</td><td>${esc(q.nombre)}</td><td class="n">${g(q.base)}</td><td class="n">${g(q.ret)}</td></tr>`).join('')}</tbody></table></div>` : '');
+  // un globo por cada retención (111, 115 y 123), cada uno con su resumen y el detalle de sus perceptores
+  const tabla = (cols, filas) => `<div class="cens-wrap"><table class="dash-tab"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table></div>`;
+  const percep = (c) => (c.perceptores.length ? `<h5>Perceptores</h5>${tabla(['NIF', 'Perceptor', 'Base', 'Retención'], c.perceptores.map((q) => `<tr><td>${esc(q.nif)}</td><td>${esc(q.nombre)}</td><td class="n">${g(q.base)}</td><td class="n">${g(q.ret)}</td></tr>`).join(''))}` : '');
+  const fila = (t, n, b, r) => `<tr><td>${esc(t)}</td><td class="n">${n}</td><td class="n">${b === null ? '' : g(b)}</td><td class="n">${g(r)}</td></tr>`;
+  const globo = (m, tit, filas, total, c) => `<section class="gret" data-go="autoliq|modelo|${m}"><h4>Modelo ${m} · ${esc(tit)}</h4>${tabla(['Concepto', 'Perceptores', 'Base', 'Retención'], filas + `<tr class="tot200"><td colspan="3">Total modelo ${m}</td><td class="n">${g(total)}</td></tr>`)}${c ? percep(c) : ''}</section>`;
   return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Retenciones practicadas · ${per}</h3>
-    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Modelo</th><th>Concepto</th><th>Perceptores</th><th>Base</th><th>Retención</th></tr></thead><tbody>${resumen}<tr class="tot200"><td colspan="4">Total retenciones practicadas</td><td class="n">${g(nom + c111.ret + c115.ret + c123.ret)}</td></tr></tbody></table></div>
-    ${det('Modelo 111 · profesionales', c111)}${det('Modelo 115 · arrendadores', c115)}${det('Modelo 123 · capital mobiliario', c123)}</div>`;
-}
-// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
+    ${globo('111', 'Trabajo y actividades profesionales', fila('Rendimientos del trabajo (nóminas)', '', null, nom) + fila('Actividades profesionales (I.PR.GN, I.PR.PRA)', c111.n, c111.base, c111.ret), nom + c111.ret, c111)}
+    ${globo('115', 'Arrendamientos', fila('Arrendamientos de inmuebles urbanos (I.ALQ)', c115.n, c115.base, c115.ret), c115.ret, c115)}
+    ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, c123)}
+    <p class="muted">Total retenciones practicadas: ${g(nom + c111.ret + c115.ret + c123.ret)}</p></div>`;
+}// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
 const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
 function vPresentaciones() {
   const tab = S.presTab || 'RES';

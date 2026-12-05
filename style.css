@@ -815,3 +815,8 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 
 /* Libros de IVA: periodo y año encima de los filtros */
 .libro-per { margin: 4px 0 6px; font-size: 15px; color: #153e66; }
+
+/* Retenciones practicadas: un globo con borde azul marino fino por cada modelo */
+.gret { border: 1px solid #153e66; border-radius: 18px; padding: 12px 16px 14px; margin: 14px 0; background: #fff; cursor: pointer; }
+.gret h4 { display: inline-block; margin: 0 0 10px; padding: 3px 18px; border: 1px solid #153e66; border-radius: 50px; background: #FFFFCC; color: #153e66; font-size: 14px; }
+.gret h5 { margin: 12px 0 6px; font-size: 13px; color: #153e66; }
