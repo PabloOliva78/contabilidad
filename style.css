@@ -657,3 +657,13 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 
 .cens-aeat .cens-wrap table.dash-tab { width: 100%; }
 .cens-aeat .cens-wrap table.dash-tab td:nth-child(2) { text-align: left; }
+
+/* Tablas de la información de la AEAT con el estilo de la ficha: celdas redondeadas de borde azul claro y cabeceras como las etiquetas de los campos */
+.cens-aeat table.dash-tab { border-collapse: separate; border-spacing: 0 6px; }
+.cens-aeat table.dash-tab th { background: transparent; border: 0; padding: 0 6px 0; font-size: 12px; color: var(--tinta); text-align: left; }
+.cens-aeat table.dash-tab td { background: #fff; border: 0; border-top: 1px solid #a9d3ee; border-bottom: 1px solid #a9d3ee; padding: 6px 10px; font-size: 14px; }
+.cens-aeat table.dash-tab td:first-child { border-left: 1px solid #a9d3ee; border-radius: 12px 0 0 12px; }
+.cens-aeat table.dash-tab td:last-child { border-right: 1px solid #a9d3ee; border-radius: 0 12px 12px 0; }
+.cens-aeat table.dash-tab tr.cens-sec td { background: transparent; border: 0; border-radius: 0; padding: 8px 0 0; font-size: 13px; }.cens-aeat table.dash-tab { border-spacing: 8px 6px; }
+.cens-aeat table.dash-tab td, .cens-aeat table.dash-tab td:first-child, .cens-aeat table.dash-tab td:last-child { border: 1px solid #a9d3ee; border-radius: 12px; }
+.cens-aeat table.dash-tab tr.cens-sec td { border: 0; border-radius: 0; }
