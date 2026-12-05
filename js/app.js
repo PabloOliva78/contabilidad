@@ -1489,7 +1489,7 @@ function vIntrastat(emp, e, ej, soloConc) {
     <div class="card cens-aeat"><h3 style="margin-top:0">Exportación Intrastat (formato AEAT .txt)</h3>${exp}</div>`;
 }
 // ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
-const CF_TABS = [['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
+const CF_TABS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
 const CC_TABS = [['ss', 'Seguridad Social'], ['cruce', 'Cruce facturas del grupo']];
 const pilC = { ok: '<span class="d-ok">✓</span>', ko: '<span class="d-ko">✖</span>', aviso: '<span class="muted">●</span>', nd: '<span class="muted">○</span>' };
 function filasCalcPres(modelo, ej) {
@@ -1563,6 +1563,8 @@ function vConc200(ej) {
     <p class="muted">Calculado = el mismo cálculo de «Autoliquidaciones › Modelo 200» con el balance de cierre del ejercicio del impuesto. Presentado = las casillas del PDF del 200 cargado allí (o el importe de Presentaciones). El 200 de ${y} se presenta en ${ej}. Cuadra si las diferencias son de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
 }
 function vConcModelo(modelo, ej) {
+  if (['111', '115', '123'].includes(modelo)) return vConcRet(modelo, ej);
+  if (modelo === '303') return vConc303(ej);
   if (modelo === '202') return vConc202(ej);
   if (modelo === '200') return vConc200(ej);
   const { out, f } = filasCalcPres(modelo, ej), k = (x) => out.filter((r) => r.est[0] === x).length;
@@ -1573,8 +1575,67 @@ function vConcModelo(modelo, ej) {
     ${out.map((r) => `<tr><td>${esc(r.emp)}</td><td class="c">${r.per} ${ej}</td><td class="n">${f(r.calc)}</td><td class="n">${f(r.pres)}</td><td class="n">${f(r.dif)}</td><td class="c">${pilC[r.est[0]]}</td><td>${esc(r.est[1])}</td></tr>`).join('') || `<tr><td colspan="7" class="c muted">Sin periodos del ${modelo} en ${ej}: cálculos de «Autoliquidaciones › Modelo ${modelo}» ni presentaciones cargadas.</td></tr>`}</tbody></table></div>
     <p class="muted">Calculado = el mismo cálculo de la pestaña «Modelo ${modelo}» de Autoliquidaciones. Presentado = el importe del ${modelo} cargado en Presentaciones. Cuadra si la diferencia es de 1 € o menos. Solo lee: no cambia ningún dato.</p></div>`;
 }
+// periodos de conciliación de una empresa: trimestres si lo presentado es trimestral (o la empresa es PYME); si no, meses
+function perConc(e, modelo, ej) {
+  const ps = (e.presentadas || []).filter((p) => p.modelo === modelo && ejPer(p).ej === String(ej)).map((p) => String(ejPer(p).per).toUpperCase());
+  const T = ps.some((x) => /^[1-4]T$/.test(x)) ? true : ps.some((x) => /^\d\d$/.test(x)) ? false : e.tipo === 'PYME';
+  return T ? [1, 2, 3, 4].map((q) => ({ per: q + 'T', txt: ['1T · enero-marzo', '2T · abril-junio', '3T · julio-septiembre', '4T · octubre-diciembre'][q - 1], ms: [3 * q - 2, 3 * q - 1, 3 * q], fin: 3 * q }))
+    : MESES.map((m, i) => ({ per: String(i + 1).padStart(2, '0'), txt: m.charAt(0).toUpperCase() + m.slice(1), ms: [i + 1], fin: i + 1 }));
+}
+const celdaDif = (d) => `<td class="n" style="font-weight:700;${Math.abs(d) <= 0.2 ? 'color:#0a6' : 'color:#a4161a;background:#fde7e7'}">${fmt(d)}</td>`;
+// 111 / 115 / 123: lo presentado (casillas del PDF) frente a la contabilidad (libros de IVA y nóminas), periodo a periodo
+function vConcRet(modelo, ej) {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const idx = crearIndice(e.presentadas || []), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m))), P = perConc(e, modelo, ej);
+  const g = (c, ...k) => { if (!c) return 0; return k.reduce((s, x) => s + (typeof c[x] === 'number' ? c[x] : 0), 0); };
+  const grupos = modelo === '111' ? [['Rendimientos del trabajo · base', '02', '05', 'nb'], ['Rendimientos del trabajo · retención', '03', '06', 'nr'], ['Actividades profesionales · base', '08', null, 'pb'], ['Actividades profesionales · retención', '09', null, 'pr']]
+    : modelo === '115' ? [['Alquileres · base', '02', null, 'b'], ['Alquileres · retención', '03', null, 'r']] : [['Capital mobiliario · base', '06', null, 'b'], ['Capital mobiliario · retención', '09', null, 'r']];
+  const filas = P.map((p) => {
+    const c = casillasMes(idx, modelo, ej, p.fin), ms = p.ms.map((m) => `${ej}-${String(m).padStart(2, '0')}`).filter((m) => existentes.has(m)), k = {};
+    let L = []; try { if (ms.length) L = procesar(lineasDe(emp, ms)).lineas; } catch { /* sin libros */ }
+    const nom = p.ms.map((m) => (estado.nominas || {})[`${emp}|${ej}-${String(m).padStart(2, '0')}`]).filter(Boolean);
+    if (modelo === '111') { const pr = calcular111(L); k.nb = r2n(nom.reduce((s, r) => s + (tot(r, 'dev') || 0), 0)); k.nr = r2n(nom.reduce((s, r) => s + (tot(r, 'irpf') || 0), 0)); k.pb = pr.base; k.pr = pr.ret; }
+    else { const r = modelo === '115' ? calcular115(L) : calcular123(L); k.b = r.base; k.r = r.ret; }
+    return { p, c, k, hay: !!c || ms.length > 0 || nom.length > 0 };
+  });
+  const T = grupos.map(([, a, b, key]) => ({ pres: r2n(filas.reduce((s, f) => s + g(f.c, a, ...(b ? [b] : [])), 0)), cont: r2n(filas.reduce((s, f) => s + (f.k[key] || 0), 0)) }));
+  const okT = T.every((t) => Math.abs(t.pres - t.cont) <= 0.2), hayAlgo = filas.some((f) => f.hay);
+  const cab1 = grupos.map(([t]) => `<th colspan="3">${t}</th>`).join(''), cab2 = grupos.map(() => '<th>Modelo ' + modelo + '</th><th>Contabilidad</th><th>Diferencia</th>').join('');
+  const cuerpo = filas.map((f) => `<tr><td>${f.p.txt}</td>${grupos.map(([, a, b, key]) => { const pv = r2n(g(f.c, a, ...(b ? [b] : []))), kv = r2n(f.k[key] || 0); return `<td class="n">${f.c || f.hay ? fmt(pv) : '—'}</td><td class="n">${f.hay ? fmt(kv) : '—'}</td>${celdaDif(r2n(pv - kv))}`; }).join('')}</tr>`).join('');
+  const tt = `<tr class="tot200"><td>Total ${ej}</td>${T.map((t) => `<td class="n">${fmt(t.pres)}</td><td class="n">${fmt(t.cont)}</td>${celdaDif(r2n(t.pres - t.cont))}`).join('')}</tr>`;
+  const nota = { 111: 'Nóminas del módulo Nóminas (total devengado y retención IRPF de cada mes) y retenciones profesionales del libro de soportado (códigos I.PR.*).', 115: 'Retenciones de alquileres del libro de soportado (código I.ALQ).', 123: 'Dividendos e intereses del libro de soportado (códigos I.DV y I.INT).' }[modelo];
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación modelo ${modelo} · bases y retenciones frente a la contabilidad · ${ej} · ${esc(emp)}${hayAlgo ? ` <span class="${okT ? 'd-ok' : 'd-ko'}">${okT ? '✓ Cuadra' : '✕ Descuadre'}</span>` : ''}</h3>
+    <p class="muted">Compara lo declarado en el modelo ${modelo} (presentaciones cargadas) con la contabilidad. ${nota} Cuadra por el total del ejercicio con un margen de ±0,20 €. Solo lee: no cambia ningún dato.</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th rowspan="2">Periodo</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${cuerpo}${tt}</tbody></table></div></div>`;
+}
+// 303: lo declarado en el SII (emitidas y recibidas) frente a los libros de IVA, periodo a periodo
+function vConc303(ej) {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const idx = crearIndice(e.presentadas || []), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m))), P = perConc(e, '303', ej);
+  const SE = siiDe(emp, 'E').flatMap(([, x]) => x.registros), SR = siiDe(emp, 'R').flatMap(([, x]) => x.registros);
+  const filas = P.map((p) => {
+    const ms = p.ms.map((m) => `${ej}-${String(m).padStart(2, '0')}`).filter((m) => existentes.has(m)); let lib = null, sii = null;
+    try { if (ms.length) lib = calcular303(procesar(lineasDe(emp, ms)).lineas).c; } catch { /* sin libros */ }
+    try { if (SE.length || SR.length) { const c0 = calcularPre303(SE, SR, String(ej), p.per); sii = { dev: c0.totDev, ded: c0.totDed }; } } catch { /* sin SII */ }
+    const c = casillasMes(idx, '303', ej, p.fin);
+    return { p, lib, sii, pres: c ? { dev: c['27'], ded: c['45'] } : null };
+  });
+  const v = (x) => (typeof x === 'number' ? x : null), f = (x) => (x === null ? '—' : fmt(x));
+  const bloque = (tit, key, ck) => {
+    const rows = filas.map((r) => { const a = r.pres ? v(r.pres[key]) : null, b = r.sii ? v(r.sii[key]) : null, l = r.lib ? v(r.lib[ck]) : null, d = b !== null && l !== null ? r2n(b - l) : null;
+      return `<tr><td>${r.p.txt}</td><td class="n">${f(a)}</td><td class="n">${f(b)}</td><td class="n">${f(l)}</td>${d === null ? '<td class="n">—</td>' : celdaDif(d)}</tr>`; }).join('');
+    const sum = (fn) => { const xs = filas.map(fn).filter((x) => x !== null); return xs.length ? r2n(xs.reduce((s, x) => s + x, 0)) : null; };
+    const tA = sum((r) => (r.pres ? v(r.pres[key]) : null)), tB = sum((r) => (r.sii ? v(r.sii[key]) : null)), tL = sum((r) => (r.lib ? v(r.lib[ck]) : null)), tD = tB !== null && tL !== null ? r2n(tB - tL) : null;
+    return `<h4 style="margin:12px 0 4px">${tit}${tD === null ? '' : ` <span class="${Math.abs(tD) <= 0.2 ? 'd-ok' : 'd-ko'}">${Math.abs(tD) <= 0.2 ? '✓ Cuadra' : '✕ Descuadre'}</span>`}</h4><div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Periodo</th><th>Modelo 303 presentado</th><th>SII</th><th>Libros de IVA</th><th>Dif. SII − libros</th></tr></thead><tbody>${rows}<tr class="tot200"><td>Total ${ej}</td><td class="n">${f(tA)}</td><td class="n">${f(tB)}</td><td class="n">${f(tL)}</td>${tD === null ? '<td class="n">—</td>' : celdaDif(tD)}</tr></tbody></table></div>`;
+  };
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación modelo 303 · SII frente a contabilidad · ${ej} · ${esc(emp)}</h3>
+    <p class="muted">Cuota del IVA devengado (casilla 27) y deducible (casilla 45): lo presentado en el 303, lo que dicen los libros del SII cargados y lo que dicen los libros de IVA. Cuadra con un margen de ±0,20 € por el total del ejercicio. Solo lee: no cambia ningún dato.</p>
+    ${bloque('IVA repercutido · facturas emitidas', 'dev', '27')}${bloque('IVA soportado · facturas recibidas', 'ded', '45')}</div>`;
+}
 function vConcFiscales() {
-  const tab = S.cfisTab || '200', ej = +ejSel(), emp = S.empresa, e = estado.empresas[emp];
+  const tab = S.cfisTab || '111', ej = +ejSel(), emp = S.empresa, e = estado.empresas[emp];
   const cab = `<h2>Conciliaciones · Fiscales</h2>${pestañas('cfis', CF_TABS, tab, 'data-cft')}`;
   if (tab === '349') return cab + (e ? vIntrastat(emp, e, ej, true) : '<div class="warn">Elige o crea una empresa.</div>');
   return cab + vConcModelo(tab, ej);
