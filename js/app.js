@@ -3010,11 +3010,16 @@ function enlazar() {
   // Resúmenes: al pulsar un importe se abre el PDF de la presentación (o se vincula si aún no lo tengo)
   const abrirPdf = async (p) => {
     const w = window.open('', '_blank');
-    let b = await leerPdf(p.pdf);
-    // si no está en este navegador pero hay un destino (OneDrive / Supabase), se busca allí
-    // (el ejercicio de la carpeta es el que traía el PDF al guardarlo; si no traía ninguno, la carpeta es SIN_EJERCICIO, y el periodo se pudo completar después con el nombre del archivo)
-    if (!b && AL.activo()) for (const ejx of [...new Set([p.ej, '', (perDeNombre(p.pdfNombre) || {}).ej])]) { try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: ejx, tipo: 'PRESENTADAS', nombre: p.pdfNombre || '' })); } catch {} if (b) break; }
-    if (!b) { if (w) w.close(); toast('No se encuentra el PDF en este navegador ni en el destino'); return; }
+    let b = await leerPdf(p.pdf), fallo = '', probadas = [];
+    // 2) la copia que pudo quedar en este navegador de antes de usar un destino (con destino activo, leerPdf no la mira)
+    if (!b && p.pdf) { try { b = await pdfLocal(p.pdf); } catch { /* sin copia local */ } }
+    // 3) el destino (OneDrive / Supabase / servidor): carpeta del ejercicio que traía el PDF al guardarlo, SIN_EJERCICIO si no traía ninguno, y el que figura en el nombre del archivo
+    if (!b && AL.activo()) for (const ejx of [...new Set([p.ej, '', (perDeNombre(p.pdfNombre) || {}).ej])]) {
+      const ruta = AL.rutaDoc({ empresa: S.empresa, ej: ejx, tipo: 'PRESENTADAS', nombre: p.pdfNombre || '' }); probadas.push(ruta);
+      try { b = await AL.leerDoc(ruta); } catch (err) { fallo = err.message; }
+      if (b) break;
+    }
+    if (!b) { if (w) w.close(); toast(`No se encuentra el PDF. ${AL.activo() ? `Destino (${AL.cfg.modo}): ${fallo || 'no está en ' + probadas.join(' ni en ')}` : 'No hay destino activo y no está en este navegador.'}`); return; }
     const url = URL.createObjectURL(b);
     if (w) w.location = url; else window.open(url, '_blank');
   };
