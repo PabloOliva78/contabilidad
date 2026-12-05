@@ -775,4 +775,9 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .dash-c { box-sizing: border-box; width: 210px; height: 128px; overflow: hidden; }
 
 /* Resúmenes · Píldoras: un globo con borde azul marino fino que engloba todos los meses */
-.resm.a-pildoras tbody.meses { outline: 1px solid #153e66; outline-offset: 2px; border-radius: 18px; }
+.resm.a-pildoras tbody.meses { outline: 0; }
+
+/* Resúmenes · Píldoras: globos finos y esquina vacía */
+.resm.a-pildoras { position: relative; }
+.resm.a-pildoras .globo { position: absolute; border: 1px solid #153e66; border-radius: 18px; pointer-events: none; box-sizing: border-box; }
+.resm.a-pildoras tbody:first-of-type tr:nth-child(-n+2) th.rl { visibility: hidden; }

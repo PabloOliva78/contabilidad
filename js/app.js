@@ -1498,7 +1498,26 @@ function contar(el, destino, txt) {
     if (k < 1) requestAnimationFrame(p);
   })(s);
 }
+// Resúmenes · Píldoras: globos de borde azul marino fino que engloban por separado la fila de cabeceras, la columna de meses, los datos y la fila del total
+function dibujarGlobos() {
+  document.querySelectorAll('.resm .globo').forEach((g) => g.remove());
+  document.querySelectorAll('.resm.a-pildoras').forEach((box) => {
+    const tabla = box.querySelector('table'); if (!tabla) return;
+    const filas = [...tabla.rows], tot = filas.find((r) => r.classList.contains('tt')), cuerpo = filas.slice(2).filter((r) => r !== tot);
+    const cab = filas[1] ? [...filas[1].querySelectorAll('th.rc2')] : [];
+    const meses = cuerpo.map((r) => r.querySelector('th.rl')).filter(Boolean), datos = cuerpo.flatMap((r) => [...r.querySelectorAll('td')]), totales = tot ? [...tot.querySelectorAll('td')] : [];
+    const b0 = box.getBoundingClientRect(), pad = 4;
+    const globo = (els) => {
+      if (!els.length) return; const rs = els.map((x) => x.getBoundingClientRect());
+      const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top)), r2 = Math.max(...rs.map((r) => r.right)), b = Math.max(...rs.map((r) => r.bottom));
+      const d = document.createElement('div'); d.className = 'globo';
+      d.style.cssText = `left:${l - b0.left - pad}px;top:${t - b0.top - pad}px;width:${r2 - l + pad * 2}px;height:${b - t + pad * 2}px`; box.appendChild(d);
+    };
+    globo(cab); globo(meses); globo(datos); globo(totales);
+  });
+}
 function postRender() {
+  requestAnimationFrame(dibujarGlobos); if (document.fonts && document.fonts.ready) document.fonts.ready.then(dibujarGlobos);
   setTimeout(avisoEmergente, 400);
   const clave = [S.vista, S.modelo, S.libro, S.sel, S.empresa].join('|');
   const cambio = clave !== claveVista;
