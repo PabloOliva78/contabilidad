@@ -240,9 +240,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'sii', 'ctas'], ss: ['ss'], adm: ['empresa', 'admin'] };
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'sii', 'ctas'], ss: ['ss'], adm: ['empresa', 'admin'] };
 const moduloDe = (v) => (v === 'ss' ? 'ss' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -605,7 +605,7 @@ function vPanel() {
   const siiTxt = [];
   [['E', 'SII emitidas'], ['R', 'SII recibidas']].forEach(([s, n]) => { const c = siiN(s); if (c) siiTxt.push(ok(`${n}: cargado (${c} registros)`)); else if (siiDe(emp, s).length) pend.push({ mod: n, per: `${String(mm).padStart(2, '0')}/${ej}`, imp: null }); });
   const liq = (siiTxt.length ? `<p class="dash-s">${siiTxt.join(' &nbsp; ')}</p>` : '')
-    + (pend.length ? `<table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Importe</th></tr></thead><tbody>${pend.map((f) => `<tr data-go="autoliq"><td class="c">${/^\d+$/.test(f.mod) ? 'Modelo ' + esc(f.mod) : esc(f.mod)}</td><td class="c">${esc(f.per)}</td><td class="n">${g(f.imp)}</td></tr>`).join('')}</tbody></table><p class="hint">${pend.length} liquidación(es) sin presentar en el periodo.</p>` : (e.presentadas || []).length ? `<p>${ok('Todas las liquidaciones del periodo están presentadas')}</p>` : '<p class="hint">Todavía no hay autoliquidaciones presentadas cargadas (Autoliquidaciones): sin ellas no se sabe qué falta.</p>');
+    + (pend.length ? `<table class="dash-tab"><thead><tr><th>Modelo</th><th>Periodo</th><th>Importe</th></tr></thead><tbody>${pend.map((f) => `<tr data-go="pres|presTab|PEND"><td class="c">${/^\d+$/.test(f.mod) ? 'Modelo ' + esc(f.mod) : esc(f.mod)}</td><td class="c">${esc(f.per)}</td><td class="n">${g(f.imp)}</td></tr>`).join('')}</tbody></table><p class="hint">${pend.length} liquidación(es) sin presentar en el periodo.</p>` : (e.presentadas || []).length ? `<p>${ok('Todas las liquidaciones del periodo están presentadas')}</p>` : '<p class="hint">Todavía no hay autoliquidaciones presentadas cargadas (Autoliquidaciones): sin ellas no se sabe qué falta.</p>');
   // 5) tareas de fin de mes (algunas se marcan solas al detectar los datos; todas se pueden marcar a mano)
   const man = ((e.tareasMes || {})[ym]) || {};
   const auto = { libros: !!L, mayor: movsDe(emp, '4760.01').some((q) => String(q.fecha).slice(0, 7) === ym) || Object.values((estado.mayor || {})[emp] || {}).some((q) => String(q.f).slice(0, 7) === ym), nomina: nomR.length > 0, sii: siiN('E') + siiN('R') > 0, conc: conc.length > 0 && nMal === 0 && conc.some((c) => c.includes('d-ok')), ctas: filasC.length > 0 && !filasC.some((f) => f.includes('d-ko')), pres: pend.length === 0 && (e.presentadas || []).length > 0 };
@@ -1324,11 +1324,15 @@ function vAdmin() {
   const emp = S.empresa, tab = S.admTab || 'cal';
   return `<h2>Administración${emp ? ' · ' + esc(emp) : ''}</h2>${pestañas('admin', ADM_TABS, tab, 'data-adm')}${tab === 'cal' ? vCalendario() : ''}`;
 }
+// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
+const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
+function vPresentaciones() {
+  const tab = S.presTab || 'RES';
+  return `<h2>Presentaciones${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('pres', PRES_TABS, tab, 'data-ptab')}${tab === 'PEND' ? vPendiente() : tab === 'PRES' ? vPresentadas() : vResumenes()}`;
+}
 function vAutoliqPag(d) {
-  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])).concat([['RES', 'Resúmenes'], ['PEND', 'Pendiente presentación'], ['PRES', 'Presentadas']]), S.modelo, 'data-mod');
-  if (S.modelo === 'PEND') return `<h2>Autoliquidaciones</h2>${tabs}${vPendiente()}`;
-  if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
-  if (S.modelo === 'RES') return `<h2>Autoliquidaciones</h2>${tabs}${vResumenes()}`;
+  if (['RES', 'PEND', 'PRES'].includes(S.modelo)) S.modelo = '111'; // esas pestañas están ahora en el bloque Presentaciones
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])), S.modelo, 'data-mod');
   if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
   return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
@@ -1692,6 +1696,7 @@ function render() {
   else if (S.vista === 'ctas') { const t = S.empTab; S.empTab = 'cta'; cuerpo = vEmpresaPag(); S.empTab = t; } // bloque propio: la misma pantalla de cuentas contables, sin las pestañas de Empresa
   else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
   else if (S.vista === 'admin') cuerpo = vAdmin();
+  else if (S.vista === 'pres') cuerpo = vPresentaciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
   if (estadoCarga.fallo) cuerpo = `<div class="warn noprint">No se pudieron leer los datos del destino: ${esc(estadoCarga.fallo)}. Revisa <a class="lnk" data-v="almacen">Empresa › Almacenamiento</a>; mientras tanto no se guardará nada para no pisar los datos del destino.</div>` + cuerpo;
@@ -2128,7 +2133,7 @@ function enlazar() {
   on('#selEmp', 'onchange', (e) => { S.empresa = e.target.value; S.sel = ''; S.vista = 'panel'; render(); }); // al elegir una empresa se ve su panel
   A.querySelectorAll('[data-go]').forEach((el) => (el.onclick = () => {
     const [v, k, val] = el.dataset.go.split('|'); S.vista = v; S.cas = '';
-    if (k === 'ssTab') S.ssTab = val; else if (k === 'siiTab') S.siiTab = val; else if (k === 'ctaSel') S.ctaSel = val; else if (k === 'modelo') S.modelo = val;
+    if (k === 'ssTab') S.ssTab = val; else if (k === 'siiTab') S.siiTab = val; else if (k === 'ctaSel') S.ctaSel = val; else if (k === 'modelo') S.modelo = val; else if (k === 'presTab') S.presTab = val;
     render();
   }));
   A.querySelectorAll('[data-tarea]').forEach((c) => (c.onchange = async () => { const [id, ym] = c.dataset.tarea.split('|'), e = estado.empresas[S.empresa]; if (!e) return; (((e.tareasMes ||= {})[ym]) ||= {})[id] = c.checked; await guardar(); render(); }));
@@ -2314,7 +2319,8 @@ function enlazar() {
   on('#calFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarCalAeat(fs); });
   const dc = $('#dropCal');
   if (dc) { dc.ondragover = (ev) => { ev.preventDefault(); dc.classList.add('over'); }; dc.ondragleave = () => dc.classList.remove('over'); dc.ondrop = (ev) => { ev.preventDefault(); dc.classList.remove('over'); cargarCalAeat([...ev.dataTransfer.files]); }; }
-  document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
+  document.querySelectorAll('[data-caldel]').forEach((a) => (a.onclick = async () => { delete (estado.calAeat || {})[ejSel()]; await guardar(); render(); }));  document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
+  document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
   document.querySelectorAll('[data-calmes]').forEach((a) => (a.onclick = () => { S.calMes = +a.dataset.calmes; render(); }));
   document.querySelectorAll('[data-modulo]').forEach((a) => (a.onclick = () => { const m = a.dataset.modulo; S.vista = (S.lastV || {})[m] || MOD_BLOQUES[m][0]; render(); }));
   on('#isElegir', 'onclick', () => $('#isFile').click());
