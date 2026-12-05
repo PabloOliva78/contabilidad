@@ -1203,7 +1203,8 @@ function f202(e, ej, per, cu, is) {
   const L = (t, b = false) => `<div class="lb">${b ? `<b>${t}</b>` : t}</div>`, E = '<div></div>', H = (t) => `<div class="hh">${t}</div>`;
   const rc = resultadoContable(cu), tipo = (pnum(is.tipo) ?? 25) / 100, cifra = rc.cifra;
   const grande = e.grande === 'Sí' || cifra >= 10e6, pct = porcentaje403(tipo, grande);
-  const metodo = /40\.2/.test(e.pagoFrac || '') ? 'cuota' : 'base';
+  // Gran empresa → modalidad del art. 40.3 (sobre la base); pyme → art. 40.2 (sobre la cuota). Si no consta, vale lo marcado en Datos censales
+  const metodo = e.grande === 'Sí' ? 'base' : e.grande === 'No' ? 'cuota' : /40\.2/.test(e.pagoFrac || '') ? 'cuota' : grande ? 'base' : 'cuota';
   const pres = (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej)));
   const ord = { '1P': 1, '2P': 2, '3P': 3 }, antes = r(pres.filter((p) => (ord[String(p.periodo).slice(0, 2)] || 9) < (ord[per] || 4)).reduce((a, p) => a + (p.importe || 0), 0));
   const c04 = V('04', rc.resultado), c05 = V('05', rc.impuesto > 0 ? rc.impuesto : 0), c06 = V('06', rc.impuesto < 0 ? -rc.impuesto : 0), c37 = V('37', 0), c07 = V('07', 0), c08 = V('08', 0);
