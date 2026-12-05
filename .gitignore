@@ -11,3 +11,5 @@ servidor-local/auditoria.log
 servidor-local/roles.json
 
 movimientos-*.json
+
+tmp-lectura/
