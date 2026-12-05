@@ -945,20 +945,7 @@ function vEmpresaPag() {
     ${nota}`;
   }
   if (['act', 'sit', 'soc', 'obl', 'rep'].includes(S.empTab)) return `${cab}${vCensoAeat(e, S.empTab)}`;
-  if (S.empTab === 'cen') return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">${TIT_AEAT.censo} · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>${DROP_AEAT}<div class="fich">
-    ${campo('domFiscal', 'Domicilio fiscal', 'Si es distinto de la dirección')}${campo('delegacion', 'Delegación / Administración AEAT')}
-    ${campo('fAltaCensal', 'Fecha de alta censal', '', 'date')}${campo('fCierre', 'Cierre del ejercicio', 'p. ej. 31/12')}
-    ${campo('iae', 'Epígrafe IAE')}${campo('cnae', 'CNAE')}
-    ${lista('regIva', 'Régimen de IVA', ['General', 'Simplificado', 'Recargo de equivalencia', 'Criterio de caja', 'Grupo de entidades'])}
-    ${lista('periodoIva', 'Periodicidad de IVA (303)', ['Mensual', 'Trimestral'])}
-    ${lista('sii', 'Suministro Inmediato de Información (SII)', ['Sí', 'No'])}
-    ${lista('redeme', 'Devolución mensual (REDEME)', ['Sí', 'No'])}
-    ${lista('roi', 'Registro de Operadores Intracomunitarios (ROI)', ['Alta', 'No inscrita'])}
-    ${lista('grande', 'Gran empresa (AEAT)', ['Sí', 'No'])}
-    ${lista('regIs', 'Régimen del Impuesto sobre Sociedades', ['General', 'Entidad de reducida dimensión (ERD)', 'Consolidación fiscal', 'Otro'])}
-    ${lista('pagoFrac', 'Pago fraccionado (202)', ['Art. 40.2 (cuota)', 'Art. 40.3 (base)'])}
-    ${extrasCenso(e)}
-   </div>${nota}</div>`;
+  if (S.empTab === 'cen') return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">${TIT_AEAT.censo} · consulta de la AEAT${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>${DROP_AEAT}${vCensoTabla(e)}${nota}</div>`;
   if (S.empTab === 'reg') return `${cab}<div class="card"><div class="fich">
     ${campo('regMercantil', 'Registro Mercantil de', 'Provincia')}${campo('fConst', 'Fecha de constitución', '', 'date')}
     ${campo('tomo', 'Tomo')}${campo('libro', 'Libro')}${campo('folio', 'Folio')}${campo('hoja', 'Hoja')}${campo('inscripcion', 'Inscripción')}
@@ -1036,6 +1023,24 @@ function extrasCenso(e) {
   return [f('Fecha de constitución', feES(c.constitucion)), f('Obligado a notificaciones electrónicas', c.notificaciones), f('Suscrito voluntariamente a notificaciones', c.suscrito),
     f('SII · fecha de situación', c.sii_tabla?.fecha), f('SII · obligación mensual IVA', c.sii_tabla?.obligacion), f('SII · fecha alta efectiva', c.sii_tabla?.alta), f('SII · fecha baja efectiva', c.sii_tabla?.baja),
     f('Referencia catastral', c.fiscal?.refCatastral), ...d(c.fiscal, 'Domicilio fiscal'), f('Domicilio social', c.social?.direccion), ...d(c.social, 'Domicilio social')].join('');
+}
+// Datos censales con la disposición de las demás pestañas de la AEAT: tabla de concepto y valor, por bloques; lo editable es un control dentro de su celda y lo que viene del PDF va en solo lectura
+function vCensoTabla(e) {
+  const ci = (k, ph, tipo) => `<input ${tipo ? `type="${tipo}"` : ''} data-st="emp" data-k="${k}" value="${esc(e[k] || '')}" placeholder="${ph || ''}">`;
+  const cl = (k, ops) => `<select data-st="emp" data-k="${k}"><option value="">— elegir —</option>${ops.map((o) => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const fila = (t, ctl) => `<tr><th>${t}</th><td class="cv">${ctl}</td></tr>`;
+  const ro = (t, v) => fila(t, `<input readonly value="${esc(v ?? '')}">`);
+  const sec = (t) => `<tr class="cens-sec"><td colspan="2">${t}</td></tr>`;
+  const c = e.aeat?.censo, d = (x = {}, p) => [ro(`${p} · tipo vía`, x.tipoVia), ro(`${p} · nombre vía`, x.nombreVia), ro(`${p} · tipo de número`, x.tipoNumero), ro(`${p} · número`, x.numero), ro(`${p} · complemento`, x.complemento), ro(`${p} · código postal`, x.cp), ro(`${p} · municipio`, x.municipio), ro(`${p} · provincia`, x.provincia)].join('');
+  const base = [fila('Domicilio fiscal', ci('domFiscal', 'Si es distinto de la dirección')), fila('Delegación / Administración AEAT', ci('delegacion')), fila('Fecha de alta censal', ci('fAltaCensal', '', 'date')), fila('Cierre del ejercicio', ci('fCierre', 'p. ej. 31/12')),
+    fila('Epígrafe IAE', ci('iae')), fila('CNAE', ci('cnae')), fila('Régimen de IVA', cl('regIva', ['General', 'Simplificado', 'Recargo de equivalencia', 'Criterio de caja', 'Grupo de entidades'])),
+    fila('Periodicidad de IVA (303)', cl('periodoIva', ['Mensual', 'Trimestral'])), fila('Suministro Inmediato de Información (SII)', cl('sii', ['Sí', 'No'])), fila('Devolución mensual (REDEME)', cl('redeme', ['Sí', 'No'])),
+    fila('Registro de Operadores Intracomunitarios (ROI)', cl('roi', ['Alta', 'No inscrita'])), fila('Gran empresa (AEAT)', cl('grande', ['Sí', 'No'])),
+    fila('Régimen del Impuesto sobre Sociedades', cl('regIs', ['General', 'Entidad de reducida dimensión (ERD)', 'Consolidación fiscal', 'Otro'])), fila('Pago fraccionado (202)', cl('pagoFrac', ['Art. 40.2 (cuota)', 'Art. 40.3 (base)']))].join('');
+  const extra = c ? sec('Otros datos de la consulta censal') + ro('Fecha de constitución', feES(c.constitucion)) + ro('Obligado a notificaciones electrónicas', c.notificaciones) + ro('Suscrito voluntariamente a notificaciones', c.suscrito)
+    + sec('Suministro Inmediato de Información · situación en el censo') + ro('Fecha de situación', c.sii_tabla?.fecha) + ro('Obligación mensual IVA', c.sii_tabla?.obligacion) + ro('Fecha alta efectiva', c.sii_tabla?.alta) + ro('Fecha baja efectiva', c.sii_tabla?.baja)
+    + sec('Domicilio fiscal') + ro('Referencia catastral', c.fiscal?.refCatastral) + d(c.fiscal, 'Domicilio fiscal') + sec('Domicilio social') + ro('Dirección', c.social?.direccion) + d(c.social, 'Domicilio social') : '';
+  return `<div class="cens-wrap"><table class="dash-tab cens-kvt"><thead><tr><th>Concepto</th><th>Valor</th></tr></thead><tbody>${sec('Datos censales')}${base}${extra}</tbody></table></div>`;
 }
 // Pasa a los campos de la ficha lo que trae la consulta de la AEAT (lo que sea de carga se toma del PDF; lo demás se deja como estaba)
 function volcarAeat(e, A) {

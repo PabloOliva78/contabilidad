@@ -667,3 +667,9 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .cens-aeat table.dash-tab tr.cens-sec td { background: transparent; border: 0; border-radius: 0; padding: 8px 0 0; font-size: 13px; }.cens-aeat table.dash-tab { border-spacing: 8px 6px; }
 .cens-aeat table.dash-tab td, .cens-aeat table.dash-tab td:first-child, .cens-aeat table.dash-tab td:last-child { border: 1px solid #a9d3ee; border-radius: 12px; }
 .cens-aeat table.dash-tab tr.cens-sec td { border: 0; border-radius: 0; }
+.cens-aeat table.cens-kvt th:first-child { width: 34%; }
+.cens-aeat table.cens-kvt tbody th { background: transparent; border: 0; padding: 0 6px; font-size: 13px; text-align: left; }
+.cens-aeat table.cens-kvt td.cv { text-align: left; padding: 0; }
+.cens-aeat table.cens-kvt td.cv input, .cens-aeat table.cens-kvt td.cv select { width: 100%; border: 0; background: transparent; padding: 6px 10px; font-size: 14px; box-sizing: border-box; }
+
+.cens-aeat table.cens-kvt { min-width: 760px; }
