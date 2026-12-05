@@ -244,9 +244,9 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
-const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
+const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
 const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
