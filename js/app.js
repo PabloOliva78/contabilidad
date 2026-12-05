@@ -421,7 +421,7 @@ async function leerCarpetaFundae(emp, ej, avisar) {
   const n = await aprenderFundae(emp, lote);
   if (n) render(); else if (avisar) toast(nombres.length ? 'La carpeta está al día' : `No hay archivos .xls en ${rutaFundae(emp, ej)}`);
 }
-async function subirFundae(emp, ej, ficheros) {
+async function subirFundae(emp, ej, ficheros) { ficheros = PF(ficheros);
   const lote = []; for (const f of ficheros) lote.push([f.name, await f.arrayBuffer()]);
   const n = await aprenderFundae(emp, lote);
   if (AL.activo()) for (const f of ficheros) { try { await AL.guardarDoc(`${rutaFundae(emp, ej)}/${f.name}`, f); } catch (e) { toast('No se pudo guardar en la carpeta: ' + e.message); } }
@@ -1143,7 +1143,7 @@ function vCensoAeat(e, sub = 'censo') {
     ${cuerpo}</div>`;
 }
 // Lee los PDF de la Sede, los clasifica por su contenido y guarda cada consulta en la empresa elegida
-async function cargarAeat(files) {
+async function cargarAeat(files) { files = PF(files);
   const e = estado.empresas[S.empresa]; if (!e) return toast('Elige primero una empresa');
   const A = { ...(e.aeat || {}) }, inf = []; let n = 0;
   for (const f of files) {
@@ -1319,7 +1319,7 @@ function vCalendario() {
     <div class="cal-grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((n) => `<div class="cal-h">${n}</div>`).join('')}${celdas.join('')}</div>
     <div class="cal-leyenda"><span class="cal-ch ok">Presentado</span> <span class="cal-ch pe">Pendiente</span> <span class="cal-ch ko">Vencido</span></div>${lista}${aeatMes}</div>`;
 }// Calendario del contribuyente de la AEAT: se lee el PDF y se guardan sus plazos (valen para todas las empresas)
-async function cargarCalAeat(files) {
+async function cargarCalAeat(files) { files = PF(files);
   const f = files[0]; if (!f) return;
   try {
     const doc = await abrirPdfDoc(f), out = [];
@@ -1941,7 +1941,7 @@ function f202(e, ej, per, cu, is) {
   const ing = sec('Ingreso (8)', `<div class="arow">${fld('Importe (casilla [34] ó [03])', `<span class="cs"><i>I</i><b>${ingreso > 0 ? fmt(ingreso) : ''}</b></span>`)}${fld('Forma de pago', tx('pago', 'Domiciliación', 'w120'))}${fld('Código IBAN', tx('iban', '', 'wf'), 'f1')}</div>`);
   return `${hd}${id}${ad}${liq}${liq2}${info}${comp}${neg}${ing}</div>`;
 }
-async function cargarP200(files) {
+async function cargarP200(files) { files = PF(files);
   const D = datosIS(); if (!D) return toast('Elige primero una empresa');
   const f = files[0]; if (!f) return;
   try {
@@ -1952,7 +1952,7 @@ async function cargarP200(files) {
     D.is.p200 = { nombre: f.name, cas, bin: r.bin }; await guardar(); render(); toast(`${f.name}: modelo 200 leído`);
   } catch (err) { toast(`${f.name}: ${err.message}`); }
 }
-async function cargarBalanceIS(files, per) {
+async function cargarBalanceIS(files, per) { files = PF(files);
   const D = datosIS(); if (!D) return toast('Elige primero una empresa');
   for (const f of files) {
     try {
@@ -2076,7 +2076,25 @@ function repararPeriodosIntrastat() {
   }
   if (cambios) guardar();
 }
-function cargarAjustes() {
+// Medidor de carga: barra y porcentaje de los archivos que se están leyendo (como en ContaGestión). Cada loader envuelve su lista con PF(); al pasar al siguiente archivo, el anterior cuenta como hecho.
+const PROG = { total: 0, hecho: 0, activo: false, n: 0, nombre: '' };
+function pintarProg() {
+  let el = document.getElementById('progCarga');
+  if (!PROG.activo) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'progCarga'; el.className = 'noprint'; document.body.appendChild(el); }
+  const pc = PROG.total ? Math.round((PROG.hecho / PROG.total) * 100) : 100, fin = PROG.hecho >= PROG.total;
+  el.innerHTML = `<div class="prog-t">${fin ? '✔ Archivos procesados' : `Procesando ${Math.min(PROG.hecho + 1, PROG.total)} de ${PROG.total}`} · <b>${pc} %</b></div><div class="prog-b"><i style="width:${pc}%"></i></div>${fin ? '' : `<div class="prog-n">${esc(PROG.nombre)}</div>`}`;
+}
+function PF(files) {
+  const base = [...files], arr = [...base], n = ++PROG.n;
+  const it = function* () {
+    PROG.total = base.length; PROG.hecho = 0; PROG.activo = true; PROG.nombre = '';
+    for (const f of base) { PROG.nombre = f.name || ''; pintarProg(); yield f; PROG.hecho++; pintarProg(); }
+    setTimeout(() => { if (PROG.n === n) { PROG.activo = false; pintarProg(); } }, 2500);
+  };
+  arr[Symbol.iterator] = it;
+  return arr;
+}function cargarAjustes() {
   repararPeriodosIntrastat();
   let migrado = false;
   for (const k of AJ_CLAVES) if (aj()[k] === undefined) { try { const l = localStorage.getItem(k); if (l !== null) { aj()[k] = JSON.parse(l); migrado = true; } } catch {} }
@@ -2464,7 +2482,7 @@ function enlazar() {
     dn.ondrop = (ev) => { ev.preventDefault(); dn.classList.remove('over'); const fs = [...ev.dataTransfer.files].filter((f) => /\.(xlsx|json)$/i.test(f.name)); if (!fs.length) { toast('Solo se admiten archivos Excel (.xlsx) o .json'); return; } importarNominas(fs); };
   }
   on('#nomFile', 'onchange', (ev) => importarNominas([...ev.target.files]));
-  async function importarNominas(files) {
+  async function importarNominas(files) { files = PF(files);
     if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
     let hojas = 0, archivos = 0, ult = null;
     for (const f of files) {
@@ -2666,7 +2684,7 @@ function enlazar() {
     if (!confirm('¿Quitar este libro del SII cargado?')) return;
     delete estado.sii[b.dataset.siidel]; await guardar(); render();
   }));
-  async function importarSii(files) {
+  async function importarSii(files) { files = PF(files);
     if (!AL.puedeEscribir()) { toast('Tu rol solo permite consultar'); return; }
     let ok = 0, ult = '';
     for (const f of files) {
@@ -2845,7 +2863,7 @@ function enlazar() {
     await guardar(); render();
   }));
   // PDFs: guardar y abrir
-  const pdfEntrada = async (files) => {
+  const pdfEntrada = async (files) => { files = PF(files);
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); return; }
     let n = 0, dup = 0, vinc = 0;
     for (const f of files) {
@@ -2925,10 +2943,10 @@ function enlazar() {
     document.querySelectorAll('[data-m5add]').forEach((a) => (a.onclick = () => guarda5((e2) => { datos583(e2, +a.dataset.m5add).inst.push({ reg: '', deleg: '', mwh: '', q: ['', '', '', ''], a0: '' }); })));
     document.querySelectorAll('[data-m5del]').forEach((a) => (a.onclick = () => guarda5((e2) => { const [y, k] = a.dataset.m5del.split('|').map(Number); datos583(e2, y).inst.splice(k, 1); })));
     document.querySelectorAll('[data-m592del]').forEach((a) => (a.onclick = () => guarda5((e2) => { const [t, ...r] = a.dataset.m592del.split('|'), k = r.join('|'), d = datos592(e2); d[t] = d[t].filter((x) => [x.asiento, x.fecha, x.justificante, x.kg].join('|') !== k); })));
-    const cargar592 = async (fs) => { const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importar592(await leerXlsxHojas(await f.arrayBuffer()), datos592(e2), f.name); toast(`${f.name}: ${r.nA} movimientos del libro registro AIC y ${r.nF} de fabricantes añadidos (sin duplicar)`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
+    const cargar592 = async (fs) => { fs = PF(fs); const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importar592(await leerXlsxHojas(await f.arrayBuffer()), datos592(e2), f.name); toast(`${f.name}: ${r.nA} movimientos del libro registro AIC y ${r.nF} de fabricantes añadidos (sin duplicar)`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
     on('#m592Elegir', 'onclick', () => $('#m592File').click());
     on('#m592File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar592(fs); });
-    const cargarA22 = async (fs) => { const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importarA22(await leerXlsxHojas(await f.arrayBuffer()), datosA22(e2), f.name); toast(`${f.name}: ${r.nc} compras y ${r.nv} líneas de venta leídas`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
+    const cargarA22 = async (fs) => { fs = PF(fs); const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importarA22(await leerXlsxHojas(await f.arrayBuffer()), datosA22(e2), f.name); toast(`${f.name}: ${r.nc} compras y ${r.nv} líneas de venta leídas`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
     on('#a22Elegir', 'onclick', () => $('#a22File').click());
     on('#a22File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarA22(fs); });
     const dA = $('#dropA22'); if (dA) { dA.ondragover = (ev) => { ev.preventDefault(); dA.classList.add('over'); }; dA.ondragleave = () => dA.classList.remove('over'); dA.ondrop = (ev) => { ev.preventDefault(); dA.classList.remove('over'); cargarA22([...ev.dataTransfer.files]); }; }
@@ -2942,7 +2960,7 @@ function enlazar() {
   { // Intrastat
     const eI = () => estado.empresas[S.empresa], cambia = async (f) => { const e2 = eI(); if (!e2) return; f(intraDatos(e2)); await guardar(); render(); };
     const anadir = (filas) => cambia((D) => { const nuevas = filasIntra(filas, (eI().cif || eI().nif)), add = sinRepetir(D.rows, nuevas); D.rows.push(...add); toast(`${add.length} línea(s) Intrastat añadidas${nuevas.length - add.length ? ` · ya cargadas, no se repiten: ${nuevas.length - add.length}` : ''}`); });
-    const cargar = async (fs) => { for (const f of fs) { try { const hs = await leerXlsxHojas(await f.arrayBuffer()); const h = hs.find((x) => (x.filas || []).some((r) => r && String(r[0] ?? '').trim().toLowerCase() === 'fecha')) || hs[0]; if (h) await anadir(h.filas || []); } catch (err) { toast(`${f.name}: ${err.message}`); } } };
+    const cargar = async (fs) => { fs = PF(fs); for (const f of fs) { try { const hs = await leerXlsxHojas(await f.arrayBuffer()); const h = hs.find((x) => (x.filas || []).some((r) => r && String(r[0] ?? '').trim().toLowerCase() === 'fecha')) || hs[0]; if (h) await anadir(h.filas || []); } catch (err) { toast(`${f.name}: ${err.message}`); } } };
     on('#intraElegir', 'onclick', () => $('#intraFile').click());
     on('#intraFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar(fs); });
     const di2 = $('#dropIntra'); if (di2) { di2.ondragover = (ev) => { ev.preventDefault(); di2.classList.add('over'); }; di2.ondragleave = () => di2.classList.remove('over'); di2.ondrop = (ev) => { ev.preventDefault(); di2.classList.remove('over'); cargar([...ev.dataTransfer.files]); }; }
@@ -3180,7 +3198,7 @@ function enlazar() {
   const emps = Object.keys(estado.empresas);
   S.vista = 'panel'; // al abrir la aplicación se ve el panel de la empresa
   render();
-  window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349, guardar };
+  window.__app = { S, estado, importarBuffer, render, datos, calcular303, calcular349, guardar, PF };
 })();
 
 
