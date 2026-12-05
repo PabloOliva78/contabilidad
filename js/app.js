@@ -213,7 +213,7 @@ function vLibros(d) {
   const fi = (k, ph, r) => `<th class="fl${r ? ' r' : ''}"><input type="search" data-f="${k}" list="dl_${k}" placeholder="${ph}" value="${esc(F_[k])}"></th>`;
   const hay = Object.values(F_).some((v) => v);
   const fb = (k, ph, r) => `<input type="search" data-f="${k}" list="dl_${k}" placeholder="${ph}" value="${esc(F_[k])}" class="ff${r ? ' r' : ''}">`;
-  return `${datalists}<div class="filtros noprint">${fb('asiento', 'Asiento')}${fb('doc', 'Documento')}${fb('fecha', 'Fecha')}${fb('fechaFac', 'F. factura')}${fb('nif', 'NIF')}${fb('pais', 'País')}${fb('nombre', 'Nombre')}${fb('base', 'Base', 1)}${fb('pct', '%', 1)}${fb('cuota', 'Cuota', 1)}${fb('cod', 'Código')}${fb('trat', 'Tratamiento')}${fb('exen', 'E1…E6')}</div>
+  return `${datalists}<div class="libro-per noprint"><b>${S.libro === 'R' ? 'Repercutidos' : 'Soportados'}</b> · ${esc(periodoES(S.sel))}</div><div class="filtros noprint">${fb('asiento', 'Asiento')}${fb('doc', 'Documento')}${fb('fecha', 'Fecha')}${fb('fechaFac', 'F. factura')}${fb('nif', 'NIF')}${fb('pais', 'País')}${fb('nombre', 'Nombre')}${fb('base', 'Base', 1)}${fb('pct', '%', 1)}${fb('cuota', 'Cuota', 1)}${fb('cod', 'Código')}${fb('trat', 'Tratamiento')}${fb('exen', 'E1…E6')}</div>
   <div class="bar">${hay ? '<button class="btn" id="quitaFiltros">Quitar filtros</button>' : ''}
    <span class="muted">${vis.length} líneas · base ${fmt(vis.reduce((a, l) => a + l.base, 0))} · cuota ${fmt(vis.reduce((a, l) => a + l.cuota, 0))}</span></div>
   <div class="scroll"><table class="t rsz libro"><colgroup>${CW.map((w, i) => `<col style="width:${S.cw[i] || w}px">`).join('')}</colgroup>

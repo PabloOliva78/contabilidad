@@ -812,3 +812,6 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .resm tr.sep { display: none; }
 .resm.a-pildoras tr.sep { display: table-row; }
 .resm.a-pildoras tr.sep td { height: 10px; padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* Libros de IVA: periodo y año encima de los filtros */
+.libro-per { margin: 4px 0 6px; font-size: 15px; color: #153e66; }
