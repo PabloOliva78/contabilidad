@@ -243,10 +243,10 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
-const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], adm: ['empresa', 'admin'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
+const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['conc', 'Conciliaciones'], ['adm', 'Administración']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], conc: ['cfis', 'ccon'], adm: ['empresa', 'admin'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Administración', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1934,6 +1934,7 @@ function render() {
   else if (S.vista === 'admin') cuerpo = vAdmin();
   else if (S.vista === 'pres') cuerpo = vPresentaciones();
   else if (S.vista === 'inf') cuerpo = vInformativas();
+  else if (S.vista === 'cfis' || S.vista === 'ccon') cuerpo = `<h2>Conciliaciones · ${S.vista === 'cfis' ? 'Fiscales' : 'Contables'}${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card muted">Bloque vacío por ahora: aquí irán las conciliaciones ${S.vista === 'cfis' ? 'fiscales' : 'contables'}.</div>`;
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
