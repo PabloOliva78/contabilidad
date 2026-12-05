@@ -5,7 +5,7 @@ import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, g
 import * as AL from './almacen.js';
 import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
-import { leerSYS as leerSYSis, calcular200, calcular202 } from './impsoc.js';
+import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo } from './impsoc.js';
 import { crearFormas } from './formas.js';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1185,30 +1185,72 @@ function vIS(modelo) {
       + fila('Saldo acreedor de la 4752', nf(c.cta4752), 'Balance') + fila('Diferencia con la cuota diferencial', nf(c.difSaldo), Math.abs(c.difSaldo) <= 1 ? '✓ Cuadra' : '✕ Revisar la 4752 y los pagos a cuenta', Math.abs(c.difSaldo) <= 1 ? 'cens-ok' : 'cens-ko');
     return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 200 · Impuesto sobre Sociedades · ${ej}</h3>${tabla(filas)}<div class="muted">Lo que escribes se guarda al salir de la casilla; si la dejas vacía se usa lo sugerido del balance.</div></div>`;
   }
+  return `${cab}${f202(e, ej, per, cu, is)}`;
+}
+// Modelo 202 con el formato del impreso de la AEAT: mismas secciones y casillas, y lo que se escribe se guarda en la empresa y el ejercicio
+function f202(e, ej, per, cu, is) {
+  const P = ((is.p202 ||= {})[per] ||= {}), uno = (k) => P[k];
+  const ov = (n) => { const t = uno('c' + n); return t === undefined || t === '' ? null : pnum(t); };
+  const r = (x) => Math.round((Number(x) || 0) * 100 + (x < 0 ? -1e-9 : 1e-9)) / 100 + 0;
+  const cs = (n, v, tot = false, cero = true) => `<span class="cs ${tot ? 'tot' : ''}"><i>${n}</i><b>${v === null || v === undefined || (!cero && v === 0) ? '' : fmt(v)}</b></span>`;
+  const ed = (n, def) => `<span class="cs"><i>${n}</i><input data-is="p202|${per}|c${n}" value="${esc(uno('c' + n) ?? '')}" placeholder="${def === undefined || def === null || def === 0 ? '' : esc(fmt(def))}" inputmode="decimal"></span>`;
+  const V = (n, def) => { const o = ov(n); return o === null ? def : o; };
+  const ck = (k, label, auto = false) => `<label class="ck"><input type="checkbox" data-is="p202|${per}|${k}" ${uno(k) === '1' || (auto && uno(k) !== '0') ? 'checked' : ''}> ${label}</label>`;
+  const fld = (label, html, cls = '') => `<div class="fld ${cls}"><small>${label}</small>${html}</div>`;
+  const tx = (k, def = '', w = '') => `<input class="tx ${w}" data-is="p202|${per}|${k}" value="${esc(uno(k) ?? def)}">`;
+  const sec = (titulo, cuerpo, cls = '') => `<div class="asec ${cls}"><span class="stab">${titulo}</span><div class="sb">${cuerpo}</div></div>`;
+  const G = (cols, html) => `<div class="g2" style="grid-template-columns:${cols}">${html}</div>`;
+  const L = (t, b = false) => `<div class="lb">${b ? `<b>${t}</b>` : t}</div>`, E = '<div></div>', H = (t) => `<div class="hh">${t}</div>`;
+  const rc = resultadoContable(cu), tipo = (pnum(is.tipo) ?? 25) / 100, cifra = rc.cifra;
+  const grande = e.grande === 'Sí' || cifra >= 10e6, pct = porcentaje403(tipo, grande);
   const metodo = /40\.2/.test(e.pagoFrac || '') ? 'cuota' : 'base';
-  const pk = (k) => `p202|${per}|${k}`, g = (k) => (is.p202 || {})[per]?.[k];
-  const inp2 = (k, ph) => `<input data-is="${esc(pk(k))}" value="${esc(g(k) ?? '')}" placeholder="${esc(ph === undefined || ph === null ? '' : fmt(ph))}" inputmode="decimal">`;
-  const antes = sumaPres((p) => (orden[String(p.periodo).slice(0, 2)] || 9) < nPer);
-  const c = calcular202(cu, { metodo, tipo: tipoU === null ? undefined : tipoU / 100, aum: g('aum'), dis: g('dis'), binIni: g('binIni'), binComp: g('binComp'), retenciones: g('retenciones'), pagosAnt: g('pagosAnt') !== undefined && g('pagosAnt') !== '' ? g('pagosAnt') : antes || undefined,
-    ciUlt: g('ciUlt'), dedUlt: g('dedUlt'), retUlt: g('retUlt'), grande: e.grande === 'Sí' });
-  let filas;
-  if (metodo === 'cuota') {
-    filas = sec('Art. 40.2 · sobre la cuota del último ejercicio') + fila('Cuota íntegra del último 200 presentado', inp2('ciUlt', 0), 'Lo escribes tú: casilla de la cuota íntegra del último modelo 200')
-      + fila('Deducciones y bonificaciones del último 200', inp2('dedUlt', 0), 'Lo escribes tú') + fila('Retenciones e ingresos a cuenta del último 200', inp2('retUlt', 0), 'Lo escribes tú')
-      + fila('Base del pago', nf(c.baseC), 'Cuota íntegra menos deducciones y retenciones') + fila('Porcentaje', '18 %', 'Art. 40.2 LIS', '')
-      + fila(`Pago fraccionado ${per} · a ingresar`, nf(c.pago), '18 % de la base del pago', 'cens-tot');
-  } else {
-    filas = sec('Art. 40.3 · sobre la base del periodo') + fila('Resultado contable antes de impuestos del periodo', nf(c.antesImp), 'Grupos 6 y 7 del balance cargado')
-      + fila('Aumentos al resultado', inp2('aum', 0), 'Lo escribes tú') + fila('Disminuciones al resultado', inp2('dis', 0), 'Lo escribes tú') + fila('Base previa', nf(c.basePrevia), 'Resultado más ajustes', 'cens-tot')
-      + fila('Bases imponibles negativas pendientes', inp2('binIni', c.binIni), 'Sugerido: apertura de la 4745 entre el tipo') + fila('Compensadas en el periodo', inp2('binComp', Math.min(c.binIni, c.limite)), `Sugerido; límite ${nf(c.limite)}`)
-      + fila('Base del pago fraccionado', nf(c.base), 'Base previa menos bases negativas', 'cens-tot') + fila('Tipo de gravamen (%)', inp('tipo', (tipoU ?? 25)), 'Por defecto el 25 %')
-      + fila('Porcentaje del pago', `${c.pct} %`, c.grande ? 'Cifra de negocios de 10 millones o más (o «Gran empresa» en Datos censales): 24 %' : '5/7 del tipo de gravamen, redondeado por defecto')
-      + fila('Pago antes de minoraciones', nf(c.bruto), 'Base por el porcentaje') + (c.grande ? fila('Pago mínimo', nf(c.minimo), '23 % del resultado contable positivo del periodo') : '')
-      + fila('Retenciones e ingresos a cuenta', inp2('retenciones', c.ret), `Sugerido: saldo de la 473 (${nf(c.total473)}) menos los pagos anteriores`)
-      + fila('Pagos fraccionados anteriores', inp2('pagosAnt', c.ant), 'Sugerido: suma de los 202 presentados de periodos anteriores de este ejercicio')
-      + fila(`Pago fraccionado ${per} · a ingresar`, nf(c.pago), 'Pago menos retenciones y pagos anteriores', 'cens-tot');
-  }
-  return `${cab}<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 202 · pago fraccionado ${per} · ${ej}</h3>${tabla(filas)}<div class="muted">El método (art. 40.2 o 40.3) sale de «Pago fraccionado (202)» en Datos censales. Lo que escribes se guarda al salir de la casilla.</div></div>`;
+  const pres = (e.presentadas || []).filter((p) => p.modelo === '202' && String(p.periodo).includes(String(ej)));
+  const ord = { '1P': 1, '2P': 2, '3P': 3 }, antes = r(pres.filter((p) => (ord[String(p.periodo).slice(0, 2)] || 9) < (ord[per] || 4)).reduce((a, p) => a + (p.importe || 0), 0));
+  const c04 = V('04', rc.resultado), c05 = V('05', rc.impuesto > 0 ? rc.impuesto : 0), c06 = V('06', rc.impuesto < 0 ? -rc.impuesto : 0), c37 = V('37', 0), c07 = V('07', 0), c08 = V('08', 0);
+  const c38 = r(c05 + c37 + c07), c39 = r(c06 + c08), c13 = r(c04 + c38 - c39), c44 = V('44', 0), binIni = binPendientes(cu, tipo), lim = limiteBin(c13, cifra), c14 = V('14', Math.min(binIni, lim));
+  const c45 = V('45', 0), c46 = V('46', 0), c16 = r(Math.max(0, c13 - c44 - c14 + c45 - c46)), c17 = V('17', pct), c47 = V('47', 0), c40 = V('40', 0), c48 = V('48', 0), c49 = V('49', 0);
+  const c18 = r(c16 * c17 / 100 + c47 - c40 + c48 - c49), c27 = V('27', 0), t473 = saldo(cu, ['473']), c28 = V('28', Math.max(0, r(t473 - antes))), c30 = V('30', antes), c31 = V('31', 0);
+  const c32 = r(c18 - c27 - c28 - c30 - c31), c33 = V('33', grande ? Math.max(0, r(0.23 * Math.max(0, c04) - c27 - c28 - c30)) : 0), c34 = r(Math.max(c32, c33, 0));
+  const c01 = V('01', 0), c02 = V('02', 0), c03 = r(Math.max(0, c01 * 0.18 - c02)), ingreso = metodo === 'cuota' ? c03 : c34;
+  const A = metodo === 'cuota', B = !A;
+  const hd = `<div class="aeat m202"><div class="ahd"><div class="crest">MINISTERIO<br>DE HACIENDA</div><div class="ag"><b>Agencia Tributaria</b><small>Teléfono: 91 554 87 70<br>https://sede.agenciatributaria.gob.es</small></div>
+    <div class="tt"><b>Pago fraccionado<br>Impuesto sobre Sociedades</b><small>Impuesto sobre la Renta de no Residentes (establecimientos permanentes y entidades en régimen de atribución de rentas constituidas en el extranjero con presencia en territorio español)</small></div><div class="mn"><small>Modelo</small>202</div></div>
+    <div class="nj">Número justificante: <i>(se asigna al presentar)</i></div>`;
+  const id = sec('Identificación (1)', `<div class="arow">${fld('NIF', `<input class="tx w120" value="${esc(e.nif || '')}" readonly>`)}${fld('Apellidos y nombre o Razón social', `<input class="tx wf" value="${esc(e.nombre || '')}" readonly>`, 'f1')}</div>
+    <div class="chks">${['Navarra', 'Guipúzcoa', 'Vizcaya', 'Álava'].map((t) => ck('foral' + t, `Contribuyente sometido a normativa de Territorio Foral de ${t}`)).join('')}</div>`)
+    + sec('Devengo (2)', `<div class="arow">${fld('Ejercicio', `<b class="vv">${ej}</b>`)}${fld('Período (*)', `<b class="vv">${per}</b>`)}</div><div class="muted">(*) Consigne «1P» (abril), «2P» (octubre y anual foral de Navarra), «3P» (diciembre) o 0A (anual foral de Guipúzcoa, Vizcaya y Álava), según corresponda.</div>
+      <div class="arow">${fld('CNAE actividad principal', `<input class="tx w120" value="${esc(e.cnae || '')}" readonly>`)}${fld('Fecha inicio período impositivo', `<b class="vv">01/01/${ej}</b>`)}</div>`);
+  const ad = sec('Datos adicionales (3)', `<div class="chks">${ck('ley49', 'Entidad que aplica el régimen de la Ley 49/2002, de 23 de diciembre')}${ck('ley11', 'Entidad que aplica el régimen de la Ley 11/2009, de 26 de octubre')}${ck('capriesgo', 'Entidad de capital-riesgo que aplica el régimen fiscal especial del art. 50 LIS')}
+    ${ck('naviera', 'Entidad que aplica el régimen de las entidades navieras en función del tonelaje')}${ck('art101', 'Entidad que cumpla los requisitos del art. 101 LIS y apliquen tipo gravamen art. 29.1, 1er párrafo LIS')}
+    ${ck('cn6', 'Importe neto de la cifra de negocios de los doce meses anteriores a la fecha de inicio del período impositivo es superior a 6.000.000 euros', cifra > 6e6)}${ck('coop', 'Cooperativa fiscalmente protegida')}
+    ${ck('circ', 'Marque esta casilla si concurre ALGUNA de las siguientes circunstancias: Reserva para inversiones en Canarias o bonificación del art. 26 Ley 19/1994 · régimen ZEC · bonificación de Ceuta y Melilla art. 33 LIS · aumento de capital por compensación de créditos (art. 17.2 LIS) · entidad parcialmente exenta (Cap. XIV Tít. VII LIS) · bonificación del art. 34 LIS')}
+    ${ck('dostipos', 'Otras entidades con posibilidad de aplicar dos tipos impositivos')}</div>
+    <div class="arow">${fld('Tipo de gravamen del Impuesto sobre Sociedades del ejercicio en curso', `<input class="tx w120" data-is="tipo" value="${esc(is.tipo ?? '25')}">`)}</div>
+    <div class="chks">${ck('cn1', 'Entidad con importe neto de la cifra de negocios del período impositivo inmediato anterior inferior a 1 millón de euros')}<div class="muted">Importe neto de la cifra de negocios en los doce meses anteriores a la fecha de inicio del período impositivo:</div>
+    ${ck('cn10', '- Igual o superior a 10 millones de euros e inferior a 20 millones de euros', cifra >= 10e6 && cifra < 20e6)}${ck('cn20', '- Igual o superior a 20 millones de euros e inferior a 60 millones de euros', cifra >= 20e6 && cifra < 60e6)}${ck('cn60', '- Igual o superior a 60 millones de euros', cifra >= 60e6)}</div>`);
+  const col = '5fr 1.5fr';
+  const liq = sec('Liquidación (4)', `<b>A) Cálculo del pago fraccionado: modalidad artículo 40.2 LIS</b>${G(col, `${L('Base del pago fraccionado')}${A ? ed('01', 0) : cs('01', null)}${L('Resultado de la declaración anterior (exclusivamente si ésta es complementaria)')}${A ? ed('02', 0) : cs('02', null)}${L('A ingresar')}${cs('03', A ? c03 : null, true, true)}`)}
+    <b>B) Cálculo del pago fraccionado: modalidad artículo 40.3 LIS</b>${G(col, `${L('Resultado contable (después del IS)')}${B ? ed('04', rc.resultado) : cs('04', null)}`)}
+    ${G('4fr 1.2fr 1.2fr 1.2fr 1.2fr', `${L('Correcciones al resultado contable:')}${H('')}${H('Aumentos')}${H('')}${H('Disminuciones')}
+      ${L('Corrección por Impuesto sobre Sociedades')}${E}${B ? ed('05', rc.impuesto > 0 ? rc.impuesto : 0) : cs('05', null)}${E}${B ? ed('06', rc.impuesto < 0 ? -rc.impuesto : 0) : cs('06', null)}
+      ${L('Reversión del 30% del importe de los gastos de amortiz. contable (art. 7 Ley 16/2012)')}${E}${B ? ed('37', 0) : cs('37', null)}${E}${E}
+      ${L('Resto correcciones al resultado contable, excepto comp. BI negativa ej. ant.')}${E}${B ? ed('07', 0) : cs('07', null)}${E}${B ? ed('08', 0) : cs('08', null)}
+      ${L('TOTAL')}${E}${cs('38', B ? c38 : null, true)}${E}${cs('39', B ? c39 : null, true)}`)}
+    ${G(col, `${L('Base imponible previa')}${cs('13', B ? c13 : null, true)}${L('Remanente reserva de capitalización no aplicada por insuficiencia de base')}${B ? ed('44', 0) : cs('44', null)}${L('Compensación de bases imponibles negativas de períodos anteriores')}${B ? ed('14', Math.min(binIni, lim)) : cs('14', null)}`)}
+    ${G('4fr 1.2fr 1.2fr 1.2fr 1.2fr', `${L('Reserva de nivelación (art. 105 LIS) (sólo entidades que cumplan los requisitos del art. 101 LIS y apliquen tipo gravamen art. 29.1, 1er párrafo LIS)')}${H('')}${B ? ed('45', 0) : cs('45', null)}${H('')}${B ? ed('46', 0) : cs('46', null)}`)}
+    <b>B.1) Caso general (entidades con porcentaje único)</b>${G(col, `${L('Base del pago fraccionado')}${cs('16', B ? c16 : null, true)}${L('Porcentaje')}${B ? ed('17', pct) : cs('17', null)}${L('Dotaciones del art. 11.12 LIS (DA 7ª Ley 20/1990) (sólo cooperativas)')}${B ? ed('47', 0) : cs('47', null)}${L('Compensación de cuotas negativas de períodos anteriores (sólo cooperativas)')}${B ? ed('40', 0) : cs('40', null)}`)}
+    ${G('4fr 1.2fr 1.2fr 1.2fr 1.2fr', `${L('Reserva de nivelación (art. 105 LIS) convertido en cuotas (sólo entidades que cumplan los requisitos del art. 101 LIS y apliquen tipo gravamen art. 29.1, 1er párrafo LIS)')}${H('')}${B ? ed('48', 0) : cs('48', null)}${H('')}${B ? ed('49', 0) : cs('49', null)}`)}
+    ${G(col, `${L('Resultado previo (clave ([16] x [17]) + [47] - [40] + [48] - [49])')}${cs('18', B ? c18 : null, true)}`)}`);
+  const liq2 = sec('Liquidación (4) (continuación)', `<b>B.2) Casos específicos (entidades con más de un porcentaje)</b><div class="muted">No se calcula: las entidades con más de un porcentaje se rellenan a mano en la sede.</div>
+    ${G(col, `${L('Bonificaciones correspondientes al período computado (total)')}${B ? ed('27', 0) : cs('27', null)}${L('Retenciones e ingresos a cuenta practicados sobre ingresos período computado (total)')}${B ? ed('28', Math.max(0, r(t473 - antes))) : cs('28', null)}
+      ${L('Volumen de operaciones en Territorio Común ( % )')}${ed('29', 0)}${L('Pagos fraccionados anteriores correspondiente al período computado en Territorio Común (total)')}${B ? ed('30', antes) : cs('30', null)}
+      ${L('Resultado de la declaración anterior (exclusivamente si ésta es complementaria)')}${B ? ed('31', 0) : cs('31', null)}${L('Resultado')}${cs('32', B ? c32 : null, true)}
+      ${L('Mínimo a ingresar (sólo para empresas con CN igual o superior a 10 millones de euros)')}${B ? ed('33', grande ? c33 : 0) : cs('33', null)}${L('<b>Cantidad a ingresar (mayor de claves [32] y [33])</b>')}${cs('34', B ? c34 : null, true)}`)}`);
+  const info = sec('Información adicional (5)', `<div class="muted">Comunicación de datos adicionales, número de referencia de sociedades (NRS) y los importes por quita o espera, reversión de deterioros, reserva para inversiones en Canarias, ZEC y bonificaciones: se rellenan en la sede si proceden.</div>`);
+  const comp = sec('Complementaria (6)', `${ck('compl', 'Si esta autoliquidación es COMPLEMENTARIA de otra autoliquidación anterior correspondiente al mismo concepto, ejercicio y período indíquelo seleccionando esta casilla')}${fld('Número de justificante de la liquidación anterior', tx('njust', '', 'w200'))}`);
+  const neg = sec('Negativa (7)', ck('neg', 'Declaración negativa', ingreso === 0 && uno('neg') !== '0'));
+  const ing = sec('Ingreso (8)', `<div class="arow">${fld('Importe (casilla [34] ó [03])', `<span class="cs"><i>I</i><b>${ingreso > 0 ? fmt(ingreso) : ''}</b></span>`)}${fld('Forma de pago', tx('pago', 'Domiciliación', 'w120'))}${fld('Código IBAN', tx('iban', '', 'wf'), 'f1')}</div>`);
+  return `${hd}${id}${ad}${liq}${liq2}${info}${comp}${neg}${ing}</div>`;
 }
 async function cargarBalanceIS(files, per) {
   const D = datosIS(); if (!D) return toast('Elige primero una empresa');
@@ -2050,7 +2092,7 @@ function enlazar() {
   const di = $('#dropIs');
   if (di) { di.ondragover = (ev) => { ev.preventDefault(); di.classList.add('over'); }; di.ondragleave = () => di.classList.remove('over'); di.ondrop = (ev) => { ev.preventDefault(); di.classList.remove('over'); cargarBalanceIS([...ev.dataTransfer.files], S.modelo === '200' ? 'FIN' : (datosIS()?.is.per202 || '1P')); }; }
   document.querySelectorAll('[data-isdel]').forEach((a) => (a.onclick = async () => { const D = datosIS(); if (D) { delete D.sys[a.dataset.isdel]; await guardar(); render(); } }));
-  document.querySelectorAll('[data-is]').forEach((i) => (i.onchange = async () => { setIs(i.dataset.is, i.value); await guardar(); render(); }));
+  document.querySelectorAll('[data-is]').forEach((i) => (i.onchange = async () => { setIs(i.dataset.is, i.type === 'checkbox' ? (i.checked ? '1' : '0') : i.value); await guardar(); render(); }));
   on('#pdfElegir', 'onclick', () => $('#pdfFile').click());
   on('#pdfFile', 'onchange', (ev) => pdfEntrada([...ev.target.files]));
   const dp = $('#dropPdf');
