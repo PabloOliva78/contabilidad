@@ -239,9 +239,9 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
-const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social']];
-const MOD_BLOQUES = { aeat: ['panel', 'empresa', 'libros', 'autoliq', 'sii', 'ctas', 'admin'], ss: ['ss'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : 'aeat');
+const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['adm', 'Administración']];
+const MOD_BLOQUES = { aeat: ['panel', 'empresa', 'libros', 'autoliq', 'sii', 'ctas'], ss: ['ss'], adm: ['admin'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'admin' ? 'adm' : 'aeat');
 const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
