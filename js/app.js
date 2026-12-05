@@ -1132,8 +1132,46 @@ function vPresentadas() {
    ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="r">${fmt(p.importe || 0)}</td><td>${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</table></div>`
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
+// ---------- Pendiente presentación: todo lo que la empresa debe presentar (según Liquidaciones) hasta el periodo elegido y todavía no consta como presentado ----------
+function vPendiente() {
+  const emp = S.empresa, e = estado.empresas[emp];
+  if (!emp || !e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const meses = S.sel ? mesesDeSel(emp, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
+  if (!meses.length) return '<div class="warn">Todavía no hay periodos: importa los libros de IVA y esta pantalla se rellenará.</div>';
+  const ym = meses[meses.length - 1], ej = +ym.slice(0, 4), mm = +ym.slice(5), idx = crearIndice(e.presentadas || []);
+  const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const plazo = (y, mes, dia) => { const m0 = mes > 12 ? 1 : mes, y0 = mes > 12 ? y + 1 : y; return { txt: `${dia} de ${MES[m0 - 1]} de ${y0}`, f: `${y0}-${String(m0).padStart(2, '0')}-${String(dia).padStart(2, '0')}` }; };
+  const hoy = new Date().toISOString().slice(0, 10), filas = [];
+  const pres = (m, y, mo) => casillasMes(idx, m, y, mo) || casillasMes(idx, m.toUpperCase(), y, mo);
+  let total = 0, hechas = 0;
+  LIQ_PERIODICAS.forEach(([m, nom]) => {
+    const modo = e['liq_' + m]; if (!modo || modo === 'No presenta') return;
+    for (let mo = 1; mo <= mm; mo++) {
+      if (modo === 'Trimestral' && mo % 3) continue;
+      if (modo === 'Solo si hay datos') continue; // el 123 solo se presenta si hay rentas: se mira en su pestaña
+      total++; if (pres(m, ej, mo)) { hechas++; continue; }
+      const dia = m === '303' && mo === 12 || m === '303' && modo === 'Trimestral' && mo === 12 ? 30 : 20, pz = plazo(ej, mo + 1, dia);
+      filas.push({ m, nom, per: modo === 'Trimestral' ? `${mo / 3}T/${ej}` : `${String(mo).padStart(2, '0')}/${ej}`, pz });
+    }
+  });
+  [['1P', 4], ['2P', 10], ['3P', 12]].forEach(([k, mes]) => {
+    if (e['liq_202_' + k] !== 'Presenta' || mm < mes) return; total++;
+    if (pres('202', ej, mes)) { hechas++; return; } filas.push({ m: '202', nom: 'Pagos fraccionados del Impuesto sobre Sociedades', per: `${k}/${ej}`, pz: plazo(ej, mes, 20) });
+  });
+  LIQ_ANUALES.forEach(([m, nom]) => {
+    if (e['liq_' + m] !== 'Anual') return; const hecho = (e.presentadas || []).some((p) => p.modelo === m && ejPer(p).ej === String(ej - 1)); total++;
+    if (hecho) { hechas++; return; } filas.push({ m, nom, per: `0A/${ej - 1}`, pz: m === '200' ? plazo(ej, 7, 25) : plazo(ej, 1, 31) });
+  });
+  filas.sort((a, b) => a.pz.f.localeCompare(b.pz.f) || a.m.localeCompare(b.m));
+  const estado0 = (f) => (f.pz.f < hoy ? '<span class="d-ko">✕ Vencido</span>' : '<span class="d-nd">• Pendiente</span>');
+  const tabla = filas.length ? `<div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Modelo</th><th>Concepto</th><th>Periodo</th><th>Plazo de presentación</th><th>Estado</th></tr></thead><tbody>${filas.map((f) => `<tr data-go="autoliq|modelo|${esc(f.m)}"><td class="c">Modelo ${esc(f.m)}</td><td>${esc(f.nom)}</td><td class="c">${esc(f.per)}</td><td class="c">${esc(f.pz.txt)}</td><td class="c">${estado0(f)}</td></tr>`).join('')}</tbody></table></div>`
+    : total ? '<p><span class="d-ok">✓ Todo lo que toca presentar hasta este periodo ya consta como presentado</span></p>' : '<p class="muted">Todavía no has indicado qué modelos presenta esta empresa: márcalo en Empresa › Liquidaciones.</p>';
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Pendiente de presentación · hasta ${esc(MES[mm - 1])} de ${ej} · ${esc(emp)}${e.nombre ? ' · ' + esc(e.nombre) : ''}</h3>
+    <p class="muted">Se mira lo que marcaste en Empresa › Liquidaciones frente a lo que consta en Presentadas: ${hechas} presentada(s) de ${total} que tocaban. ${filas.length ? `Pendientes: ${filas.length}.` : ''}</p>${tabla}</div>`;
+}
 function vAutoliqPag(d) {
-  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])).concat([['RES', 'Resúmenes'], ['PRES', 'Presentadas']]), S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200']].sort((a, b) => Number(a[0]) - Number(b[0])).concat([['RES', 'Resúmenes'], ['PEND', 'Pendiente presentación'], ['PRES', 'Presentadas']]), S.modelo, 'data-mod');
+  if (S.modelo === 'PEND') return `<h2>Autoliquidaciones</h2>${tabs}${vPendiente()}`;
   if (S.modelo === 'PRES') return `<h2>Autoliquidaciones</h2>${tabs}${vPresentadas()}`;
   if (S.modelo === 'RES') return `<h2>Autoliquidaciones</h2>${tabs}${vResumenes()}`;
   if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
