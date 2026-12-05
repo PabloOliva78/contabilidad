@@ -845,3 +845,9 @@ table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,t
 #progCarga .prog-n { margin-top: 5px; font-size: 11px; color: #5b7088; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #progCarga.flota { position: fixed; right: 14px; bottom: 14px; z-index: 9999; width: 250px; margin: 0; padding: 10px 14px; }
+
+/* medidor de carga: pequeño, dentro de la botonera de la izquierda y justo encima de «Versión» */
+#progCarga:not(.flota) { position: fixed; left: 10px; bottom: 36px; width: 188px; margin: 0; padding: 5px 8px; border-radius: 10px; box-sizing: border-box; box-shadow: 0 1px 6px rgba(11,23,54,.15); z-index: 6; }
+#progCarga:not(.flota) .prog-t { font-size: 11px; }
+#progCarga:not(.flota) .prog-b { height: 6px; margin-top: 4px; }
+#progCarga:not(.flota) .prog-n { font-size: 9px; margin-top: 3px; }
