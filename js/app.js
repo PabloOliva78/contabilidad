@@ -241,9 +241,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'ret', 'sii', 'ctas'], ss: ['ss'], adm: ['empresa', 'admin'] };
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'ctas'], ss: ['ss'], adm: ['empresa', 'admin'] };
 const moduloDe = (v) => (v === 'ss' ? 'ss' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['admin', 'Administración', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1427,12 +1427,12 @@ function vRetenciones() {
     ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, ['I.DV', 'I.DV.E', 'I.INT'])}
     <p class="muted">Total retenciones practicadas: ${g(nom + c111.ret + c115.ret + c123.ret)}</p></div>`;
 }// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
-const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación'], ['INF', 'Informativas']];
+const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
 // Informativas: resúmenes anuales 190 (trabajo y profesionales), 180 (alquileres) y 193 (capital mobiliario), por perceptor y mes a mes
 const INF_MODS = { 190: ['Modelo 190 · resumen anual de retenciones del trabajo y de actividades profesionales', '111'], 180: ['Modelo 180 · resumen anual de retenciones por arrendamientos de inmuebles urbanos', '115'], 193: ['Modelo 193 · resumen anual de retenciones del capital mobiliario', '123'] };
 function vInformativas() {
   const emp = S.empresa, e = estado.empresas[emp], mod = S.infMod || '190';
-  const sub = pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193']], mod, 'data-itab');
+  const sub = '<h2>Informativas' + (emp ? ' · ' + esc(emp) : '') + '</h2>' + pestañas('inf', [['190', '190'], ['180', '180'], ['193', '193']], mod, 'data-itab');
   if (!emp || !e) return sub + '<div class="warn">Elige o crea una empresa.</div>';
   const ej = ejSel(), existentes = new Set(mesesDeSel(emp, String(ej)).filter((m) => /^\d{4}-\d{2}$/.test(m)));
   const ms = Array.from({ length: 12 }, (_, i) => `${ej}-${String(i + 1).padStart(2, '0')}`), g = (v) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '<span class="cero">-</span>' : fmt(v));
@@ -1466,7 +1466,7 @@ function vInformativas() {
 }
 function vPresentaciones() {
   const tab = S.presTab || 'RES';
-  return `<h2>Presentaciones${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('pres', PRES_TABS, tab, 'data-ptab')}${tab === 'INF' ? vInformativas() : tab === 'PEND' ? vPendiente() : tab === 'PRES' ? vPresentadas() : vResumenes()}`;
+  return `<h2>Presentaciones${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('pres', PRES_TABS, tab, 'data-ptab')}${tab === 'PEND' ? vPendiente() : tab === 'PRES' ? vPresentadas() : vResumenes()}`;
 }
 function vAutoliqPag(d) {
   if (['RES', 'PEND', 'PRES'].includes(S.modelo)) S.modelo = '111'; // esas pestañas están ahora en el bloque Presentaciones
@@ -1861,6 +1861,7 @@ function render() {
   else if (S.vista === 'almacen') cuerpo = vAlmacenamiento();
   else if (S.vista === 'admin') cuerpo = vAdmin();
   else if (S.vista === 'pres') cuerpo = vPresentaciones();
+  else if (S.vista === 'inf') cuerpo = vInformativas();
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
