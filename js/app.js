@@ -3012,7 +3012,8 @@ function enlazar() {
     const w = window.open('', '_blank');
     let b = await leerPdf(p.pdf);
     // si no está en este navegador pero hay un destino (OneDrive / Supabase), se busca allí
-    if (!b && AL.activo()) { try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: p.ej, tipo: 'PRESENTADAS', nombre: p.pdfNombre || '' })); } catch {} }
+    // (el ejercicio de la carpeta es el que traía el PDF al guardarlo; si no traía ninguno, la carpeta es SIN_EJERCICIO, y el periodo se pudo completar después con el nombre del archivo)
+    if (!b && AL.activo()) for (const ejx of [...new Set([p.ej, '', (perDeNombre(p.pdfNombre) || {}).ej])]) { try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: ejx, tipo: 'PRESENTADAS', nombre: p.pdfNombre || '' })); } catch {} if (b) break; }
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en este navegador ni en el destino'); return; }
     const url = URL.createObjectURL(b);
     if (w) w.location = url; else window.open(url, '_blank');
@@ -3042,9 +3043,9 @@ function enlazar() {
     setTimeout(() => document.addEventListener('click', function f(x) { if (!m.contains(x.target)) { m.remove(); document.removeEventListener('click', f); } }), 0);
   }));
   A.querySelectorAll('[data-pdfabrir]').forEach((a) => (a.onclick = async () => {
-    const b = await leerPdf(a.dataset.pdfabrir);
-    if (!b) { toast('No se encuentra el PDF en este navegador'); return; }
-    window.open(URL.createObjectURL(b), '_blank');
+    // como en los Resúmenes: primero el navegador y, si hay destino (OneDrive / Supabase / servidor), el PDF guardado allí
+    const p = ((estado.empresas[S.empresa] || {}).presentadas || []).find((x) => x.pdf === a.dataset.pdfabrir) || { pdf: a.dataset.pdfabrir };
+    abrirPdf(p);
   }));
   A.querySelectorAll('[data-rp]').forEach((s) => (s.onchange = async () => {
     const e = emp(); if (!e) { toast('Primero indica el código de la empresa'); s.value = ''; return; }
