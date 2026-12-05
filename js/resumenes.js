@@ -115,8 +115,8 @@ export function htmlResumenes({ presentadas, año, tipo, fmt, esc, aspecto = 'cl
       ${sep}${cuerpo}${unaFila ? '' : `${sep}<tr class="tt"><th class="rl">Total ${año}</th>${tot}</tr>`}</table></div>`);
   }
   // disposición: 111, 115 y 123 en la misma fila; 303 y 349 en la siguiente; el resto, a continuación y pasando de fila cuando no caben
-  const FILAS = [['111', '115', '123'], ['303', '349'], ['INTRASTAT', '592'], ['180', '190', '193', '200', '232'], ['202', '583']], usados = FILAS.flat(), resto = ORDEN.filter((m) => !usados.includes(m));
-  return [...FILAS, resto].map((f) => `<div class="resfila">${f.map((m) => porModelo[m] || '').join('')}</div>`).join('');
+  const FILAS = [['111', '115', '123'], ['303', '349'], ['INTRASTAT', '592'], ['180', '190', '193', '200', '232'], ['202', '583', 'A22']], usados = FILAS.flat(), resto = ORDEN.filter((m) => !usados.includes(m));
+  return [...FILAS, resto].filter((f) => f.length).map((f) => `<div class="resfila">${f.map((m) => porModelo[m] || '').join('')}</div>`).join('');
 }
 
 // Casillas de una autoliquidación presentada para un mes del ejercicio (el dato trimestral va al último mes del trimestre). null si no hay.
