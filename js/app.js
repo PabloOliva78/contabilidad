@@ -13,6 +13,7 @@ import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js?v=4';
 import { leerRecibo, TIPOS_LOCALES } from './tribloc.js?v=1';
+import { duaDeTexto, duaFecha, duaNum, duaTipo, DUA_CAMPOS, DUA_GLOBO, DUA_TRIB } from './dua.js?v=1';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -247,9 +248,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
 const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1248,6 +1249,79 @@ async function cargarLocales(files) {
     } catch (err) { mal.push(`${f.name} (${err.message})`); }
   }
   tlMsg = `${n} recibo(s) nuevo(s)${act ? ` · ${act} actualizado(s)` : ''}${otras.size ? ` · guardados en ${[...otras].join(', ')}` : ''}${mal.length ? ` · sin leer: ${mal.join(', ')}` : ''}`;
+  await guardar(); render();
+}// ---------- IVA diferido › DUA-H1 (de ContaGestión): declaraciones de importación con IVA diferido, por mes de levante ----------
+const IVAD_TABS = [['dua', 'DUAS-H1']];
+let duaSel = null, duaMes = 'todos', duaAnio = null, duaMsg = '';
+const duaVal = (R, k) => (R.man && R.man[k] !== undefined ? R.man[k] : R[k] || '');
+function vIvaDiferido() {
+  const tab = S.ivadTab || 'dua';
+  return `<h2>IVA Diferido${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('ivad', IVAD_TABS, tab, 'data-ivadtab')}${vDuas()}`;
+}
+function vDuas() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const regs = e.duas || [], MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const mesDe = (R) => { const f = duaFecha(R.levante || R.grab); return f ? `${f.y}-${String(f.m).padStart(2, '0')}` : 'sin fecha'; };
+  const mesesTodos = [...new Set(regs.map(mesDe))].sort(), anios = [...new Set(mesesTodos.map((k) => k.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
+  const anioSel = duaAnio && (anios.includes(duaAnio) || duaAnio === 'todos') ? duaAnio : (anios.includes(String(ejSel())) ? String(ejSel()) : 'todos');
+  const meses = anioSel === 'todos' ? mesesTodos : mesesTodos.filter((k) => k.startsWith(anioSel));
+  const mesSel = duaMes && (meses.includes(duaMes) || duaMes === 'todos') ? duaMes : 'todos';
+  const nomM = (k) => { const m = /^(\d{4})-(\d\d)$/.exec(k); return m ? `${MESN[+m[2] - 1][0].toUpperCase()}${MESN[+m[2] - 1].slice(1)} ${m[1]}` : k; };
+  const tr = (R, c) => (R.declarados || {})[c] || (R.calculados || {})[c] || null;
+  const ORD = ['B00', 'A00', '1PL', 'A30'], ordenar = (a, b) => { const x = ORD.indexOf(a), y = ORD.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a.localeCompare(b); };
+  const celdas = (R, c) => { const t = tr(R, c); return t ? `<td class="n">${t.base === null ? '—' : t.ud === 'kg' ? `${t.base.toLocaleString('es-ES', { maximumFractionDigits: 3 })} kg` : fmt(t.base)}</td><td class="c">${esc(duaTipo(t.tipo))}</td><td class="n">${fmt(t.imp)}</td>` : '<td class="n">—</td><td class="c">—</td><td class="n">—</td>'; };
+  const neta = (R) => { const v = duaVal(R, 'neta'); return v && !Number.isNaN(duaNum(v)) ? duaNum(v).toLocaleString('es-ES', { maximumFractionDigits: 3 }) : esc(v); };
+  const tabla = (lista, tit) => {
+    const cods = [...new Set(['B00', 'A00', '1PL'].concat(...regs.map((R) => Object.keys(R.declarados || {}).concat(Object.keys(R.calculados || {})))))].sort(ordenar), tot = {};
+    cods.forEach((c) => { tot[c] = [0, 0, false]; });
+    lista.forEach((R) => cods.forEach((c) => { const t = tr(R, c); if (t) { if (t.ud !== 'kg') tot[c][0] += t.base || 0; else tot[c][2] = true; tot[c][1] += t.imp || 0; } }));
+    return `<h3>${esc(tit)} · ${lista.length} DUA</h3><div class="cens-wrap" style="overflow:auto"><table class="dash-tab"><thead><tr>${['Nº DUA', 'Importador', 'Exportador', 'País', 'TARIC', 'Masa neta (kg)', 'Lugar precisado', 'Medio transporte llegada'].map((h) => `<th rowspan="2">${h}</th>`).join('')}${cods.map((c) => `<th colspan="3" title="${esc(DUA_GLOBO[c] || 'Tributo ' + c)}">${esc(c)}${DUA_TRIB[c] ? ' · ' + DUA_TRIB[c] : ''}</th>`).join('')}<th rowspan="2" class="noprint"></th></tr>
+      <tr>${'<th>Base imponible</th><th>Tipo</th><th>Importe</th>'.repeat(cods.length)}</tr></thead><tbody>
+      ${lista.map((R) => `<tr data-duasel="${esc(R.num)}" style="cursor:pointer${R.num === duaSel ? ';background:#fff6d6' : ''}"><td>${esc(R.num)}</td><td>${esc(duaVal(R, 'importador').replace(/^ES[A-Z0-9]+\s*-\s*/, ''))}</td><td>${esc(duaVal(R, 'expedidor'))}</td><td>${esc(duaVal(R, 'paisExp'))}</td>
+        <td>${esc((String(duaVal(R, 'taric')).replace(/\s/g, '').match(/\d{8,10}/g) || []).join(' · '))}</td><td class="n">${neta(R)}</td><td>${esc(duaVal(R, 'lugar'))}</td><td>${esc(duaVal(R, 'transporte'))}</td>${cods.map((c) => celdas(R, c)).join('')}<td class="noprint">${R.pdf ? `<a class="lnk" data-duapdf="${esc(R.num)}">📄 PDF</a>` : ''}</td></tr>`).join('')}
+      <tr class="cens-tot"><td colspan="8"><b>Total ${esc(tit)}</b></td>${cods.map((c) => `<td class="n">${tot[c][2] && !tot[c][0] ? '' : fmt(r2n(tot[c][0]))}</td><td></td><td class="n"><b>${fmt(r2n(tot[c][1]))}</b></td>`).join('')}<td class="noprint"></td></tr></tbody></table></div>`;
+  };
+  const porMes = mesSel === 'todos' ? meses : [mesSel];
+  const tablas = regs.length ? porMes.map((k) => tabla(regs.filter((R) => mesDe(R) === k).sort((a, b) => (a.levante || '').localeCompare(b.levante || '')), nomM(k))).join('') : '<p class="muted">Todavía no hay DUA cargados para esta empresa.</p>';
+  const lstSel = regs.filter((R) => porMes.includes(mesDe(R)));
+  const codsR = [...new Set(lstSel.flatMap((R) => Object.keys(R.declarados || {}).concat(Object.keys(R.calculados || {}))))].sort(ordenar);
+  const resumen = porMes.length > 1 && lstSel.length ? `<h3>Total ${anioSel === 'todos' ? 'de todos los ejercicios' : 'del ejercicio ' + esc(anioSel)} · ${lstSel.length} DUA</h3><div class="cens-wrap"><table class="dash-tab" style="width:auto"><thead><tr><th>Tributo</th><th>Base imponible</th><th>Importe</th></tr></thead><tbody>${codsR.map((c) => {
+    let b = 0, i = 0, kg = false; lstSel.forEach((R) => { const t = tr(R, c); if (t) { if (t.ud === 'kg') kg = true; else b += t.base || 0; i += t.imp || 0; } });
+    return `<tr><td><b>${esc(c)}</b>${DUA_TRIB[c] ? ' · ' + DUA_TRIB[c] : ''}</td><td class="n">${kg && !b ? '' : fmt(r2n(b))}</td><td class="n">${fmt(r2n(i))}</td></tr>`;
+  }).join('')}</tbody></table></div>` : '';
+  const Sel = regs.find((R) => R.num === duaSel) || null;
+  const tribT = (o, t) => { const xs = Object.values(o || {}); return xs.length ? `<h3>${t}</h3><div class="cens-wrap"><table class="dash-tab" style="width:auto"><thead><tr><th>Tributo</th><th>Base</th><th>Tipo</th><th>Importe</th></tr></thead><tbody>${xs.map((x) => `<tr><td><b>${esc(x.cod)}</b>${DUA_TRIB[x.cod] ? ' · ' + DUA_TRIB[x.cod] : ''}</td><td class="n">${x.base === null ? '—' : x.ud === 'kg' ? `${x.base.toLocaleString('es-ES', { maximumFractionDigits: 3 })} kg` : fmt(x.base)}</td><td class="c">${esc(duaTipo(x.tipo))}</td><td class="n">${fmt(x.imp)}</td></tr>`).join('')}</tbody></table></div>` : ''; };
+  const ficha = Sel ? `<div class="card cens-aeat"><h3 style="margin-top:0">DUA ${esc(Sel.num)} <button class="btn noprint" data-duadel="${esc(Sel.num)}">Eliminar</button></h3><p class="muted">Leído de ${esc(Sel.archivo || '')}. Los campos se pueden corregir.</p>
+    <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap"><div class="cens-wrap"><table class="dash-tab" style="width:auto"><tbody>${DUA_CAMPOS.map(([k, t]) => `<tr><td>${esc(t)}</td><td><input class="presin" style="text-align:left" data-duacampo="${esc(Sel.num)}|${k}" value="${esc(duaVal(Sel, k))}" size="${Math.max(8, String(duaVal(Sel, k)).length + 1)}"></td></tr>`).join('')}</tbody></table></div>
+    <div>${tribT(Sel.calculados, 'Tributos calculados')}${tribT(Sel.declarados, 'Tributos declarados')}${Sel.ivaDif ? `<p><b>Importe IVA diferido: ${fmt(duaNum(Sel.ivaDif))}</b></p>` : ''}</div></div></div>` : '';
+  return `<div class="drop noprint" id="dropDua">Suelta aquí los <b>PDF de los DUA (H1)</b> o <button class="btn p" id="duaElegir">Elegir PDF</button><input id="duaFile" type="file" accept="application/pdf" multiple hidden>
+    <div class="muted">Puedes soltar varios a la vez; se ordenan por el mes de la fecha de levante. Se leen los DUA con texto (no los escaneados).</div></div>
+  <div class="card cens-aeat"><h3 style="margin-top:0">DUA-H1 · ${esc(e.nombre || S.empresa)}</h3>${duaMsg ? `<p class="muted">${esc(duaMsg)}</p>` : ''}
+    <div class="bar noprint">Ejercicio <select id="duaAnio" class="presin"><option value="todos"${anioSel === 'todos' ? ' selected' : ''}>Todos los ejercicios</option>${anios.map((y) => `<option value="${y}"${y === anioSel ? ' selected' : ''}>${y}</option>`).join('')}</select>
+    Mes <select id="duaMes" class="presin"><option value="todos">Todos los meses</option>${meses.map((k) => `<option value="${k}"${k === mesSel ? ' selected' : ''}>${esc(nomM(k))}</option>`).join('')}</select>
+    <span class="muted">Pulsa una fila para ver su detalle.</span></div>${tablas}${resumen}</div>${ficha}`;
+}
+async function cargarDuas(files) {
+  files = PF(files); const e = estado.empresas[S.empresa]; if (!e) { toast('Primero elige una empresa'); return; }
+  let n = 0; const mal = [], otras = [];
+  for (const f of files) {
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+    try {
+      duaMsg = `Leyendo ${f.name}…`; render();
+      const R = duaDeTexto(await textoPdfLocal(f));
+      const fm = /\d\dES\d{6}[A-Z0-9]{8}/i.exec(String(f.name).replace(/\s/g, '')), fn = fm ? fm[0].toUpperCase() : '';
+      if (fn && (!R.num || [...fn].filter((ch, i) => ch !== R.num[i]).length <= 2)) R.num = fn;
+      if (!R.num) { mal.push(`${f.name} (no parece un DUA de importación con texto; si es un escaneo no se puede leer)`); continue; }
+      const lista = (e.duas ||= []), prev = lista.find((q) => q.num === R.num), id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, fe = duaFecha(R.levante || R.grab);
+      await guardarPdf(id, f); copiaDoc({ empresa: S.empresa, ej: fe ? fe.y : ejSel(), tipo: 'DUA', nombre: f.name }, f);
+      const nuevo = { ...R, archivo: f.name, pdf: id, man: (prev && prev.man) || {} };
+      if (prev) Object.assign(prev, nuevo); else lista.push(nuevo);
+      n++; duaSel = R.num; if (fe) { duaMes = `${fe.y}-${String(fe.m).padStart(2, '0')}`; duaAnio = String(fe.y); }
+      const nifImp = (/^ES([A-Z0-9]+)/.exec(R.importador) || [])[1];
+      if (nifImp && e.nif && nifImp !== String(e.nif).toUpperCase().replace(/^ES/, '')) otras.push(`${R.num}: el importador (${nifImp}) no es la empresa seleccionada`);
+    } catch (err) { mal.push(`${f.name} (${err.message})`); }
+  }
+  duaMsg = `${n} DUA leído(s)${otras.length ? ` · ojo: ${otras.join('; ')}` : ''}${mal.length ? ` · sin leer: ${mal.join(', ')}` : ''}`;
   await guardar(); render();
 }// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
@@ -2435,6 +2509,7 @@ function render() {
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
+  else if (S.vista === 'ivad') cuerpo = vIvaDiferido();
   else if (S.vista === 'tlocOLD') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
   else if (S.vista === 'rmer') cuerpo = `<h2>Registro Mercantil${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Módulo creado. Dime qué quieres que lleve: cuentas anuales, depósito, libros, legalizaciones…</p></div>`;
   else if (S.vista === 'ret') cuerpo = vRetenciones();
@@ -3134,7 +3209,23 @@ function enlazar() {
     dp.ondragleave = () => dp.classList.remove('over');
     dp.ondrop = (ev) => { ev.preventDefault(); dp.classList.remove('over'); pdfEntrada([...ev.dataTransfer.files]); };
   }
-  // Tributos locales
+  // IVA diferido › DUA-H1
+  document.querySelectorAll('[data-ivadtab]').forEach((a) => (a.onclick = () => { S.ivadTab = a.dataset.ivadtab; render(); }));
+  on('#duaElegir', 'onclick', () => $('#duaFile').click());
+  on('#duaFile', 'onchange', (ev) => cargarDuas([...ev.target.files]));
+  { const dd = $('#dropDua'); if (dd) { dd.ondragover = (ev) => { ev.preventDefault(); dd.classList.add('over'); }; dd.ondragleave = () => dd.classList.remove('over'); dd.ondrop = (ev) => { ev.preventDefault(); dd.classList.remove('over'); cargarDuas([...ev.dataTransfer.files]); }; } }
+  on('#duaAnio', 'onchange', (ev) => { duaAnio = ev.target.value; duaMes = 'todos'; render(); });
+  on('#duaMes', 'onchange', (ev) => { duaMes = ev.target.value; render(); });
+  document.querySelectorAll('[data-duasel]').forEach((tr) => (tr.onclick = (ev) => { if (ev.target.closest('a')) return; duaSel = tr.dataset.duasel; render(); }));
+  document.querySelectorAll('[data-duacampo]').forEach((i) => (i.onchange = async () => { const e = emp(); if (!e) return; const [num, k] = i.dataset.duacampo.split('|'), R = (e.duas || []).find((q) => q.num === num); if (!R) return; (R.man ||= {})[k] = i.value.trim(); await guardar(); render(); }));
+  document.querySelectorAll('[data-duadel]').forEach((b) => (b.onclick = async () => { const e = emp(); if (!e || !confirm(`¿Eliminar el DUA ${b.dataset.duadel}?`)) return; const i = (e.duas || []).findIndex((q) => q.num === b.dataset.duadel); if (i >= 0) { const [q] = e.duas.splice(i, 1); if (q.pdf) await borrarPdf(q.pdf); } duaSel = null; await guardar(); render(); }));
+  document.querySelectorAll('[data-duapdf]').forEach((a) => (a.onclick = async (ev) => {
+    ev.stopPropagation(); const e = emp(), x = e && (e.duas || []).find((q) => q.num === a.dataset.duapdf); if (!x) return; const w = window.open('', '_blank');
+    let b = await leerPdf(x.pdf); if (!b && x.pdf) { try { b = await pdfLocal(x.pdf); } catch {} }
+    if (!b && AL.activo()) { const f = duaFecha(x.levante || x.grab); try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: f ? f.y : '', tipo: 'DUA', nombre: x.archivo || '' })); } catch {} }
+    if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
+    const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
+  }));  // Tributos locales
   on('#tlElegir', 'onclick', () => $('#tlFile').click());
   on('#tlFile', 'onchange', (ev) => cargarLocales([...ev.target.files]));
   { const dt = $('#dropTl'); if (dt) { dt.ondragover = (ev) => { ev.preventDefault(); dt.classList.add('over'); }; dt.ondragleave = () => dt.classList.remove('over'); dt.ondrop = (ev) => { ev.preventDefault(); dt.classList.remove('over'); cargarLocales([...ev.dataTransfer.files]); }; } }
