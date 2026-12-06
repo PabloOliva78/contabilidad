@@ -12,6 +12,7 @@ import { crearM200, calcular200Cg } from './m200.js';
 import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js?v=2';
+import { leerRecibo, TIPOS_LOCALES } from './tribloc.js?v=1';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -1181,7 +1182,74 @@ function vPresentadas() {
    ${ord.map((i) => { const p = lista[i]; return `<tr><td><b>${esc(p.modelo)}</b></td><td>${esc(p.periodo)}</td><td>${fechaES(p.fecha)}</td><td>${esc(p.resultado)}</td><td class="n">${fmt(p.importe || 0)}</td><td class="c">${esc(p.just || '')}</td><td>${p.pdf ? `<a class="lnk" data-pdfabrir="${esc(p.pdf)}">Abrir PDF</a> <span class="muted">${esc(p.pdfNombre || '')}</span>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-pdel="${i}">Quitar</button></td></tr>`; }).join('')}</tbody></table></div>`
    : '<div class="muted">Todavía no hay autoliquidaciones presentadas.</div>'}`;
 }
-// ---------- Administración (constantes) ----------
+// ---------- Tributos locales (de ContaGestión): recibos de IBI, IAE, IVTM, vados… con su periodo voluntario, domiciliación y pago ----------
+const TL_CAMPOS = [['tipo', 'Impuesto'], ['objeto', 'Objeto (ref. catastral / epígrafe / matrícula)'], ['muni', 'Municipio / organismo'], ['ej', 'Ejercicio'], ['imp', 'Importe (€)'], ['ini', 'Inicio voluntario'], ['fin', 'Fin voluntario'], ['dom', 'Domiciliado'], ['cargo', 'Fecha de cargo'], ['cta', 'Cuenta de cargo'], ['pag', 'Pagado'], ['obs', 'Observaciones']];
+let tlMsg = '';
+function vTribLocales() {
+  const e = estado.empresas[S.empresa];
+  if (!e) return '<h2>Tributos Locales</h2><div class="warn">Elige o crea una empresa.</div>';
+  const todos = e.locales || [], ejs = [...new Set(todos.map((x) => String(x.ej || '')).filter(Boolean))].sort().reverse(), ver = S.tlEj || 'todos', hoy = Date.now();
+  const L = todos.map((x, i) => ({ x, i })).filter(({ x }) => ver === 'todos' || !x.ej || String(x.ej) === ver)
+    .sort((a, b) => String(b.x.ej || '').localeCompare(String(a.x.ej || '')) || String(a.x.tipo).localeCompare(String(b.x.tipo)) || String(a.x.fin || a.x.cargo || '').localeCompare(String(b.x.fin || b.x.cargo || '')));
+  const sel = (i, k, v, ops) => `<select class="presin" data-tl="${i}|${k}">${ops.map((o) => `<option${o === v ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
+  const celda = ({ x, i }, k) => {
+    const v = x[k] ?? '';
+    if (k === 'tipo') return `<td>${sel(i, k, v || 'IBI', TIPOS_LOCALES)}</td>`;
+    if (k === 'dom' || k === 'pag') return `<td class="c">${sel(i, k, v || 'No', ['No', 'Sí'])}</td>`;
+    if (k === 'ini' || k === 'fin' || k === 'cargo') return `<td class="c"><input class="presin" type="date" data-tl="${i}|${k}" value="${esc(v)}"></td>`;
+    if (k === 'imp') return `<td class="n"><input class="presin" inputmode="decimal" style="text-align:right;width:11ch" data-tl="${i}|${k}" value="${v === '' ? '' : fmt(+v)}"></td>`;
+    return `<td><input class="presin" style="text-align:left;width:${k === 'objeto' ? 30 : k === 'ej' ? 6 : k === 'obs' ? 26 : 16}ch" data-tl="${i}|${k}" value="${esc(v)}"></td>`;
+  };
+  const situ = (x) => {
+    if (x.pag === 'Sí') return `<span class="chip" style="background:#EAF3DE;color:#27500A">✓ pagado${x.cargo ? ' el ' + fechaES(x.cargo) : ''}</span>`;
+    const f = x.fin ? Date.parse(x.fin + 'T00:00:00Z') : NaN; if (Number.isNaN(f)) return '';
+    const d = Math.round((f - hoy) / 864e5);
+    return d < 0 ? '<span class="chip" style="background:#FCEBEB;color:#791F1F">vencido</span>' : d <= 15 ? `<span class="chip" style="background:#FAEEDA;color:#633806">vence en ${d} día(s)</span>` : '<span class="chip">en plazo</span>';
+  };
+  const imp = (x) => +x.imp || 0, tot = (t) => r2n(L.filter(({ x }) => x.tipo === t).reduce((a, { x }) => a + imp(x), 0));
+  const filas = L.map((r) => `<tr class="${r.x.pag === 'Sí' ? 'il-ok' : 'il-ko'}">${TL_CAMPOS.map(([k]) => celda(r, k)).join('')}<td>${situ(r.x)}</td>
+    <td>${r.x.pdf ? `<a class="lnk" data-tlpdf="${r.i}">📄 ${esc(r.x.tipo)} ${esc(r.x.ej)}</a>` : '<span class="muted">—</span>'}</td><td class="noprint"><button class="btn" data-tldel="${r.i}">Quitar</button></td></tr>`).join('');
+  const pend = r2n(L.filter(({ x }) => x.pag !== 'Sí').reduce((a, { x }) => a + imp(x), 0));
+  return `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>
+  <div class="drop noprint" id="dropTl">Suelta aquí los <b>PDF de recibos o justificantes de pago</b> (IBI, IAE, IVTM, vados… del Servicio Provincial Tributario u otros) o <button class="btn p" id="tlElegir">Elegir PDF</button><input id="tlFile" type="file" accept="application/pdf" multiple hidden>
+    <div class="muted">Se leen el impuesto, objeto, municipio, ejercicio, importe, último día de pago y si constan pagados. Las celdas se pueden corregir a mano.</div></div>
+  <div class="card cens-aeat"><h3 style="margin-top:0">Tributos locales · ${esc((e.nombre) || S.empresa)} · <select id="tlEj" class="presin"><option value="todos">Todos los ejercicios</option>${ejs.map((a) => `<option${a === ver ? ' selected' : ''}>${a}</option>`).join('')}</select> <span class="muted">(${L.length} recibo(s))</span></h3>
+    ${tlMsg ? `<p class="muted">${esc(tlMsg)}</p>` : ''}
+    <div class="cens-wrap" style="overflow:auto"><table class="dash-tab"><thead><tr>${TL_CAMPOS.map((c) => `<th>${c[1]}</th>`).join('')}<th>Situación</th><th>PDF</th><th class="noprint"></th></tr></thead>
+      <tbody>${filas || `<tr><td colspan="${TL_CAMPOS.length + 3}" class="c muted">Sin recibos${ver === 'todos' ? '' : ' en ' + esc(ver)}: suelta un PDF o añade una línea</td></tr>`}</tbody></table></div>
+    <div class="bar noprint" style="margin-top:8px"><button class="btn" id="tlAdd">+ Añadir recibo</button></div>
+    ${L.length ? `<p class="muted">Total ${ver === 'todos' ? 'todos los ejercicios' : esc(ver)}: IBI ${fmt(tot('IBI'))} · IAE ${fmt(tot('IAE'))} · IVTM ${fmt(tot('IVTM'))}${tot('Vado') ? ' · Vados ' + fmt(tot('Vado')) : ''}${tot('Otro') ? ' · Otros ' + fmt(tot('Otro')) : ''} · pendiente de pago ${fmt(pend)}</p>` : ''}</div>`;
+}
+async function textoPdfLocal(file) {
+  const doc = await abrirPdfDoc(file), out = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const c = await (await doc.getPage(p)).getTextContent(), filas = [];
+    c.items.filter((i) => i.str && i.str.trim()).forEach((i) => { const y = Math.round(i.transform[5]), x = i.transform[4]; let f = filas.find((q) => Math.abs(q.y - y) <= 3); if (!f) filas.push(f = { y, its: [] }); f.its.push({ x, s: i.str.trim() }); });
+    filas.sort((a, b) => b.y - a.y).forEach((f) => out.push(f.its.sort((a, b) => a.x - b.x).map((t) => t.s).join(' ')));
+    out.push(`--- página ${p}`);
+  }
+  return out.join('\n');
+}
+async function cargarLocales(files) {
+  files = PF(files); const e = estado.empresas[S.empresa]; if (!e) { toast('Primero elige una empresa'); return; }
+  let n = 0, act = 0; const otras = new Set(), mal = [];
+  for (const f of files) {
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+    try {
+      tlMsg = `Leyendo ${f.name}…`; render();
+      const x = leerRecibo(await textoPdfLocal(f));
+      if (x.error) { mal.push(`${f.name} (${x.error})`); continue; }
+      const { r, nif } = x, destino = Object.keys(estado.empresas).find((k) => nif && (estado.empresas[k].nif || '').toUpperCase().replace(/^ES/, '') === nif) || S.empresa, ed = estado.empresas[destino];
+      if (destino !== S.empresa) otras.add(destino);
+      const lista = (ed.locales ||= []), prev = lista.find((q) => (r.rid ? q.rid === r.rid : q.tipo === r.tipo && q.objeto === r.objeto && String(q.ej) === String(r.ej) && +q.imp === r.imp));
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      await guardarPdf(id, f); copiaDoc({ empresa: destino, ej: r.ej, tipo: 'IMPUESTOS_LOCALES', nombre: f.name }, f);
+      if (prev) { const dom = prev.dom === 'Sí' ? 'Sí' : r.dom, cta = prev.cta; Object.assign(prev, r, { dom, cta, pdf: id, pdfNombre: f.name }); act++; } else { lista.push({ ...r, pdf: id, pdfNombre: f.name }); n++; }
+    } catch (err) { mal.push(`${f.name} (${err.message})`); }
+  }
+  tlMsg = `${n} recibo(s) nuevo(s)${act ? ` · ${act} actualizado(s)` : ''}${otras.size ? ` · guardados en ${[...otras].join(', ')}` : ''}${mal.length ? ` · sin leer: ${mal.join(', ')}` : ''}`;
+  await guardar(); render();
+}// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
 const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -2366,7 +2434,8 @@ function render() {
   else if (S.vista === 'inf') cuerpo = vInformativas();
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
-  else if (S.vista === 'tloc') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
+  else if (S.vista === 'tloc') cuerpo = vTribLocales();
+  else if (S.vista === 'tlocOLD') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
   else if (S.vista === 'rmer') cuerpo = `<h2>Registro Mercantil${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Módulo creado. Dime qué quieres que lleve: cuentas anuales, depósito, libros, legalizaciones…</p></div>`;
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
@@ -3065,7 +3134,24 @@ function enlazar() {
     dp.ondragleave = () => dp.classList.remove('over');
     dp.ondrop = (ev) => { ev.preventDefault(); dp.classList.remove('over'); pdfEntrada([...ev.dataTransfer.files]); };
   }
-  // Resúmenes: al pulsar un importe se abre el PDF de la presentación (o se vincula si aún no lo tengo)
+  // Tributos locales
+  on('#tlElegir', 'onclick', () => $('#tlFile').click());
+  on('#tlFile', 'onchange', (ev) => cargarLocales([...ev.target.files]));
+  { const dt = $('#dropTl'); if (dt) { dt.ondragover = (ev) => { ev.preventDefault(); dt.classList.add('over'); }; dt.ondragleave = () => dt.classList.remove('over'); dt.ondrop = (ev) => { ev.preventDefault(); dt.classList.remove('over'); cargarLocales([...ev.dataTransfer.files]); }; } }
+  on('#tlEj', 'onchange', (ev) => { S.tlEj = ev.target.value; render(); });
+  on('#tlAdd', 'onclick', async () => { const e = emp(); if (!e) return; (e.locales ||= []).push({ tipo: 'IBI', ej: String(new Date().getFullYear()), dom: 'No', pag: 'No' }); await guardar(); render(); });
+  document.querySelectorAll('[data-tl]').forEach((i) => (i.onchange = async () => {
+    const e = emp(); if (!e) return; const [n, k] = i.dataset.tl.split('|'), x = (e.locales || [])[+n]; if (!x) return;
+    x[k] = k === 'imp' ? parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')) || 0 : i.value; await guardar(); render();
+  }));
+  document.querySelectorAll('[data-tldel]').forEach((b) => (b.onclick = async () => { const e = emp(); if (!e || !confirm('¿Quitar este recibo?')) return; const [q] = e.locales.splice(+b.dataset.tldel, 1); if (q && q.pdf) await borrarPdf(q.pdf); await guardar(); render(); }));
+  document.querySelectorAll('[data-tlpdf]').forEach((a) => (a.onclick = async () => {
+    const e = emp(), x = e && (e.locales || [])[+a.dataset.tlpdf]; if (!x) return; const w = window.open('', '_blank');
+    let b = await leerPdf(x.pdf); if (!b && x.pdf) { try { b = await pdfLocal(x.pdf); } catch {} }
+    if (!b && AL.activo()) { try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: x.ej, tipo: 'IMPUESTOS_LOCALES', nombre: x.pdfNombre || '' })); } catch {} }
+    if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
+    const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
+  }));  // Resúmenes: al pulsar un importe se abre el PDF de la presentación (o se vincula si aún no lo tengo)
   const abrirPdf = async (p) => {
     const w = window.open('', '_blank');
     let b = await leerPdf(p.pdf), fallo = '', probadas = [];
