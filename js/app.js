@@ -1171,7 +1171,7 @@ async function cargarAeat(files) { files = PF(files);
 const MODELOS_PRES = ['111', '115', '123', '180', '190', '193', '200', '202', '232', '303', '349', '583', '592', 'A22', 'Intrastat'];
 function vPresentadas() {
   const e = estado.empresas[S.empresa], lista = (e && e.presentadas) || [];
-  const ord = [...lista.keys()].sort((a, b) => (lista[b].fecha || '').localeCompare(lista[a].fecha || ''));
+  const ord = [...lista.keys()].sort((a, b) => String(lista[a].modelo || '').localeCompare(String(lista[b].modelo || ''), 'es', { numeric: true }) || (lista[b].fecha || '').localeCompare(lista[a].fecha || ''));
   return `<div class="drop noprint" id="dropPdf">Arrastra aquí los <b>PDF</b> de las autoliquidaciones presentadas o <button class="btn p" id="pdfElegir">Elegir PDF</button><input id="pdfFile" type="file" accept="application/pdf" multiple hidden>
     <div class="bar" style="justify-content:center"><button class="btn" id="jsonElegir">Importar casillas extraídas (.json)</button><input id="jsonFile" type="file" accept=".json,application/json" multiple hidden></div>
     <div class="muted">Se guardan en este navegador y se abren desde la tabla. Si el nombre del archivo trae el modelo (p. ej. 303) y el periodo, se rellenan solos; lo demás se completa a mano.</div></div>
