@@ -249,9 +249,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'pagos', 'archivos'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos', 'pagos'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['pagos', 'Pagos Domiciliados', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'pagos', 'plsii', 'archivos'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos', 'pagos', 'plsii'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['pagos', 'Pagos Domiciliados', ''], ['plsii', 'Plazos SII', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1502,6 +1502,29 @@ function v390() {
     ${filas.map((x) => `<tr><td class="enun"><b>${esc(nom(x.p))}</b></td>${['27', '45', '46', '77', '71'].map((k) => `<td class="n">${fmt(g(x.c, k))}</td>`).join('')}</tr>`).join('')}
     <tr class="cens-tot"><td><b>TOTAL EJERCICIO</b></td>${['27', '45', '46', '77', '71'].map((k) => `<td class="n"><b>${fmt(tot(k))}</b></td>`).join('')}</tr></tbody></table></div>
     <p class="muted">Resumen de trabajo con los 303 calculados de cada periodo: compáralo con el 390 oficial antes de presentarlo.</p></div>`;
+}// ---------- Administración › Plazos SII (de ContaGestión): ¿se envió cada factura al SII dentro de 4 días naturales? ----------
+function vPlazosSii() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<h2>Plazos SII</h2><div class="warn">Elige o crea una empresa.</div>';
+  const DIAS = 4, ej = ejSel(), mm = S.psMes || String(Math.max(1, new Date().getMonth() + (new Date().getDate() > 15 ? 1 : 0))).padStart(2, '0'), solo = S.psVer || 'tarde';
+  const dia = (v) => { if (typeof v === 'number') return v > 20000 ? Math.floor(v - 25569) : null; const t = String(v ?? '').trim(); let m = t.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/), a, mo, d; if (m) { d = +m[1]; mo = +m[2]; a = +m[3]; } else { m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null; a = +m[1]; mo = +m[2]; d = +m[3]; } return Date.UTC(a, mo - 1, d) / 864e5; };
+  const iso = (n) => (n === null || n === undefined ? '' : new Date(n * 864e5).toISOString().slice(0, 10).split('-').reverse().join('/'));
+  const envio = (raw) => { for (const v of Object.values(raw || {})) { const s = String(v ?? ''); if (/^\d{1,2}[-/]\d{1,2}[-/]\d{4}[ T]\d{2}:\d{2}:\d{2}/.test(s) || /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(s)) return v; } return null; };
+  const refRec = (r) => { const k = Object.keys(r.raw || {}).find((n) => /fecha.*(registro|contab)/i.test(n)); return k ? r.raw[k] : r.fecha; };
+  const bloque = (s, tit, regla) => {
+    const regs = siiDe(S.empresa, s).flatMap(([, x]) => x.registros).filter((r) => vigente(r) && Number(r.ej) === ej && String(r.per).padStart(2, '0') === mm);
+    if (!regs.length) return `<div class="card cens-aeat"><h3 style="margin-top:0">${tit}</h3><p class="muted">Sin envíos cargados de ${MES_ES[+mm - 1]} ${ej}. Se cargan en Libros agregados SII.</p></div>`;
+    const filas = regs.map((r) => { const ref = dia(s === 'E' ? r.fecha : refRec(r)), env = dia(envio(r.raw)); return { fac: r.factura, nombre: r.nombre || '', ref, env, dias: ref !== null && env !== null ? env - ref : null }; });
+    const con = filas.filter((x) => x.dias !== null), tarde = con.filter((x) => x.dias > DIAS), sin = filas.length - con.length, peor = tarde.reduce((a, x) => Math.max(a, x.dias - DIAS), 0);
+    const lista = (solo === 'todas' ? con : tarde).sort((a, b) => (b.dias ?? 0) - (a.dias ?? 0));
+    return `<div class="card cens-aeat"><h3 style="margin-top:0">${tit}</h3>
+      <p>${tarde.length ? `<span class="d-ko">✖ ${tarde.length} fuera de plazo</span>` : '<span class="d-ok">✓ Todas dentro de plazo</span>'} · ${con.length - tarde.length} en plazo de ${filas.length}${sin ? ` · ${sin} sin fecha` : ''}${peor ? ` · mayor retraso ${peor} día(s)` : ''}</p><p class="muted">${regla}</p>
+      ${lista.length ? `<div class="cens-wrap" style="max-height:60vh;overflow:auto"><table class="dash-tab"><thead><tr><th>Factura</th><th>Tercero</th><th>${s === 'E' ? 'Fecha factura' : 'Contabilización'}</th><th>Enviada al SII</th><th>Días</th><th>Estado</th></tr></thead><tbody>${lista.slice(0, 500).map((x) => `<tr><td>${esc(x.fac)}</td><td>${esc(x.nombre)}</td><td class="c">${iso(x.ref)}</td><td class="c">${iso(x.env)}</td><td class="n">${x.dias}</td><td class="c">${x.dias > DIAS ? `<span class="d-ko">✖ ${x.dias - DIAS} día(s) tarde</span>` : '<span class="d-ok">✓ En plazo</span>'}</td></tr>`).join('')}</tbody></table></div>${lista.length > 500 ? `<p class="muted">Se enseñan las 500 primeras de ${lista.length}.</p>` : ''}` : ''}</div>`;
+  };
+  return `<h2>Plazos SII · ${esc(S.empresa)}</h2><div class="card cens-aeat"><h3 style="margin-top:0">Plazo de envío al SII · ${esc(e.nombre || S.empresa)}</h3>
+    <div class="bar noprint">Mes <select id="psMes" class="presin">${MES_ES.map((n, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}"${v === mm ? ' selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`; }).join('')}</select> de ${ej}
+      <select id="psVer" class="presin"><option value="tarde"${solo === 'tarde' ? ' selected' : ''}>Solo las fuera de plazo</option><option value="todas"${solo === 'todas' ? ' selected' : ''}>Todas</option></select></div>
+    <p class="muted">Plazo: ${DIAS} días naturales. Se cuenta desde la fecha de la factura (emitidas) y desde su contabilización (recibidas) hasta el día del envío al SII.</p></div>
+    ${bloque('E', 'Facturas emitidas', 'Días entre la fecha de la factura y el envío al SII.')}${bloque('R', 'Facturas recibidas', 'Días entre la contabilización (fecha de registro) y el envío al SII.')}`;
 }// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
@@ -2694,6 +2717,7 @@ function render() {
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
   else if (S.vista === 'clab') cuerpo = vConcLaborales();
+  else if (S.vista === 'plsii') cuerpo = vPlazosSii();
   else if (S.vista === 'pagos') cuerpo = vPagosDom();
   else if (S.vista === 'archivos') cuerpo = vArchivos();
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
@@ -3415,6 +3439,8 @@ function enlazar() {
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
   }));  RM.enlazar();
+  on('#psMes', 'onchange', (ev) => { S.psMes = ev.target.value; render(); });
+  on('#psVer', 'onchange', (ev) => { S.psVer = ev.target.value; render(); });
   // Modelo 347
   on('#m347Ver', 'onchange', (ev) => { S.m347Ver = ev.target.value; render(); });
   on('#m347Q', 'oninput', (ev) => { S.m347Q = ev.target.value; const q = S.m347Q.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); document.querySelectorAll('#m347Cols tbody tr[data-b]').forEach((tr) => { tr.style.display = !q || tr.dataset.b.includes(q) ? '' : 'none'; }); });  // Empresa › Tipo Empresa
