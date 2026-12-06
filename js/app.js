@@ -13,6 +13,7 @@ import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js?v=4';
 import { leerRecibo, TIPOS_LOCALES } from './tribloc.js?v=1';
+import { crearRegistral } from './registral.js?v=1';
 import { duaDeTexto, duaFecha, duaNum, duaTipo, DUA_CAMPOS, DUA_GLOBO, DUA_TRIB } from './dua.js?v=1';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';
@@ -1343,7 +1344,19 @@ async function cargarDuas(files) {
   }
   duaMsg = `${n} DUA leído(s)${otras.length ? ` · ojo: ${otras.join('; ')}` : ''}${mal.length ? ` · sin leer: ${mal.join(', ')}` : ''}`;
   await guardar(); render();
-}// ---------- Administración (constantes) ----------
+}async function textoArchivoRm(f, avance) {
+  if (/^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp)$/i.test(f.name)) { // captura de pantalla: se amplía y se lee con OCR
+    await cargarTesseract(); if (avance) avance(`${f.name}: leyendo la imagen (OCR)…`);
+    const img = await createImageBitmap(f), k = Math.min(3, Math.max(1, 2200 / Math.max(img.width, 1))), cv = document.createElement('canvas');
+    cv.width = img.width * k; cv.height = img.height * k;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.imageSmoothingQuality = 'high'; cx.drawImage(img, 0, 0, cv.width, cv.height);
+    const base = new URL('./vendor/tesseract/', import.meta.url).href, w = await window.Tesseract.createWorker('spa', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none' });
+    try { await w.setParameters({ preserve_interword_spaces: '1' }); return (await w.recognize(cv)).data.text; } finally { await w.terminate(); }
+  }
+  if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return textoPdfLocal(f, avance);
+  throw new Error('formato no admitido: usa PDF o imagen');
+}
+const RM = crearRegistral({ S, estado, esc, pestañas, guardar, render, toast, guardarPdf, leerPdf, pdfLocal, borrarPdf, copiaDoc, AL, textoArchivo: textoArchivoRm, fechaES });// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
 const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -2536,7 +2549,7 @@ function render() {
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
   else if (S.vista === 'ivad') cuerpo = vIvaDiferido();
   else if (S.vista === 'tlocOLD') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
-  else if (S.vista === 'rmer') cuerpo = `<h2>Registro Mercantil${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Módulo creado. Dime qué quieres que lleve: cuentas anuales, depósito, libros, legalizaciones…</p></div>`;
+  else if (S.vista === 'rmer') cuerpo = RM.vistaRegistral();
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
   // si el destino (OneDrive / servidor / Supabase) no responde, se avisa en todas las páginas
@@ -3251,7 +3264,8 @@ function enlazar() {
     if (!b && AL.activo()) { const f = duaFecha(x.levante || x.grab); try { b = await AL.leerDoc(AL.rutaDoc({ empresa: S.empresa, ej: f ? f.y : '', tipo: 'DUA', nombre: x.archivo || '' })); } catch {} }
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
-  }));  // Tributos locales
+  }));  RM.enlazar();
+  // Tributos locales
   on('#tlElegir', 'onclick', () => $('#tlFile').click());
   on('#tlFile', 'onchange', (ev) => cargarLocales([...ev.target.files]));
   { const dt = $('#dropTl'); if (dt) { dt.ondragover = (ev) => { ev.preventDefault(); dt.classList.add('over'); }; dt.ondragleave = () => dt.classList.remove('over'); dt.ondrop = (ev) => { ev.preventDefault(); dt.classList.remove('over'); cargarLocales([...ev.dataTransfer.files]); }; } }

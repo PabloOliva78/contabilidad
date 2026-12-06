@@ -866,3 +866,11 @@ tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: #F6ECD0
 :root { --crema: #F6ECD0; }
 #app th:not(.aeat th), #app td.enun { background: var(--crema) !important; color: #5a4310; }
 #app th:has(input), #app td:has(input:not([type=checkbox])) { background: #fff !important; }
+/* Resúmenes · sin globos ni píldoras: números alineados a la derecha */
+.resm.a-pildoras .globo { display: none !important; }
+.resm.a-pildoras .mesb, .resm.a-pildoras th.rc2, .resm.a-pildoras th.rt { border: 0 !important; }
+.resm.a-pildoras table, .resfila .resm.a-pildoras table, .resfila.apretado .resm.a-pildoras table, .resfila.apretado2 .resm.a-pildoras table, .resfila.apretado3 .resm.a-pildoras table { border-spacing: 0 !important; border-collapse: collapse; }
+.resm.a-pildoras td { background: transparent !important; border: 0 !important; border-bottom: 1px solid #e3eef7 !important; border-radius: 0 !important; text-align: right !important; padding: 4px 10px !important; }
+.resm.a-pildoras td * { text-align: right; }
+.resm.a-pildoras tr.sep td { border-bottom: 0 !important; }
+.resm.a-pildoras tr.tt td { background: #153e66 !important; color: #fff; border-bottom: 0 !important; }
