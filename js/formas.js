@@ -176,7 +176,7 @@ export function crearFormas(X) {
       ${fld('NIF comunitario', `<b class="vv">${o ? esc(o.corto) : ''}</b>`)}${fld('Apellidos y nombre, denominación o razón social', `<b class="vv wide">${o ? esc(o.nombre) : ''}</b>`, 'f1')}
       ${fld('Clave', `<b class="vv">${o ? o.clave : ''}</b>`)}${fld('Base imponible', `<b class="vv r">${o ? fmt(o.base) : ''}</b>`)}</div>
       <div class="arow sust"><small>A cumplimentar exclusivamente en caso de clave de operación C. Datos del operador final sustituto:</small></div></div></div>`;
-    return `${hd('m349', 'Declaración recapitulativa de operaciones intracomunitarias', 'Art. 78 al 81 del Reglamento del IVA · Hoja resumen', '349')}
+    return `<div class="m349wrap"><div class="m349izq">${hd('m349', 'Declaración recapitulativa de operaciones intracomunitarias', 'Art. 78 al 81 del Reglamento del IVA · Hoja resumen', '349')}
     ${sec('Declarante', nifNombre() + fld('NIF del representante legal', inp('txt', '349_rep', txt('349_rep'), 'w120')))}
     ${sec('Ejercicio', `<div class="arow">${fld('Ejercicio (con 4 cifras)', `<b class="vv">${p.ej}</b>`)}${fld('Período', `<b class="vv">${p.p}</b>`)}${ck('349_2m', 'Declaración mensual con operaciones de los dos primeros meses del trimestre')}</div>`)}
     ${sec('Persona y teléfono de contacto', `<div class="arow">${fld('Apellidos y nombre de la persona con quien relacionarse', inp('emp', 'contacto', emp().contacto || '', 'wf'), 'f1')}${fld('Teléfono de contacto', inp('emp', 'telefono', emp().telefono || '', 'w120'))}</div>`)}
@@ -191,7 +191,7 @@ export function crearFormas(X) {
       <div class="arow" style="padding:6px 14px">${fld('NIF del declarante', `<b class="vv">${esc(emp().nif || '')}</b>`)}${fld('Ejercicio', `<b class="vv">${p.ej}</b>`)}${fld('Período', `<b class="vv">${p.p}</b>`)}</div>
       ${Array.from({ length: 8 }, (_, j) => operador(h[j], j + 1)).join('')}${fin}`).join('')}
     
-    ${tablaFact}
+    </div><div class="m349der">${tablaFact}</div></div>
     <div class="muted noprint">Claves: E entregas · A adquisiciones de bienes · S prestaciones de servicios · I adquisiciones de servicios. ${r.avisos.length ? `<b style="color:#a60">Hay ${r.avisos.length} operadores sin país deducible del NIF: escribe el código de país (2 letras) en el recuadro amarillo.</b>` : ''}</div>`;
   }
 

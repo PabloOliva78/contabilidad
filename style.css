@@ -855,3 +855,10 @@ table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,t
 .dash-c, .tarea { position: relative; }
 .dash-c::after, .tarea::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-right: 2px solid rgba(21,62,102,.35); border-bottom: 2px solid rgba(21,62,102,.35); border-radius: 0 0 4px 0; pointer-events: none; }
 body.nwse, body.nwse * { cursor: nwse-resize !important; }
+.m349wrap { display: flex; gap: 14px; align-items: flex-start; }
+.m349izq { flex: 1 1 50%; min-width: 0; overflow-x: auto; }
+.m349der { flex: 1 1 50%; min-width: 0; position: sticky; top: 8px; }
+.m349der .card { margin: 0; }
+@media print { .m349der { display: none; } .m349izq { flex-basis: 100%; } }
+/* Enunciados (filas de título dentro de las tablas): color crema para distinguirlos del resto de líneas */
+tr.cens-sec td, tr.cens-sec th { background: #F6ECD0 !important; color: #5a4310; font-weight: 700; }
