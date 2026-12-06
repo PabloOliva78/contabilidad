@@ -1221,7 +1221,13 @@ function vTribLocales() {
     <div class="bar noprint" style="margin-top:8px"><button class="btn" id="tlAdd">+ Añadir recibo</button></div>
     ${L.length ? `<p class="muted">Total ${ver === 'todos' ? 'todos los ejercicios' : esc(ver)}: IBI ${fmt(tot('IBI'))} · IAE ${fmt(tot('IAE'))} · IVTM ${fmt(tot('IVTM'))}${tot('Vado') ? ' · Vados ' + fmt(tot('Vado')) : ''}${tot('Otro') ? ' · Otros ' + fmt(tot('Otro')) : ''} · pendiente de pago ${fmt(pend)}</p>` : ''}</div>`;
 }
-async function textoPdfLocal(file) {
+// Lector OCR (Tesseract), guardado en la propia app (js/vendor/tesseract): para PDF escaneados, sin capa de texto
+let _tess = null;
+const cargarTesseract = () => (window.Tesseract ? Promise.resolve() : (_tess ||= new Promise((ok, ko) => {
+  const s = document.createElement('script'); s.src = new URL('./vendor/tesseract/tesseract.min.js', import.meta.url).href;
+  s.onload = ok; s.onerror = () => ko(new Error('No se ha podido cargar el lector de imágenes (OCR)')); document.head.append(s);
+})));
+async function textoPdfLocal(file, avance) {
   const doc = await abrirPdfDoc(file), out = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const c = await (await doc.getPage(p)).getTextContent(), filas = [];
@@ -1229,7 +1235,21 @@ async function textoPdfLocal(file) {
     filas.sort((a, b) => b.y - a.y).forEach((f) => out.push(f.its.sort((a, b) => a.x - b.x).map((t) => t.s).join(' ')));
     out.push(`--- página ${p}`);
   }
-  return out.join('\n');
+  if (out.join('').replace(/--- página \d+|\s/g, '').length >= 60 * doc.numPages) return out.join('\n');
+  // escaneo: se lee con OCR en español
+  await cargarTesseract();
+  const base = new URL('./vendor/tesseract/', import.meta.url).href;
+  const w = await window.Tesseract.createWorker('spa', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none' }), txt = [];
+  try {
+    for (let p = 1; p <= doc.numPages; p++) {
+      if (avance) avance(`${file.name}: leyendo el escaneo (OCR) página ${p} de ${doc.numPages}…`);
+      const pg = await doc.getPage(p), vp = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height;
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      txt.push((await w.recognize(cv)).data.text);
+    }
+  } finally { await w.terminate(); }
+  return txt.join('\n');
 }
 async function cargarLocales(files) {
   files = PF(files); const e = estado.empresas[S.empresa]; if (!e) { toast('Primero elige una empresa'); return; }
@@ -1295,7 +1315,7 @@ function vDuas() {
     <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap"><div class="cens-wrap"><table class="dash-tab" style="width:auto"><tbody>${DUA_CAMPOS.map(([k, t]) => `<tr><td class="enun">${esc(t)}</td><td><input class="presin" style="text-align:left" data-duacampo="${esc(Sel.num)}|${k}" value="${esc(duaVal(Sel, k))}" size="${Math.max(8, String(duaVal(Sel, k)).length + 1)}"></td></tr>`).join('')}</tbody></table></div>
     <div>${tribT(Sel.calculados, 'Tributos calculados')}${tribT(Sel.declarados, 'Tributos declarados')}${Sel.ivaDif ? `<p><b>Importe IVA diferido: ${fmt(duaNum(Sel.ivaDif))}</b></p>` : ''}</div></div></div>` : '';
   return `<div class="drop noprint" id="dropDua">Suelta aquí los <b>PDF de los DUA (H1)</b> o <button class="btn p" id="duaElegir">Elegir PDF</button><input id="duaFile" type="file" accept="application/pdf" multiple hidden>
-    <div class="muted">Puedes soltar varios a la vez; se ordenan por el mes de la fecha de levante. Se leen los DUA con texto (no los escaneados).</div></div>
+    <div class="muted">Puedes soltar varios a la vez; se ordenan por el mes de la fecha de levante. También se leen los escaneados (OCR en la propia app: tarda unos segundos por página).</div></div>
   <div class="card cens-aeat"><h3 style="margin-top:0">DUA-H1 · ${esc(e.nombre || S.empresa)}</h3>${duaMsg ? `<p class="muted">${esc(duaMsg)}</p>` : ''}
     <div class="bar noprint">Ejercicio <select id="duaAnio" class="presin"><option value="todos"${anioSel === 'todos' ? ' selected' : ''}>Todos los ejercicios</option>${anios.map((y) => `<option value="${y}"${y === anioSel ? ' selected' : ''}>${y}</option>`).join('')}</select>
     Mes <select id="duaMes" class="presin"><option value="todos">Todos los meses</option>${meses.map((k) => `<option value="${k}"${k === mesSel ? ' selected' : ''}>${esc(nomM(k))}</option>`).join('')}</select>
@@ -1308,7 +1328,7 @@ async function cargarDuas(files) {
     if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
     try {
       duaMsg = `Leyendo ${f.name}…`; render();
-      const R = duaDeTexto(await textoPdfLocal(f));
+      const R = duaDeTexto(await textoPdfLocal(f, (m) => { duaMsg = m; render(); }));
       const fm = /\d\dES\d{6}[A-Z0-9]{8}/i.exec(String(f.name).replace(/\s/g, '')), fn = fm ? fm[0].toUpperCase() : '';
       if (fn && (!R.num || [...fn].filter((ch, i) => ch !== R.num[i]).length <= 2)) R.num = fn;
       if (!R.num) { mal.push(`${f.name} (no parece un DUA de importación con texto; si es un escaneo no se puede leer)`); continue; }
