@@ -718,7 +718,7 @@ function vSii() {
   ${vis.length > 1500 ? `<div class="muted">Mostrando 1500 de ${vis.length}; usa los filtros.</div>` : ''}`;
 }
 // Página Empresa con pestañas: Datos generales · Datos censales · Datos registrales
-const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['act', 'Relación de actividades'], ['sit', 'Situación tributaria'], ['soc', 'Socios / partícipes'], ['obl', 'Mis obligaciones'], ['rep', 'Mis representantes'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento']];
+const EMP_TABS = [['gen', 'Datos generales'], ['cen', 'Datos censales'], ['act', 'Relación de actividades'], ['sit', 'Situación tributaria'], ['soc', 'Socios / partícipes'], ['obl', 'Mis obligaciones'], ['rep', 'Mis representantes'], ['reg', 'Datos registrales'], ['liq', 'Liquidaciones'], ['con', 'Contabilidad'], ['cta', 'Cuentas contables'], ['cc', 'Centros de coste'], ['usr', 'Usuarios'], ['alm', 'Almacenamiento'], ['tem', 'Tipo Empresa'], ['umb', 'Umbrales']];
 // Conceptos de la nómina (Excel de costes salariales) que una columna puede coger como importe
 const NOMINA_CONCEPTOS = [['dev', 'Total devengado'], ['base', 'Base IRPF'], ['irpf', 'IRPF (retenciones)'], ['ss', 'Seguridad Social descontada al trabajador'], ['totss', 'Total Seguridad Social'], ['liq', 'Líquido a percibir']];
 // Cuentas de pago de modelos y Seguridad Social: el pago se hace el mes SIGUIENTE al de la liquidación del impuesto,
@@ -898,6 +898,8 @@ function vEmpresaPag() {
       <div class="bar"><button class="btn p" id="neCrear">Crear</button>${Object.keys(estado.empresas).length ? '<button class="btn" id="neCancelar">Cancelar</button>' : ''}<span class="muted" id="neMsg"></span></div></div>`;
   const nueva = (S.crearEmpresa || !Object.keys(estado.empresas).length) ? formNueva : '';
   const cab = S.vista === 'ctas' ? `<h2>Cuentas contables${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>` : `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}<div class="bar noprint"><button class="btn p" id="neAbrir">+ Crear empresa</button>${S.empresa ? `<button class="btn peligro" id="neBorrar">Borrar empresa ${esc(S.empresa)}</button>` : ''}</div>${nueva}`;
+  if (S.empTab === 'tem') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vTipoEmpresa()}`;
+  if (S.empTab === 'umb') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vUmbrales()}`;
   if (S.empTab === 'usr') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vUsuarios()}`;
   // Almacenamiento: dónde se guardan los datos y documentos de toda la aplicación (no depende de la empresa elegida)
   if (S.empTab === 'alm') return `<h2>Empresa${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('empresa', EMP_TABS, S.empTab, 'data-emp')}${vAlmacenamiento()}`;
@@ -1065,7 +1067,7 @@ function vResumenes() {
   if (!años.length) años.push(String(new Date().getFullYear()));
   const año = años.includes(S.anio) ? S.anio : años[años.length - 1];
   S.anio = año;
-  const tipo = e.tipo || '';
+  const tipo = tipoEmpEj(e, año) || '';
   const ASP = [['clasico', 'Clásico'], ['barras', 'Barras en la celda'], ['calor', 'Mapa de calor'], ['pildoras', 'Píldoras'], ['limpio', 'Limpio, sin colores']];
   const asp = ASP.some((x) => x[0] === S.resAsp) ? S.resAsp : (aj()['res-aspecto'] || localStorage.getItem('res-aspecto') || 'pildoras');
   return `<div class="bar noprint">Ejercicio: <select id="resAnio">${años.map((a) => `<option ${a === año ? 'selected' : ''}>${a}</option>`).join('')}</select>
@@ -1427,6 +1429,49 @@ function vPagosDom() {
       <tr class="cens-tot"><td><b>TOTALES</b></td>${P.bancos.map((b) => P.fechas.map((t) => `<td class="n"><b>${fmt(totCol(b, t))}</b></td>`).join('') || '<td></td>').join('')}<td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.pagado, 0)))}</b></td><td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.pend, 0)))}</b></td><td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.tot, 0)))}</b></td></tr></tbody></table></div></div>
   <div class="card cens-aeat"><h3 style="margin-top:0">Detalle del mes · ${P.items.length} impuesto(s)</h3>
     <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Empresa</th><th>Modelo</th><th>Periodo</th><th>Fecha de cargo</th><th>Importe</th><th>Banco</th><th>Estado</th></tr></thead><tbody>${det || '<tr><td colspan="7" class="c muted">No hay impuestos con importe a pagar que se carguen en este mes.</td></tr>'}</tbody></table></div></div>`;
+}// ---------- Empresa › Tipo Empresa y Umbrales (de ContaGestión): gran empresa / pyme por ejercicio y otros límites que cambian las obligaciones ----------
+const LIM_VOL = 6010121.04, LIM_INCN = 10000000, LIM_583 = 500000, LIM_347 = 3005.06, TIPOS_EMP = { 'Gran empresa': 'Gran empresa (mensual)', PYME: 'Pyme (trimestral)' };
+const tipoEmpEj = (e, y) => ((e && e.tipoEj) || {})[y] || (e && e.tipo) || '';
+function umbData(e) {
+  const emp = S.empresa, ej = ejSel(), pers = periodosDe(emp), L = pers.length ? procesar(lineasDe(emp, pers)).lineas : [];
+  const fuera = (c) => /^(R\.)?I\./.test(c || '');
+  const volLibro = (y) => { let v = 0, n = 0; for (const l of L) { if (l.libro !== 'S' || String(l.fecha || '').slice(0, 4) !== String(y) || fuera(l.cod)) continue; v += +l.base || 0; n++; } return n ? r2n(v) : null; };
+  const incn = (y) => { const s = (e.sys || {})[y], b = s && (s.FIN || s['3P'] || s['2P'] || s['1P']); if (!b || !b.cuentas || !b.cuentas.length) return null; const v = r2n(-b.cuentas.filter((c) => String(c.cuenta).startsWith('70')).reduce((a, c) => a + (+c.previo || 0), 0)); return v > 0 ? v : null; };
+  const vol = (y) => { const l = volLibro(y); if (l !== null) return { v: l, f: 'libro' }; const b = incn(y); return b !== null ? { v: b, f: 'balance' } : { v: null, f: '' }; };
+  const terceros347 = (libro) => { const M = new Map(); for (const l of L) { if (l.libro !== libro || String(l.fecha || '').slice(0, 4) !== String(ej) || fuera(l.cod) || /\.UE\.|^(R|S)\.UE/.test(l.cod || '')) continue; const k = String(l.nif || '').toUpperCase() || `SIN-NIF|${l.nombre || ''}`; M.set(k, (M.get(k) || 0) + (+l.base || 0) + (+l.cuota || 0)); } return [...M.values()].map(r2n); };
+  const p583 = (() => { const y = ej - 1, d = (e.m583 || {})[y]; try { return d && d.inst ? r2n(d.inst.reduce((s, i) => s + (i.q || []).reduce((a, x) => a + (+x || 0), 0), 0)) : null; } catch { return null; } })();
+  return { ej, vol, incn, terceros347, p583, hayLibros: L.length > 0 };
+}
+function vTipoEmpresa() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const D = umbData(e), ej = D.ej, money = (v) => fmt(v);
+  const filas = [ej + 1, ej, ej - 1, ej - 2, ej - 3].map((y) => {
+    const ref = D.vol(y - 1), prev = y === ej + 1, prop = ref.v === null ? null : ref.v > LIM_VOL ? 'Gran empresa' : 'PYME', puesto = (e.tipoEj || {})[y] || '', efec = puesto || e.tipo || '';
+    const est = !prop ? ['', 'Sin datos'] : !efec ? ['a', 'Sin tipo'] : prop === efec ? ['v', 'Coincide'] : ['a', `Debería ser ${prop}`];
+    const sel = `<select class="presin" data-umbtipo="${y}"><option value="">Como en Datos generales${e.tipo ? ` (${esc(e.tipo)})` : ''}</option>${Object.entries(TIPOS_EMP).map(([k, t]) => `<option value="${k}"${k === puesto ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    const col = { v: 'background:#EAF3DE;color:#27500A', a: 'background:#FAEEDA;color:#633806', '': 'background:#eee;color:#555' }[est[0]];
+    return `<tr${y === ej ? ' style="background:#fff6d6"' : ''}><td class="c"><b>${y}</b>${prev ? ' <span class="muted">previsión</span>' : y === ej ? ' <span class="muted">abierto</span>' : ''}</td>
+      <td class="n">${ref.v === null ? '—' : money(ref.v)}<div class="muted">${ref.f === 'libro' ? `facturas emitidas ${y - 1}${prev ? ' (hasta ahora)' : ''}` : ref.f === 'balance' ? `cifra de negocios ${y - 1} (aprox.)` : `sin libro ni balance de ${y - 1}`}</div></td>
+      <td>${prop ? `<b>${esc(TIPOS_EMP[prop])}</b>` : '—'}</td><td class="in">${sel}</td><td class="c"><span class="chip" style="${col}">${est[1]}</span>${prop && prop !== efec ? ` <button class="btn p" data-umbaplicar="${y}|${prop}">Aplicar ${esc(prop)}</button>` : ''}</td></tr>`;
+  }).join('');
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Tipo de empresa por ejercicio · ${esc(e.nombre || S.empresa)}</h3>
+    <p class="muted">Cada ejercicio la empresa es gran empresa (periodos mensuales) o pyme (trimestrales) según el volumen de operaciones del año anterior: más de ${money(LIM_VOL)} € = gran empresa. La app propone el tipo y tú lo confirmas con el botón; puedes fijarlo a mano en cualquier ejercicio. El tipo de Datos generales vale para los ejercicios en los que no fijes ninguno aquí.</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Ejercicio</th><th>Volumen de operaciones del año anterior</th><th>Corresponde</th><th>Aplicado</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <p class="muted">Volumen de operaciones: base imponible de las facturas emitidas del año (con exentas y rectificativas), sin retenciones; si no hay libro de ese año se usa la cifra de negocios del balance, de forma aproximada. En la fila de previsión solo cuentan las facturas hasta ahora.</p></div>`;
+}
+function vUmbrales() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const D = umbData(e), ej = D.ej, money = (v) => fmt(v), color = (p) => (p > 100 ? 'r' : p >= 80 ? 'a' : 'v');
+  const fila = (tit, sub, valor, pct, etiqueta, detalle = '') => { const c = color(pct), col = { r: '#c0392b', a: '#e0a31a', v: '#2e8b57' }[c];
+    return `<tr><td><b>${tit}</b><div class="muted">${sub}</div></td><td style="width:220px"><div style="background:#e8eef4;border-radius:8px;height:10px"><i style="display:block;height:10px;border-radius:8px;background:${col};width:${Math.min(100, Math.max(2, pct))}%"></i></div></td><td class="n"><b>${valor}</b>${detalle ? `<div class="muted">${detalle}</div>` : ''}</td><td class="c"><span class="chip" style="background:${col};color:#fff">${etiqueta}</span></td></tr>`; };
+  const al = [], v0 = D.vol(ej);
+  if (v0.v !== null) { const p = v0.v / LIM_VOL * 100; al.push(fila(`Volumen de operaciones ${ej}`, `${money(LIM_VOL)} € → el año siguiente pasa a gran empresa (mensual)`, `${money(v0.v)} €`, p, p > 100 ? 'Superado' : `${Math.round(p)} %`, v0.f === 'balance' ? 'cifra de negocios (aprox.)' : 'facturas emitidas hasta ahora')); }
+  const i1 = D.incn(ej - 1); if (i1 !== null) { const p = i1 / LIM_INCN * 100; al.push(fila(`Cifra de negocios ${ej - 1}`, `${money(LIM_INCN)} € → deja de ser empresa de reducida dimensión y el 202 va al 24 %`, `${money(i1)} €`, p, p > 100 ? 'Superado' : `${Math.round(p)} %`)); }
+  if (D.p583 !== null) { const p = D.p583 / LIM_583 * 100; al.push(fila(`Producción eléctrica ${ej - 1} (modelo 583)`, `${money(LIM_583)} € → cuatro pagos fraccionados en vez de pago único`, `${money(D.p583)} €`, p, p > 100 ? 'Superado' : `${Math.round(p)} %`)); }
+  const t347 = [...D.terceros347('S'), ...D.terceros347('R')], sobre = t347.filter((v) => Math.abs(v) > LIM_347).length, cerca = t347.filter((v) => Math.abs(v) >= LIM_347 * 0.8 && Math.abs(v) <= LIM_347).length;
+  if (t347.length) al.push(fila(`Modelo 347 · ${ej}`, `${money(LIM_347)} € por tercero y año`, `${sobre} declarables`, sobre ? 100 : cerca ? 85 : 10, cerca ? `${cerca} cerca` : sobre ? 'Revisar' : 'Sin riesgo', `${cerca} terceros entre el 80 y el 100 % del límite`));
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Límites que cambian las obligaciones · ${esc(e.nombre || S.empresa)}</h3>${al.length ? `<div class="cens-wrap"><table class="dash-tab"><tbody>${al.join('')}</tbody></table></div>` : '<p class="muted">Sin datos: carga los libros de IVA, el balance de sumas y saldos o el modelo 583.</p>'}
+    <p class="muted">Verde: por debajo del 80 % del límite · ámbar: entre el 80 y el 100 % · rojo: superado.</p></div>`;
 }// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
@@ -3338,7 +3383,9 @@ function enlazar() {
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
   }));  RM.enlazar();
-  // Administración › Pagos Domiciliados
+  // Empresa › Tipo Empresa
+  document.querySelectorAll('[data-umbtipo]').forEach((s) => (s.onchange = async () => { const e = emp(); if (!e) return; (e.tipoEj ||= {})[s.dataset.umbtipo] = s.value; if (!s.value) delete e.tipoEj[s.dataset.umbtipo]; await guardar(); render(); }));
+  document.querySelectorAll('[data-umbaplicar]').forEach((b) => (b.onclick = async () => { const e = emp(); if (!e) return; const [y, t] = b.dataset.umbaplicar.split('|'); (e.tipoEj ||= {})[y] = t; await guardar(); render(); }));  // Administración › Pagos Domiciliados
   on('#pgMes', 'onchange', (ev) => { S.pgMes = +ev.target.value; render(); });
   document.querySelectorAll('[data-pgest]').forEach((s) => (s.onchange = async () => { const k = s.dataset.pgest, est = (estado.pagosEst ||= {}); if (s.value === 'dom') delete est[k]; else est[k] = s.value; await guardar(); render(); }));
   document.querySelectorAll('[data-pgman]').forEach((i) => (i.onchange = async () => { const [per, emp, campo] = i.dataset.pgman.split('|'), man = (((estado.pagosMan ||= {})[per] ||= {})[emp] ||= {}); man[campo] = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')) || 0; await guardar(); render(); }));  // Administración › Información
