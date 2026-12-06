@@ -861,8 +861,8 @@ body.nwse, body.nwse * { cursor: nwse-resize !important; }
 .m349der .card { margin: 0; }
 @media print { .m349der { display: none; } .m349izq { flex-basis: 100%; } }
 /* Enunciados (filas de título dentro de las tablas): color crema para distinguirlos del resto de líneas */
-tr.cens-sec td, tr.cens-sec th { background: #F6ECD0 !important; color: #5a4310; font-weight: 700; }
+tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: #F6ECD0 !important; color: #5a4310; font-weight: 700; }
 /* Celdas de enunciado o título: siempre crema; las rellenables (con campo para escribir) no */
 :root { --crema: #F6ECD0; }
-#app th, #app .dash-tab th, #app .cens-aeat th, #app table.t th, #app td.enun, #app .aeat .hh, #app .aeat .lb, #app .aeat .stab { background: var(--crema) !important; color: #5a4310; }
+#app th:not(.aeat th), #app td.enun { background: var(--crema) !important; color: #5a4310; }
 #app th:has(input), #app td:has(input:not([type=checkbox])) { background: #fff !important; }
