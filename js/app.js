@@ -248,9 +248,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1659,7 +1659,8 @@ function vIntrastat(emp, e, ej, soloConc) {
 }
 // ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
 const CF_TABS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['siiE', 'SII emitidas'], ['siiR', 'SII recibidas'], ['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
-const CC_TABS = [['ss', 'Seguridad Social'], ['cuimp', 'Cuentas - Impuestos'], ['cruce', 'Cruce facturas del grupo']];
+const CC_TABS = [['cuimp', 'Cuentas - Impuestos'], ['cruce', 'Cruce facturas del grupo']];
+const CL_TABS = [['ss', 'Seguridad Social']];
 // Saldo de cada cuenta de impuestos (47x) a fin del periodo elegido frente al importe presentado en su modelo
 function vCuentasImp(ej) {
   const emp = S.empresa, e = estado.empresas[emp];
@@ -1918,9 +1919,12 @@ function vCruceGrupo(ej) {
     <div class="cens-wrap" style="max-height:480px;overflow:auto"><table class="dash-tab"><thead><tr><th>Emisora</th><th>Receptora</th><th>Factura emitida</th><th>Factura recibida</th><th>Fecha emitida</th><th>Fecha recibida</th><th>Base emitida</th><th>Base recibida</th><th>Dif. base</th><th>Dif. cuota</th><th>Estado</th></tr></thead><tbody>${ver.map((f) => `<tr><td>${esc(f.a)}</td><td>${esc(f.b)}</td><td>${esc(f.e ? f.e.doc : '—')}</td><td>${esc(f.r ? f.r.doc : '—')}</td><td class="c">${esc(f.e ? String(f.e.fecha ?? '') : '—')}</td><td class="c">${esc(f.r ? String(f.r.fecha ?? '') : '—')}</td><td class="n">${g(f.e ? +f.e.base : null)}</td><td class="n">${g(f.r ? +f.r.base : null)}</td><td class="n">${g(f.dB)}</td><td class="n">${g(f.dC)}</td><td class="d-ko">${esc(f.est[1])}</td></tr>`).join('') || '<tr><td colspan="11" class="c muted">Sin diferencias.</td></tr>'}</tbody></table></div></div>`;
 }
 function vConcContables() {
-  const tab = S.cconTab || 'ss', cab = `<h2>Conciliaciones · Contables</h2>${pestañas('ccon', CC_TABS, tab, 'data-cct')}`;
+  const tab = S.cconTab === 'cruce' ? 'cruce' : 'cuimp', cab = `<h2>Conciliaciones · Contables</h2>${pestañas('ccon', CC_TABS, tab, 'data-cct')}`;
   if (tab === 'cruce') return cab + vCruceGrupo(+ejSel());
-  if (tab === 'cuimp') return cab + vCuentasImp(+ejSel());
+  return cab + vCuentasImp(+ejSel());
+}
+function vConcLaborales() {
+  const cab = `<h2>Conciliaciones · Laborales</h2>${pestañas('clab', CL_TABS, 'ss', 'data-clt')}`;
   return cab + vConciliacionSS();
 }
 // Modelo 180: inmueble de cada factura de alquiler según el arrendador y el nº de factura (como en ContaGestión)
@@ -2528,6 +2532,7 @@ function render() {
   else if (S.vista === 'inf') cuerpo = vInformativas();
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
+  else if (S.vista === 'clab') cuerpo = vConcLaborales();
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
   else if (S.vista === 'ivad') cuerpo = vIvaDiferido();
   else if (S.vista === 'tlocOLD') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
@@ -3208,6 +3213,7 @@ function enlazar() {
   document.querySelectorAll('[data-csiitodo]').forEach((a) => (a.onclick = () => { S.siiTodo = true; render(); }));
   document.querySelectorAll('[data-cft]').forEach((a) => (a.onclick = () => { S.cfisTab = a.dataset.cft; render(); }));
   document.querySelectorAll('[data-c202p]').forEach((a) => (a.onclick = () => { const D = datosIS(); if (D) { D.is.per202 = a.dataset.c202p; render(); } }));
+  document.querySelectorAll('[data-clt]').forEach((a) => (a.onclick = () => { render(); }));
   document.querySelectorAll('[data-cct]').forEach((a) => (a.onclick = () => { S.cconTab = a.dataset.cct; render(); }));
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
