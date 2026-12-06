@@ -12,6 +12,7 @@ import { crearM200, calcular200Cg } from './m200.js';
 import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js';
+import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
@@ -1818,7 +1819,42 @@ function vAutoliqPag(d) {
     return `<h2>Autoliquidaciones</h2>${tabs}${S.modelo === '583' ? M5.m583(e, S.empresa, ej, (cta) => movsDe(S.empresa, cta)) : S.modelo === 'A22' ? M5.a22(e, ej) : M5.m592(e, ej, per592)}`;
   }
   const forma = ({ 303: F.f303, 349: F.f349, 111: F.f111, 115: F.f115, 123: F.f123 })[S.modelo](d);
-  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span><button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
+  return `<h2>Autoliquidaciones</h2>${tabs}<div class="bar noprint"><span class="muted">Período ${esc(periodoES(S.sel))} · empresa ${esc(S.empresa)}</span><span class="sp"></span>${['111', '115', '123', '349'].includes(S.modelo) ? '<button class="btn" id="ficheroAeat" title="Fichero de texto para importar en el formulario de la Sede de la AEAT">⬇ Fichero AEAT (.txt)</button>' : ''}<button class="btn p" id="imprimir">Imprimir / PDF</button></div>${forma}`;
+}
+// Fichero de la Sede (importar en el formulario) con las mismas casillas que se ven en pantalla
+function descargarFicheroAeat(modelo) {
+  try {
+    const e = estado.empresas[S.empresa], d = datos();
+    if (!e || !d) throw new Error('Elige una empresa con datos cargados.');
+    let m;
+    const pr = (m = /^(\d{4})-(\d{2})$/.exec(S.sel)) ? { ej: m[1], per: m[2] } : (m = /^(\d{4})-T(\d)$/.exec(S.sel)) ? { ej: m[1], per: m[2] + 'T' } : null;
+    if (!pr) throw new Error('Elige un mes o un trimestre en el selector de periodo.');
+    const x = extra(), tx = (k) => (x.txt || {})[k] || '', ck = (k) => !!(x.chk || {})[k], mn = x.man || {}, r2 = (v) => Math.round(v * 100) / 100, K = {};
+    let txt, imp = 0;
+    if (modelo === '349') {
+      const r = calcular349(d.lineas, estado.terceros);
+      txt = fichero349({ nif: e.nif, nombre: e.nombre, ej: pr.ej, per: pr.per, tel: e.telefono, contacto: e.contacto, rep: tx('349_rep'), comp: ck('349_comp'), sust: ck('349_sust'), ant: tx('349_ant'), ops: r.ops.map((o) => ({ pais: o.pais, nif: o.corto, nombre: o.nombre, clave: o.clave, base: o.base })) });
+      imp = r.importe;
+    } else {
+      const mv = (k) => +mn[k] || 0;
+      if (modelo === '111') {
+        const r = calcular111(d.lineas), tot = r2(mv('03') + r.ret + ['06', '12', '15', '18', '21', '24', '27'].reduce((a, k) => a + mv(k), 0));
+        for (let n = 1; n <= 27; n++) K[String(n).padStart(2, '0')] = mv(String(n).padStart(2, '0'));
+        Object.assign(K, { '07': r.n, '08': r.base, '09': r.ret, '28': tot, '29': mv('29'), '30': r2(tot - mv('29')) }); imp = K['30'];
+      } else if (modelo === '115') {
+        const r = calcular115(d.lineas); Object.assign(K, { '01': r.n, '02': r.base, '03': r.ret, '04': mv('4'), '05': r2(r.ret - mv('4')) }); imp = K['05'];
+      } else {
+        const r = calcular123(d.lineas), tot = r2(r.ret + mv('11'));
+        Object.assign(K, { '01': r.n, '02': mv('02'), '03': r.n, '04': r.base, '05': mv('05'), '06': r.base, '07': r.ret, '08': mv('08'), '09': r.ret, '10': mv('10'), '11': mv('11'), '12': tot, '13': mv('13'), '14': r2(tot - mv('13')) }); imp = K['14'];
+      }
+      Object.keys(K).forEach((k) => { K[k] = r2(K[k]); });
+      const iban = tx(modelo + '_iban').replace(/\s+/g, ''), neg = ck(modelo + '_neg') || Math.abs(imp) <= 0.005, comp = ck(modelo + '_comp');
+      txt = ficheroAeat(modelo, { tipo: neg ? 'N' : iban ? 'U' : 'I', nif: e.nif, nombre: e.nombre, ej: pr.ej, per: pr.per, iban, comp, just: tx(modelo + '_njust'), c: K });
+    }
+    const url = URL.createObjectURL(new Blob([bytesLatin1(txt)], { type: 'text/plain;charset=iso-8859-1' })), a = document.createElement('a');
+    a.href = url; a.download = `${modelo}_${String(e.nif || S.empresa).replace(/[^A-Za-z0-9]/g, '')}_${pr.ej}_${pr.per}.txt`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast(`Fichero del modelo ${modelo} generado (${S.empresa}, ${pr.per} de ${pr.ej}, importe ${fmt(imp)}). En la Sede: abre el modelo, «Importar» y elige este fichero.`);
+  } catch (err) { toast(err.message || String(err)); }
 }
 
 // ---------- Impuesto sobre Sociedades: modelos 202 y 200 a partir del balance de sumas y saldos ----------
@@ -2373,7 +2409,7 @@ function aplicarRol() {
     if (el.matches('[data-f], #resAnio, #resAsp, #nomEj, #nomMes, #ctaBuscar')) return;
     el.disabled = true;
   });
-  document.querySelectorAll('.main button.btn').forEach((b) => { if (!b.matches('#imprimir, #quitaFiltros, #alProbar')) b.disabled = true; });
+  document.querySelectorAll('.main button.btn').forEach((b) => { if (!b.matches('#imprimir, #ficheroAeat, #quitaFiltros, #alProbar')) b.disabled = true; });
 }
 
 function enlazar() {
@@ -2476,6 +2512,7 @@ function enlazar() {
   });
   // Nóminas: importar el Excel de costes salariales, elegir mes y copiar al 111
   on('#imprimir', 'onclick', () => print());
+  on('#ficheroAeat', 'onclick', () => descargarFicheroAeat(S.modelo));
   on('#nomElegir', 'onclick', () => $('#nomFile').click());
   on('#asiCopiar', 'onclick', async () => { try { await navigator.clipboard.writeText(S.asientoNom || ''); toast('Asiento copiado: cuenta, centro de coste, descripción, debe y haber'); } catch { toast('No se pudo copiar'); } });
   const dn = $('#dropNom');
