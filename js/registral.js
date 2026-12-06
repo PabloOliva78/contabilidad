@@ -77,7 +77,7 @@ export function crearRegistral(X) {
     const r = rm(e), d = r.dreg || {}, admins = r.admins || [];
     return `${drop('dropDreg', 'Suelta aquí el <b>PDF o la captura</b> con los datos registrales (nota simple, certificado IRUS, titularidad real, ficha del Registro Mercantil…): se extraen NIF, IRUS, CNAE, tomo, folio, hoja, domicilio, cargos…')}
     <div class="card cens-aeat"><h3 style="margin-top:0">Datos registrales · ${esc(e.nombre || S.empresa)}</h3>${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
-      <div class="cens-wrap"><table class="dash-tab" style="width:auto"><tbody>${DREG_CAMPOS.map(([k, t]) => `<tr><td class="enun">${esc(t)}</td><td>${inp(`data-rmd="${k}"`, d[k], { w: 46 })}</td><td class="muted">${esc((r.orig || {})[k] || '')}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="cens-wrap"><table class="dash-tab" style="width:auto"><tbody>${DREG_CAMPOS.map(([k, t]) => `<tr><td class="enun">${esc(t)}</td><td>${inp(`data-rmd="${k}"`, d[k], { w: 46 })}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="card cens-aeat"><h3 style="margin-top:0">Administradores y cargos</h3><div class="cens-wrap"><table class="dash-tab" style="width:auto"><thead><tr><th>Nombre</th><th>Cargo</th><th class="noprint"></th></tr></thead><tbody>
       ${admins.map((a, i) => `<tr><td>${inp(`data-rma="${i}|nombre"`, a.nombre, { w: 34 })}</td><td>${inp(`data-rma="${i}|cargo"`, a.cargo, { w: 30 })}</td><td class="noprint"><button class="btn" data-rmadel="${i}">Quitar</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sin cargos registrados.</td></tr>'}</tbody></table></div>
       <div class="bar noprint" style="margin-top:8px"><button class="btn" id="rmAdmAdd">+ Añadir cargo</button></div></div>`;
@@ -120,7 +120,7 @@ export function crearRegistral(X) {
     const e = emp(); if (!e) return '<h2>Registro Mercantil</h2><div class="warn">Elige o crea una empresa.</div>';
     const tab = S.rmTab || 'dreg';
     const cuerpo = tab === 'dreg' ? vDreg(e) : LISTAS[tab] ? vLista(tab, e) : DOCS[tab] ? vDocs(tab, e) : vObl(e);
-    return `<h2>Registro Mercantil · ${esc(S.empresa)}</h2>${pestañas('rm', RM_TABS, tab, 'data-rmtab')}${cuerpo}`;
+    return `<h2>Registro Mercantil · ${esc(S.empresa)}</h2>${pestañas('rm', RM_TABS, tab, 'data-rmtab')}<div class="rmv">${cuerpo}</div>`;
   }
 
   // ---------- eventos ----------

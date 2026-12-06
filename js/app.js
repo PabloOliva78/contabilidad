@@ -13,7 +13,7 @@ import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js?v=4';
 import { leerRecibo, TIPOS_LOCALES } from './tribloc.js?v=1';
-import { crearRegistral } from './registral.js?v=1';
+import { crearRegistral } from './registral.js?v=2';
 import { duaDeTexto, duaFecha, duaNum, duaTipo, DUA_CAMPOS, DUA_GLOBO, DUA_TRIB } from './dua.js?v=1';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';

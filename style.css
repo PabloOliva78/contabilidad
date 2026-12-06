@@ -875,3 +875,6 @@ tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: #F6ECD0
 .ssconc span.warn, .ssconc span.ok { background: transparent !important; border: 0 !important; padding: 0 !important; }
 .ssconc span.warn { color: #a4161a; }
 .ssconc span.ok { color: #0a6; }
+
+/* Registro Mercantil: la celda que contiene un campo no lleva globo propio; se queda el borde del campo */
+.rmv td:has(input), .rmv td:has(select) { background: transparent !important; border: 0 !important; border-radius: 0 !important; padding: 2px 4px !important; }
