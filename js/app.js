@@ -246,9 +246,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
 const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -2366,6 +2366,7 @@ function render() {
   else if (S.vista === 'inf') cuerpo = vInformativas();
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
+  else if (S.vista === 'tloc') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
   else if (S.vista === 'rmer') cuerpo = `<h2>Registro Mercantil${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Módulo creado. Dime qué quieres que lleve: cuentas anuales, depósito, libros, legalizaciones…</p></div>`;
   else if (S.vista === 'ret') cuerpo = vRetenciones();
   else cuerpo = (hayDatos ? '' : sinDatos) + vAutoliqPag(d || vacio);
