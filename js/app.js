@@ -1281,7 +1281,8 @@ async function cargarLocales(files) {
   }
   tlMsg = `${n} recibo(s) nuevo(s)${act ? ` · ${act} actualizado(s)` : ''}${otras.size ? ` · guardados en ${[...otras].join(', ')}` : ''}${mal.length ? ` · sin leer: ${mal.join(', ')}` : ''}`;
   await guardar(); render();
-}// ---------- IVA diferido › DUA-H1 (de ContaGestión): declaraciones de importación con IVA diferido, por mes de levante ----------
+}
+// ---------- IVA diferido › DUA-H1 (de ContaGestión): declaraciones de importación con IVA diferido, por mes de levante ----------
 const IVAD_TABS = [['dua', 'DUAS-H1']];
 let duaSel = null, duaMes = 'todos', duaAnio = null, duaMsg = '';
 const duaVal = (R, k) => (R.man && R.man[k] !== undefined ? R.man[k] : R[k] || '');
@@ -1385,7 +1386,8 @@ function vArchivos() {
     <div class="muted">Aquí se guardan también, solos, los archivos que cargas en el resto de la aplicación. Se ordenan por periodo (el del nombre del archivo o el ejercicio). «Quitar» borra el archivo guardado; los datos ya leídos en la aplicación no cambian.</div></div>
   <div class="card cens-aeat"><h3 style="margin-top:0">${esc(ARCH_TABS.find((t) => t[0] === tab)[1])} · ${L.length} archivo(s)</h3>
     <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Archivo</th><th>Ejercicio</th><th>Tamaño</th><th>Guardado</th><th class="noprint"></th></tr></thead><tbody>${filas || '<tr><td colspan="5" class="c muted">Todavía no hay archivos de este tipo.</td></tr>'}</tbody></table></div></div>`;
-}// ---------- Administración › Pagos Domiciliados (de ContaGestión): todas las empresas × banco × fecha de cargo, de lo que se presenta con domiciliación ----------
+}
+// ---------- Administración › Pagos Domiciliados (de ContaGestión): todas las empresas × banco × fecha de cargo, de lo que se presenta con domiciliación ----------
 const BANCOS_ES = { 2085: 'IBERCAJA', '0049': 'SANTANDER', '0182': 'BBVA', 2100: 'CAIXABANK', '0081': 'SABADELL', 3058: 'CAJAMAR', 2103: 'UNICAJA', '0128': 'BANKINTER', '0075': 'POPULAR', '0030': 'BANCO ESPAÑOL DE CRÉDITO', '0073': 'OPENBANK', 1465: 'ING', '0487': 'GLOBALCAJA', 3023: 'CAJA RURAL DE GRANADA' };
 const bancoDe = (iban) => BANCOS_ES[String(iban || '').replace(/\s/g, '').slice(4, 8)] || '';
 const MODS_PAGO = ['111', '115', '123', '303', '200', '202', '583', '592'];
@@ -1429,7 +1431,8 @@ function vPagosDom() {
       <tr class="cens-tot"><td><b>TOTALES</b></td>${P.bancos.map((b) => P.fechas.map((t) => `<td class="n"><b>${fmt(totCol(b, t))}</b></td>`).join('') || '<td></td>').join('')}<td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.pagado, 0)))}</b></td><td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.pend, 0)))}</b></td><td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.tot, 0)))}</b></td></tr></tbody></table></div></div>
   <div class="card cens-aeat"><h3 style="margin-top:0">Detalle del mes · ${P.items.length} impuesto(s)</h3>
     <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Empresa</th><th>Modelo</th><th>Periodo</th><th>Fecha de cargo</th><th>Importe</th><th>Banco</th><th>Estado</th></tr></thead><tbody>${det || '<tr><td colspan="7" class="c muted">No hay impuestos con importe a pagar que se carguen en este mes.</td></tr>'}</tbody></table></div></div>`;
-}// ---------- Empresa › Tipo Empresa y Umbrales (de ContaGestión): gran empresa / pyme por ejercicio y otros límites que cambian las obligaciones ----------
+}
+// ---------- Empresa › Tipo Empresa y Umbrales (de ContaGestión): gran empresa / pyme por ejercicio y otros límites que cambian las obligaciones ----------
 const LIM_VOL = 6010121.04, LIM_INCN = 10000000, LIM_583 = 500000, LIM_347 = 3005.06, TIPOS_EMP = { 'Gran empresa': 'Gran empresa (mensual)', PYME: 'Pyme (trimestral)' };
 const tipoEmpEj = (e, y) => ((e && e.tipoEj) || {})[y] || (e && e.tipo) || '';
 function umbData(e) {
@@ -1472,7 +1475,8 @@ function vUmbrales() {
   if (t347.length) al.push(fila(`Modelo 347 · ${ej}`, `${money(LIM_347)} € por tercero y año`, `${sobre} declarables`, sobre ? 100 : cerca ? 85 : 10, cerca ? `${cerca} cerca` : sobre ? 'Revisar' : 'Sin riesgo', `${cerca} terceros entre el 80 y el 100 % del límite`));
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Límites que cambian las obligaciones · ${esc(e.nombre || S.empresa)}</h3>${al.length ? `<div class="cens-wrap"><table class="dash-tab"><tbody>${al.join('')}</tbody></table></div>` : '<p class="muted">Sin datos: carga los libros de IVA, el balance de sumas y saldos o el modelo 583.</p>'}
     <p class="muted">Verde: por debajo del 80 % del límite · ámbar: entre el 80 y el 100 % · rojo: superado.</p></div>`;
-}// ---------- Modelos 347 y 390 (de ContaGestión) ----------
+}
+// ---------- Modelos 347 y 390 (de ContaGestión) ----------
 function lineasAnio(emp, ej) { const pers = periodosDe(emp).filter((p) => p.startsWith(String(ej))); return pers.length ? procesar(lineasDe(emp, pers)).lineas : []; }
 function v347() {
   const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
@@ -1493,16 +1497,91 @@ function v347() {
 }
 function v390() {
   const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
-  const ej = ejSel(), mensual = tipoEmpEj(e, ej) !== 'PYME' && !!tipoEmpEj(e, ej), pers = mensual ? Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')) : ['1T', '2T', '3T', '4T'];
+  const ej = ejSel(), trim = tipoEmpEj(e, ej) === 'PYME' || !tipoEmpEj(e, ej), f2 = (n) => String(n).padStart(2, '0');
   if (!periodosDe(S.empresa).some((p) => p.startsWith(String(ej)))) return '<div class="warn">Sin datos: carga los libros de IVA con los botones EMITIDAS y RECIBIDAS.</div>';
-  const f2 = (n) => String(n).padStart(2, '0'), filas = pers.map((p) => { const ms = /T$/.test(p) ? [0, 1, 2].map((i) => `${ej}-${f2((+p[0] - 1) * 3 + i + 1)}`) : [`${ej}-${p}`]; const L = procesar(lineasDe(S.empresa, ms.filter((m) => periodosDe(S.empresa).includes(m)))).lineas, c = calcular303(L).c; return { p, c }; });
-  const g = (c, k) => +c[k] || 0, tot = (k) => r2n(filas.reduce((a, x) => a + g(x.c, k), 0)), nom = (p) => (/T$/.test(p) ? `${p[0]}º trimestre` : MES_ES[+p - 1][0].toUpperCase() + MES_ES[+p - 1].slice(1));
-  return `<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 390 · Resumen anual del IVA · ${esc(e.nombre || S.empresa)} · ${ej}</h3><p class="muted">${mensual ? 'Gran empresa · liquidación mensual' : 'Liquidación trimestral'}. Suma de los 303 de cada periodo.</p>
-    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Periodo</th><th>Cuota devengada (27)</th><th>Total a deducir (45)</th><th>Resultado RG (46)</th><th>IVA diferido aduana (77)</th><th>Resultado liquidación (71)</th></tr></thead><tbody>
-    ${filas.map((x) => `<tr><td class="enun"><b>${esc(nom(x.p))}</b></td>${['27', '45', '46', '77', '71'].map((k) => `<td class="n">${fmt(g(x.c, k))}</td>`).join('')}</tr>`).join('')}
-    <tr class="cens-tot"><td><b>TOTAL EJERCICIO</b></td>${['27', '45', '46', '77', '71'].map((k) => `<td class="n"><b>${fmt(tot(k))}</b></td>`).join('')}</tr></tbody></table></div>
-    <p class="muted">Resumen de trabajo con los 303 calculados de cada periodo: compáralo con el 390 oficial antes de presentarlo.</p></div>`;
-}// ---------- Administración › Plazos SII (de ContaGestión): ¿se envió cada factura al SII dentro de 4 días naturales? ----------
+  const MES_U = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+  const CAT = [
+    { sec: 'IVA DEVENGADO' },
+    { grp: 'NACIONAL · Régimen General', codes: [['R.NC.NR', 21], ['R.NC.RD', 10], ['R.NC.RDN', 5], ['R.NC.SR', 4], ['R.NC.SRN', 2]] },
+    { grp: 'NACIONAL · Recargo de Equivalencia', codes: [['R.RC.NR', 5.2], ['R.RC.RD', 1.4], ['R.RC.SR', 0.5]] },
+    { sub: 'TOTAL VENTAS SUJETAS Y NO EXENTAS', id: 'VSNE' },
+    { grp: 'NACIONAL EXENTO · Artículo 20 LIVA', codes: [['R.NC.EX', 0]] }, { grp: 'EXPORTACIONES · Artículo 21 LIVA', codes: [['R.EX', 0]] }, { grp: 'ENTREGAS INTRACOM. · Artículo 25 LIVA', codes: [['R.UE', 0]] }, { grp: 'ISP · Artículo 84. Uno. 2º', codes: [['R.ISP', 0]] },
+    { sub: 'TOTAL VENTAS SUJETAS Y EXENTAS', id: 'VSE' },
+    { grp: 'NO SUJETAS · Artículos 7º - 14º', codes: [['R.NAC.NS', 0]] }, { grp: 'NO SUJETAS · N.S.R.L.', codes: [['R.UE.S', 0]] },
+    { sub: 'TOTAL VENTAS NO SUJETAS', id: 'VNS' },
+    { grp: 'AUTOREPERCUTIDO · Intracomunitarias Bienes', codes: [['R.UE.NR', 21], ['R.UE.RD', 10], ['R.UE.SR', 4]] }, { grp: 'AUTOREPERCUTIDO · Intracomunitarias Servicios', codes: [['R.UE.NR.SR', 21], ['R.UE.RD.SR', 10], ['R.UE.SR.SR', 4]] },
+    { grp: 'AUTOREPERCUTIDO · Inversión Sujeto Pasivo', codes: [['S.NC.ISP.A', 21], ['R.ISP.NR', 21], ['R.ISP.RD', 10]] },
+    { sub: 'TOTAL IVA AUTOREPERCUTIDO - CARGO REVERTIDO', id: 'AUTO' },
+    { otros: 'rep' },
+    { verde: 'TOTAL IVA DEVENGADO', id: 'DEV', de: ['VSNE', 'AUTO', 'OTROS_rep'] },
+    { sec: 'IVA SOPORTADO' },
+    { grp: 'NACIONAL · Régimen General', codes: [['S.NC.NR', 21], ['S.NC.RD', 10], ['S.NC.RDN', 5], ['S.NC.SR', 4], ['S.NC.SRN', 2]] }, { grp: 'NACIONAL · Inversión Sujeto Pasivo', codes: [['S.NC.ISP', 21], ['S.ISP.NR', 21], ['S.ISP.RD', 10]] }, { grp: 'NACIONAL · Bienes Inversión', codes: [['IN.NR', 21], ['IN.RD', 10], ['IN.SR', 4]] },
+    { sub: 'TOTAL COMPRAS SUJETAS Y NO EXENTAS', id: 'CSNE' },
+    { grp: 'ADQUISICIONES INTRACOMUNITARIAS · Bienes', codes: [['S.UE.NR', 21], ['S.UE.RD', 10], ['S.UE.SR', 4]] }, { grp: 'ADQUISICIONES INTRACOMUNITARIAS · Servicios', codes: [['S.UE.NR.SR', 21], ['S.UE.RD.SR', 10], ['S.UE.SR.SR', 4]] },
+    { grp: 'NACIONAL EXENTO · Artículo 20 LIVA', codes: [['S.NC.EX', 0]] }, { grp: 'IMPORTACIONES · Artículo 21 LIVA', codes: [['S.EX.NR', 0], ['S.EX.RD', 0], ['S.EX.SR', 0]] },
+    { sub: 'TOTAL COMPRAS SUJETAS Y EXENTAS', id: 'CSE' },
+    { grp: 'NO SUJETO · N.S.R.L.', codes: [['S.NAC.NS', 0]] },
+    { sub: 'TOTAL COMPRAS NO SUJETAS', id: 'CNS' },
+    { grp: 'IVA DIFERIDO · H1', codes: [['DUA', 21], ['DUARED', 10]] }, { grp: 'IVA DIFERIDO · Complementarias H1', codes: [['DUALCNR', 21], ['DUALCRED', 10]] },
+    { sub: 'TOTAL IVA DIFERIDO DUAS - H1', id: 'DUA' },
+    { otros: 'sop' },
+    { verde: 'TOTAL IVA DEDUCIBLE', id: 'DED', de: ['CSNE', 'CSE', 'CNS', 'DUA', 'OTROS_sop'] },
+    { verde: 'DIFERENCIA IVA DEVENGADO − IVA DEDUCIBLE', id: 'DIF', resta: ['DEV', 'DED'] },
+    { cmp: 'Comprobación: resultado del 303 del periodo (casilla 46)' },
+  ];
+  const COD = new Set(CAT.flatMap((x) => (x.codes ? x.codes.map((k) => k[0]) : [])));
+  const pers = trim ? ['1T', '2T', '3T', '4T'] : Array.from({ length: 12 }, (_, i) => f2(i + 1));
+  const T = pers.map((p) => {
+    const ms = /T$/.test(p) ? [0, 1, 2].map((i) => `${ej}-${f2((+p[0] - 1) * 3 + i + 1)}`) : [`${ej}-${p}`], L = procesar(lineasDe(S.empresa, ms.filter((m) => periodosDe(S.empresa).includes(m)))).lineas;
+    const K = {}, O = { rep: { base: 0, cuota: 0 }, sop: { base: 0, cuota: 0 } };
+    L.forEach((l) => {
+      let k = String(l.cod || '').trim().toUpperCase(); if (!COD.has(k) && /\.SR$/.test(k) && COD.has(k.slice(0, -3))) k = k.slice(0, -3); if (/^(R\.)?I\./.test(k)) return;
+      if (COD.has(k)) { const o = (K[k] ||= { base: 0, cuota: 0 }); o.base = r2n(o.base + (+l.base || 0)); o.cuota = r2n(o.cuota + (+l.cuota || 0)); } else { const o = O[l.libro === 'S' ? 'rep' : 'sop']; o.base = r2n(o.base + (+l.base || 0)); o.cuota = r2n(o.cuota + (+l.cuota || 0)); }
+    });
+    let c = {}; try { c = L.length ? calcular303(L).c : {}; } catch { c = {}; }
+    return { n: L.length, K, O, c };
+  });
+  const hayOtros = (s) => T.some((x) => Math.abs(x.O[s].base) > 0.004 || Math.abs(x.O[s].cuota) > 0.004);
+  const F = [], tot = {}; let blq = [];
+  CAT.forEach((it) => {
+    if (it.sec) { F.push({ sec: it.sec }); return; }
+    if (it.grp) { it.codes.forEach(([k, t], i) => { const r = { txt: i === 0 ? it.grp : '', cod: k, tipo: t, g: (x) => x.K[k] || { base: 0, cuota: 0 } }; F.push(r); blq.push(r); }); return; }
+    if (it.otros) { const s = it.otros; if (!hayOtros(s)) { tot[`OTROS_${s}`] = null; return; } const r = { txt: 'OTROS CÓDIGOS (fuera del catálogo)', cod: '…', tipo: null, g: (x) => x.O[s] }; F.push(r); tot[`OTROS_${s}`] = [r]; return; }
+    if (it.sub) { const rs = blq; blq = []; tot[it.id] = rs; F.push({ txt: it.sub, sub: true, g: (x) => ({ base: r2n(rs.reduce((a, r) => a + r.g(x).base, 0)), cuota: r2n(rs.reduce((a, r) => a + r.g(x).cuota, 0)) }) }); return; }
+    if (it.verde && it.de) { const rs = it.de.flatMap((k) => tot[k] || []); tot[it.id] = rs; F.push({ txt: it.verde, verde: true, g: (x) => ({ base: null, cuota: r2n(rs.reduce((s, r) => s + r.g(x).cuota, 0)) }) }); return; }
+    if (it.verde && it.resta) { const [a, b] = it.resta.map((k) => tot[k] || []); F.push({ txt: it.verde, verde: true, dif: true, g: (x) => ({ base: null, cuota: r2n(a.reduce((s, r) => s + r.g(x).cuota, 0) - b.reduce((s, r) => s + r.g(x).cuota, 0)) }) }); return; }
+    if (it.cmp) F.push({ txt: it.cmp, cmp: true, g: (x) => ({ base: null, cuota: +x.c['46'] || 0 }) });
+  });
+  F.push({ sec: 'LIQUIDACIÓN (casillas del 303 de cada periodo)' });
+  [['66', 'Atribuible a la Administración del Estado'], ['77', 'IVA a la importación liquidado por la Aduana pendiente de ingreso'], ['110', 'Cuotas a compensar pendientes de periodos previos', 'ini'], ['78', 'Cuotas a compensar de periodos previos aplicadas en este periodo'], ['87', 'Cuotas a compensar de periodos previos pendientes para periodos posteriores', 'fin'], ['69', 'Resultado']].forEach(([n, t, saldo]) => F.push({ txt: t, cod: `Casilla ${n}`, saldo, sub: n === '69', g: (x) => ({ base: null, cuota: r2n(+x.c[n] || 0) }) }));
+  const ver = S.v390 || (trim ? 'trim' : 'mes'), todos = pers.map((_, i) => i);
+  const grupos = ver === 'mes' && !trim ? pers.map((p, i) => ({ t: MES_U[i], idx: [i] })) : ver === 'trim' ? ['1T', '2T', '3T', '4T'].map((q, k) => ({ t: q, idx: trim ? [k] : [k * 3, k * 3 + 1, k * 3 + 2] })) : [];
+  const cols = grupos.concat([{ t: `Año ${ej}`, idx: todos, ano: true }]);
+  const val = (r, idx) => { const L = idx.filter((i) => T[i].n); if (!L.length) return null; if (r.saldo) return r.g(T[r.saldo === 'ini' ? L[0] : L[L.length - 1]]); let b = null, q = 0; L.forEach((i) => { const v = r.g(T[i]); if (v.base !== null && v.base !== undefined) b = (b || 0) + (v.base || 0); q += v.cuota || 0; }); return { base: b === null ? null : r2n(b), cuota: r2n(q) }; };
+  const nz = (v) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '<span class="muted">-</span>' : fmt(v)), dif = F.find((r) => r.dif);
+  const celdas = (r) => cols.map((g) => {
+    const v = val(r, g.idx), st = g.ano ? ' style="background:#f3f8fc"' : '';
+    if (r.cmp) { const d = v === null ? null : r2n((val(dif, g.idx) || { cuota: 0 }).cuota - v.cuota); return `<td${st}></td><td class="n"${st}>${v === null ? nz(null) : Math.abs(d) <= 0.01 ? `<span class="d-ok">✓ ${fmt(v.cuota)}</span>` : `<span class="d-ko" title="Diferencia con el cálculo por códigos: ${fmt(d)}">✖ ${fmt(v.cuota)}</span>`}</td>`; }
+    return `<td class="n"${st}>${v === null ? nz(null) : v.base === null ? '' : nz(v.base)}</td><td class="n"${st}>${v === null ? nz(null) : nz(v.cuota)}</td>`;
+  }).join('');
+  const NC = 3 + cols.length * 2;
+  const cuerpo = F.map((r) => {
+    if (r.sec) return `<tr class="cens-sec"><td colspan="${NC}"><b>${esc(r.sec)}</b></td></tr>`;
+    const b = r.verde || r.sub ? ' style="font-weight:700"' : '';
+    return `<tr class="${r.verde ? 'cens-tot' : ''}"${b}><td>${esc(r.txt)}</td><td class="c">${esc(r.cod || '')}</td><td class="n">${r.tipo === null || r.tipo === undefined ? '' : fmt(r.tipo)}</td>${celdas(r)}</tr>`;
+  }).join('');
+  const anual = (txt) => { const r = F.find((x) => x.txt === txt); return r ? r2n(T.reduce((s, x) => s + (x.n ? r.g(x).cuota : 0), 0)) : 0; };
+  const kk = (t, v) => `<span class="chip" style="font-size:13px;padding:6px 12px">${t}: <b>${fmt(v)}</b></span>`;
+  const desc = pers.filter((p, i) => T[i].n && Math.abs(dif.g(T[i]).cuota - (+T[i].c['46'] || 0)) > 0.01).map((p) => (/T$/.test(p) ? p : MES_U[+p - 1].toLowerCase()));
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 390 · resumen anual del IVA · ${esc(e.nombre || S.empresa)}${e.nif ? ' · ' + esc(e.nif) : ''} · ejercicio ${ej}</h3>
+    <p class="muted">${T.filter((x) => x.n).length} de ${pers.length} ${trim ? 'trimestres' : 'meses'} con datos</p>
+    <div class="bar noprint">${[['ano', 'Año'], ['trim', 'Trimestres'], ...(trim ? [] : [['mes', 'Meses']])].map(([k, t]) => `<button class="btn${k === ver ? ' p' : ''}" data-ver390="${k}">${t}</button>`).join(' ')}</div>
+    <div class="bar">${kk('IVA devengado', anual('TOTAL IVA DEVENGADO'))} ${kk('IVA deducible', anual('TOTAL IVA DEDUCIBLE'))} ${kk('Resultado (devengado − deducible)', anual('DIFERENCIA IVA DEVENGADO − IVA DEDUCIBLE'))}</div>
+    ${desc.length ? `<div class="warn">La diferencia por códigos no cuadra con el resultado del 303 (casilla 46) en: ${esc(desc.join(', '))}. Suele deberse a reclasificaciones hechas a mano o a códigos fuera del catálogo.</div>` : ''}
+    <div class="cens-wrap" style="overflow:auto"><table class="dash-tab"><thead><tr><th rowspan="2">Concepto</th><th rowspan="2">Código</th><th rowspan="2">%</th>${cols.map((g) => `<th colspan="2">${esc(g.t)}</th>`).join('')}</tr><tr>${cols.map(() => `<th>${grupos.length ? 'Base' : 'Base imponible'}</th><th>Cuota</th>`).join('')}</tr></thead><tbody>${cuerpo}</tbody></table></div>
+    <p class="muted">Listado del ejercicio por los códigos de impuestos de tu catálogo, con los mismos grupos y totales. La última fila de la liquidación y la de comprobación vienen de los 303 de cada ${trim ? 'trimestre' : 'mes'}: ✓ indica que el 303 coincide con el cálculo por códigos.</p></div>`;
+}
+// ---------- Administración › Plazos SII (de ContaGestión): ¿se envió cada factura al SII dentro de 4 días naturales? ----------
 function vPlazosSii() {
   const e = estado.empresas[S.empresa]; if (!e) return '<h2>Plazos SII</h2><div class="warn">Elige o crea una empresa.</div>';
   const DIAS = 4, ej = ejSel(), mm = S.psMes || String(Math.max(1, new Date().getMonth() + (new Date().getDate() > 15 ? 1 : 0))).padStart(2, '0'), solo = S.psVer || 'tarde';
@@ -1525,7 +1604,78 @@ function vPlazosSii() {
       <select id="psVer" class="presin"><option value="tarde"${solo === 'tarde' ? ' selected' : ''}>Solo las fuera de plazo</option><option value="todas"${solo === 'todas' ? ' selected' : ''}>Todas</option></select></div>
     <p class="muted">Plazo: ${DIAS} días naturales. Se cuenta desde la fecha de la factura (emitidas) y desde su contabilización (recibidas) hasta el día del envío al SII.</p></div>
     ${bloque('E', 'Facturas emitidas', 'Días entre la fecha de la factura y el envío al SII.')}${bloque('R', 'Facturas recibidas', 'Días entre la contabilización (fecha de registro) y el envío al SII.')}`;
-}// ---------- Administración (constantes) ----------
+}
+// ---------- Conciliaciones › Contables › Cuentas 472 / 477 (de ContaGestión): cuota de los libros de IVA frente a lo contabilizado, asiento a asiento ----------
+const COD_4720 = ['S.NC.NR', 'S.NC.RD', 'S.NC.RDN', 'S.NC.SR', 'S.NC.SRN', 'S.NC.ISP', 'S.ISP.NR', 'S.ISP.RD', 'IN.NR', 'IN.RD'], COD_4722 = ['S.UE.NR', 'S.UE.NR.SR', 'S.UE.RD', 'S.UE.RD.SR', 'S.UE.SR'], COD_47221 = ['DUA', 'DUARED', 'DUALCNR', 'DUALCRED'], COD_4770 = ['R.NC.NR', 'R.NC.RD', 'R.NC.RDN', 'R.NC.SR', 'R.NC.SRN'];
+const LADOS_IVA = {
+  4720: { corto: '4720.0', nom: 'Soportado nacional e ISP', libro: 'R', nomLibro: 'Libro de IVA soportado', es: (d) => /^4720/.test(d), cod: (c) => COD_4720.includes(c) },
+  4722: { corto: '4722.0', nom: 'Soportado intracomunitario', libro: 'R', nomLibro: 'Libro de IVA soportado', es: (d) => /^4722/.test(d) && !/^47220?1/.test(d), cod: (c) => COD_4722.includes(c) },
+  47221: { corto: '4722.1', nom: 'Soportado DUA importaciones', libro: 'R', nomLibro: 'Libro de IVA soportado', es: (d) => /^47220?1/.test(d), cod: (c) => COD_47221.includes(c) },
+  477: { corto: '4770.0', nom: 'Repercutido nacional', libro: 'S', nomLibro: 'Libro de IVA repercutido', es: (d) => /^4770/.test(d), cod: (c) => COD_4770.includes(c) },
+};
+const claveAsiento = (a) => { const t = String(a ?? '').trim().toUpperCase(); return ((/(\d+)$/.exec(t) || [])[1] || t).replace(/^0+(?=.)/, ''); };
+function conciliarIva(lado, mayor, libro, ej, desde, hasta) {
+  const L = LADOS_IVA[lado], MARGEN = 0.02, delEj = (f) => String(f ?? '').slice(0, 4) === String(ej), APERTURA = /^(C\d{4}|C-?\d{2}\b|CIERRE|APERTURA)/i, RET = /^(R\.)?I\./;
+  const importe = (l) => (lado === '477' ? (+l.haber || 0) - (+l.debe || 0) : (+l.debe || 0) - (+l.haber || 0));
+  const otras = new Map(); for (const l of mayor) { if (/^47[27]/.test(l.dg) && delEj(l.fecha)) { const k = claveAsiento(l.asiento); (otras.get(k) || otras.set(k, new Set()).get(k)).add(l.cuenta); } }
+  const deLiq = new Set(mayor.filter((l) => delEj(l.fecha) && /^(4700|47500)/.test(l.dg) && !/^4750010/.test(l.dg)).map((l) => claveAsiento(l.asiento)));
+  const G = new Map(), grupo = (k) => G.get(k) || G.set(k, { k, lib: null, cta: null }).get(k);
+  let n = 0, min = '', max = ''; const aper = { n: 0, imp: 0 };
+  for (const l of mayor) {
+    if (!L.es(l.dg) || !delEj(l.fecha)) continue; n++; if (!min || l.fecha < min) min = l.fecha; if (l.fecha > max) max = l.fecha;
+    const asi = String(l.asiento ?? '').trim();
+    if (APERTURA.test(asi)) { if (l.fecha >= desde && l.fecha <= hasta) { aper.n++; aper.imp = r2n(aper.imp + importe(l)); } continue; }
+    const g = grupo(claveAsiento(asi) || `m:${n}`), c = (g.cta ||= { imp: 0, fecha: l.fecha, asiento: asi, desc: l.desc || '', cuentas: new Set() }); c.imp = r2n(c.imp + importe(l)); c.cuentas.add(l.cuenta);
+  }
+  libro.forEach((l, i) => {
+    const cod = String(l.cod || ''); if (!delEj(l.fecha) || RET.test(cod) || !L.cod(cod)) return;
+    const g = grupo(claveAsiento(l.asiento) || `l:${i}`), b = (g.lib ||= { cuota: 0, base: 0, fecha: l.fecha, asiento: String(l.asiento || ''), facturas: new Set(), nombres: new Set(), codigos: new Set() });
+    b.cuota = r2n(b.cuota + (+l.cuota || 0)); b.base = r2n(b.base + (+l.base || 0)); if (l.doc) b.facturas.add(l.doc); if (l.nombre) b.nombres.add(l.nombre); b.codigos.add(cod);
+  });
+  const filas = [], liq = { n: 0, imp: 0 };
+  for (const g of G.values()) {
+    const { lib: b, cta: c } = g, fecha = (b || c).fecha; if (fecha < desde || fecha > hasta) continue;
+    const cuota = b ? b.cuota : 0, imp = c ? c.imp : 0; let est;
+    if (b && c) est = Math.abs(imp - cuota) <= MARGEN ? 'ok' : 'dif';
+    else if (b) { if (Math.abs(cuota) < 0.005) continue; est = 'libro'; }
+    else { const a = c.asiento.toUpperCase(); if (deLiq.has(g.k) || /^RS|^[A-Z]{2,4}-\d{1,6}$/.test(a) || /LIQ|RECLASIF|MOD\.?\s*303/i.test(c.desc)) { liq.n++; liq.imp = r2n(liq.imp + imp); continue; } if (Math.abs(imp) < 0.005) continue; est = 'cta'; }
+    filas.push({ est, fecha, asiento: (b && b.asiento) || c.asiento, cuota, imp, dif: r2n(imp - cuota), facturas: b ? [...b.facturas].join(', ') : '', nombre: (b ? [...b.nombres].join(', ') : '') || (c && c.desc) || '', codigos: b ? [...b.codigos].join(', ') : '', cuentas: c ? [...c.cuentas].join(', ') : '', otra: est === 'libro' || est === 'dif' ? [...(otras.get(g.k) || [])].filter((d) => !L.es(String(d).replace(/\D/g, ''))).join(', ') : '' });
+  }
+  filas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.asiento.localeCompare(b.asiento));
+  const suma = (f, X = filas) => r2n(X.reduce((s, x) => s + x[f], 0)), cuenta = (e) => { const x = filas.filter((f) => f.est === e); return { n: x.length, cuota: suma('cuota', x), imp: suma('imp', x), dif: suma('dif', x) }; };
+  const meses = [...new Set(filas.map((f) => f.fecha.slice(0, 7)))].sort().map((m) => { const x = filas.filter((f) => f.fecha.startsWith(m)); return { mes: m, cuota: suma('cuota', x), imp: suma('imp', x), dif: suma('dif', x), mal: x.filter((f) => f.est !== 'ok').length }; });
+  return { filas, meses, liq, aper, apuntes: n, min, max, tot: { cuota: suma('cuota'), imp: suma('imp'), dif: suma('dif') }, est: { ok: cuenta('ok'), dif: cuenta('dif'), libro: cuenta('libro'), cta: cuenta('cta') } };
+}
+function vConcIva() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const ej = ejSel(), pers = periodosDe(S.empresa).filter((p) => p.startsWith(String(ej))), mesesSel = S.sel && S.sel !== String(ej) ? mesesDeSel(S.empresa, S.sel).filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
+  const desde = mesesSel.length ? `${mesesSel[0]}-01` : `${ej}-01-01`, ult = mesesSel.length ? mesesSel[mesesSel.length - 1] : `${ej}-12`, hasta = `${ult}-31`;
+  const todas = []; for (const [, m] of Object.entries((estado.mayor || {})[S.empresa] || {})) if (/^47[27]/.test(String(m.c).replace(/\D/g, ''))) todas.push({ fecha: m.f, cuenta: m.c, dg: String(m.c).replace(/\D/g, ''), debe: m.d, haber: m.h, asiento: m.a, desc: m.t });
+  if (!todas.length) return '<div class="warn">Esta empresa no tiene movimientos de las cuentas 472 / 477: carga el mayor en Cuentas contables.</div>';
+  const Ls = pers.length ? procesar(lineasDe(S.empresa, pers)).lineas : [], lib = { R: Ls.filter((l) => l.libro === 'R'), S: Ls.filter((l) => l.libro === 'S') };
+  const D = Object.fromEntries(Object.entries(LADOS_IVA).map(([k, L]) => [k, conciliarIva(k, todas, lib[L.libro], ej, desde, hasta)]));
+  const k = S.ivaLado || '4720', L = LADOS_IVA[k], X = D[k], n = L.corto, num = (v) => fmt(v), TXT = { ok: 'Cuadra', dif: 'Cuota distinta', libro: 'En el libro y no en la cuenta', cta: 'En la cuenta y no en el libro' }, fe = (f) => String(f || '').split('-').reverse().join('/');
+  const vis = S.ivaTodos ? X.filas : X.filas.filter((f) => f.est !== 'ok'), mas = S.ivaMas || 300, rojo = ' style="color:#a4161a;font-weight:700"';
+  const tarjeta = (c) => { const x = D[c], cuadra = x.apuntes && Math.abs(x.tot.dif) <= 0.02 && !x.est.dif.n && !x.est.libro.n && !x.est.cta.n; return `<button class="btn${c === k ? ' p' : ''}" data-ivalado="${c}">${LADOS_IVA[c].corto} · ${LADOS_IVA[c].nom} ${!x.apuntes && !x.filas.length ? '⚪' : cuadra ? '🟢' : '🔴'}</button>`; };
+  const fila = (t, a, b, c, d) => `<tr><td class="enun">${t}</td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${c}</td><td class="n"${Math.abs(d) > 0.02 ? rojo : ''}>${num(d)}</td></tr>`;
+  const codsTxt = { 4720: COD_4720, 4722: COD_4722, 47221: COD_47221, 477: COD_4770 }[k].join(', ');
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Conciliación cuentas 472 / 477 con los libros de IVA · ${esc(e.nombre || S.empresa)}</h3>
+    <p class="muted">Del ${fe(desde)} al ${fe(hasta)} (ejercicio y periodo elegidos arriba). Se compara, por número de asiento, la cuota del libro con el importe contabilizado en la cuenta. Las retenciones del libro no cuentan; las liquidaciones del IVA y los asientos de apertura se apartan.</p>
+    <div class="bar noprint">${['4720', '4722', '47221', '477'].map(tarjeta).join(' ')}</div>
+    <p class="muted">Códigos del libro que se comparan con la ${n}: ${codsTxt}.</p>
+    ${!X.apuntes ? `<div class="warn">El extracto contable no tiene movimientos de ${ej} de la cuenta ${n}. Cárgalo en Cuentas contables.</div>` : ''}
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Situación</th><th>Asientos</th><th>Cuota ${esc(L.nomLibro.toLowerCase())}</th><th>Cuenta ${n}</th><th>Diferencia (cuenta − libro)</th></tr></thead><tbody>
+      ${fila('🟢 Cuadran', X.est.ok.n, num(X.est.ok.cuota), num(X.est.ok.imp), X.est.ok.dif)}${['dif', 'libro', 'cta'].map((s) => fila(`${X.est[s].n ? '🔴' : '⚪'} ${TXT[s]}`, X.est[s].n, num(X.est[s].cuota), num(X.est[s].imp), X.est[s].dif)).join('')}
+      <tr class="cens-tot"><td><b>Total</b></td><td class="n"><b>${X.filas.length}</b></td><td class="n"><b>${num(X.tot.cuota)}</b></td><td class="n"><b>${num(X.tot.imp)}</b></td><td class="n"><b>${num(X.tot.dif)}</b></td></tr></tbody></table></div>
+    ${X.liq.n || X.aper.n ? `<p class="muted">Apartados de la comparación: ${X.liq.n} asiento(s) de liquidación del IVA (${num(X.liq.imp)}) y ${X.aper.n} apunte(s) de apertura o cierre (${num(X.aper.imp)}).</p>` : ''}</div>
+  ${X.meses.length > 1 ? `<div class="card cens-aeat"><h3 style="margin-top:0">Por meses · cuenta ${n}</h3><div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Mes</th><th>Cuota libro</th><th>Cuenta ${n}</th><th>Diferencia</th><th>Asientos a revisar</th></tr></thead><tbody>${X.meses.map((m) => `<tr><td class="c">${m.mes.slice(5)}/${m.mes.slice(0, 4)}</td><td class="n">${num(m.cuota)}</td><td class="n">${num(m.imp)}</td><td class="n"${Math.abs(m.dif) > 0.02 ? rojo : ''}>${num(m.dif)}</td><td class="n">${m.mal}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+  <div class="card cens-aeat"><h3 style="margin-top:0">${S.ivaTodos ? 'Todos los asientos' : 'Asientos que no cuadran'} (${vis.length})</h3>
+    <div class="bar noprint"><label><input type="checkbox" id="ivaTodos"${S.ivaTodos ? ' checked' : ''}> Ver también los que cuadran</label></div>
+    <div class="cens-wrap" style="max-height:60vh;overflow:auto"><table class="dash-tab"><thead><tr><th>Fecha</th><th>Asiento</th><th>Factura</th><th>Nombre / concepto</th><th>Código</th><th>Cuenta</th><th>Cuota libro</th><th>Contabilizado</th><th>Diferencia</th><th>Situación</th></tr></thead><tbody>
+    ${vis.slice(0, mas).map((f) => `<tr><td class="c">${fe(f.fecha)}</td><td>${esc(f.asiento)}</td><td>${esc(f.facturas)}</td><td>${esc(f.nombre)}</td><td>${esc(f.codigos)}</td><td>${esc(f.cuentas)}</td><td class="n">${f.est === 'cta' ? '-' : num(f.cuota)}</td><td class="n">${f.est === 'libro' ? '-' : num(f.imp)}</td><td class="n"${f.est === 'ok' ? '' : rojo}>${num(f.dif)}</td><td>${TXT[f.est]}${f.otra ? ` · también en la ${esc(f.otra)}` : ''}</td></tr>`).join('') || '<tr><td colspan="10" class="c muted">Nada que revisar.</td></tr>'}</tbody></table></div>
+    ${vis.length > mas ? `<div class="bar noprint"><button class="btn" id="ivaMas">Ver más (${mas} de ${vis.length})</button></div>` : ''}</div>`;
+}
+// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
 const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -1780,7 +1930,8 @@ function vRetenciones() {
     ${globo('115', 'Arrendamientos', fila('Arrendamientos de inmuebles urbanos (I.ALQ)', c115.n, c115.base, c115.ret), c115.ret, ['I.ALQ'])}
     ${globo('123', 'Capital mobiliario', fila('Capital mobiliario (I.DV, I.DV.E, I.INT)', c123.n, c123.base, c123.ret), c123.ret, ['I.DV', 'I.DV.E', 'I.INT'])}
     <p class="muted">Total retenciones practicadas: ${g(nom + c111.ret + c115.ret + c123.ret)}</p></div>`;
-}// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
+}
+// ---------- Presentaciones: resúmenes, lo presentado y lo pendiente de presentar ----------
 const PRES_TABS = [['RES', 'Resúmenes'], ['PRES', 'Presentadas'], ['PEND', 'Pendiente presentación']];
 // Informativas: resúmenes anuales 190 (trabajo y profesionales), 180 (alquileres) y 193 (capital mobiliario), por perceptor y mes a mes
 const INF_MODS = { 190: ['Modelo 190 · resumen anual de retenciones del trabajo y de actividades profesionales', '111'], 180: ['Modelo 180 · resumen anual de retenciones por arrendamientos de inmuebles urbanos', '115'], 193: ['Modelo 193 · resumen anual de retenciones del capital mobiliario', '123'] };
@@ -1841,7 +1992,7 @@ function vIntrastat(emp, e, ej, soloConc) {
 }
 // ---------- Conciliaciones · Fiscales y Contables (portadas de ContaGestión; solo leen) ----------
 const CF_TABS = [['111', 'Modelo 111'], ['115', 'Modelo 115'], ['123', 'Modelo 123'], ['303', 'Modelo 303'], ['siiE', 'SII emitidas'], ['siiR', 'SII recibidas'], ['200', 'Modelo 200'], ['202', 'Modelo 202'], ['592', 'Modelo 592'], ['583', 'Modelo 583'], ['349', 'Intrastat - 349']];
-const CC_TABS = [['cuimp', 'Cuentas - Impuestos'], ['cruce', 'Cruce facturas del grupo']];
+const CC_TABS = [['cuimp', 'Cuentas - Impuestos'], ['civa', 'Cuentas 472 / 477'], ['cruce', 'Cruce facturas del grupo']];
 const CL_TABS = [['ss', 'Seguridad Social']];
 // Saldo de cada cuenta de impuestos (47x) a fin del periodo elegido frente al importe presentado en su modelo
 function vCuentasImp(ej) {
@@ -2101,8 +2252,9 @@ function vCruceGrupo(ej) {
     <div class="cens-wrap" style="max-height:480px;overflow:auto"><table class="dash-tab"><thead><tr><th>Emisora</th><th>Receptora</th><th>Factura emitida</th><th>Factura recibida</th><th>Fecha emitida</th><th>Fecha recibida</th><th>Base emitida</th><th>Base recibida</th><th>Dif. base</th><th>Dif. cuota</th><th>Estado</th></tr></thead><tbody>${ver.map((f) => `<tr><td>${esc(f.a)}</td><td>${esc(f.b)}</td><td>${esc(f.e ? f.e.doc : '—')}</td><td>${esc(f.r ? f.r.doc : '—')}</td><td class="c">${esc(f.e ? String(f.e.fecha ?? '') : '—')}</td><td class="c">${esc(f.r ? String(f.r.fecha ?? '') : '—')}</td><td class="n">${g(f.e ? +f.e.base : null)}</td><td class="n">${g(f.r ? +f.r.base : null)}</td><td class="n">${g(f.dB)}</td><td class="n">${g(f.dC)}</td><td class="d-ko">${esc(f.est[1])}</td></tr>`).join('') || '<tr><td colspan="11" class="c muted">Sin diferencias.</td></tr>'}</tbody></table></div></div>`;
 }
 function vConcContables() {
-  const tab = S.cconTab === 'cruce' ? 'cruce' : 'cuimp', cab = `<h2>Conciliaciones · Contables</h2>${pestañas('ccon', CC_TABS, tab, 'data-cct')}`;
+  const tab = ['cruce', 'civa'].includes(S.cconTab) ? S.cconTab : 'cuimp', cab = `<h2>Conciliaciones · Contables</h2>${pestañas('ccon', CC_TABS, tab, 'data-cct')}`;
   if (tab === 'cruce') return cab + vCruceGrupo(+ejSel());
+  if (tab === 'civa') return cab + vConcIva();
   return cab + vCuentasImp(+ejSel());
 }
 function vConcLaborales() {
@@ -2483,7 +2635,8 @@ function PF(files) {
   };
   arr[Symbol.iterator] = it;
   return arr;
-}function cargarAjustes() {
+}
+function cargarAjustes() {
   repararPeriodosIntrastat();
   let migrado = false;
   for (const k of AJ_CLAVES) if (aj()[k] === undefined) { try { const l = localStorage.getItem(k); if (l !== null) { aj()[k] = JSON.parse(l); migrado = true; } } catch {} }
@@ -3439,6 +3592,10 @@ function enlazar() {
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
   }));  RM.enlazar();
+  document.querySelectorAll('[data-ver390]').forEach((b) => (b.onclick = () => { S.v390 = b.dataset.ver390; render(); }));
+  document.querySelectorAll('[data-ivalado]').forEach((b) => (b.onclick = () => { S.ivaLado = b.dataset.ivalado; S.ivaMas = 300; render(); }));
+  on('#ivaTodos', 'onchange', (ev) => { S.ivaTodos = ev.target.checked; render(); });
+  on('#ivaMas', 'onclick', () => { S.ivaMas = (S.ivaMas || 300) + 500; render(); });
   on('#psMes', 'onchange', (ev) => { S.psMes = ev.target.value; render(); });
   on('#psVer', 'onchange', (ev) => { S.psVer = ev.target.value; render(); });
   // Modelo 347
