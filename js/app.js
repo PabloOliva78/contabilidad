@@ -1,4 +1,4 @@
-import { leerXlsx } from './xlsx.js';
+﻿import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel, causaExencion, tratamiento, paisDeNif, CAUSAS_EXENCION } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js?v=2';
@@ -14,7 +14,7 @@ import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js?v=4';
 import { leerRecibo, TIPOS_LOCALES } from './tribloc.js?v=1';
-import { crearRegistral as crearRegistralCG } from './registral-cg.js';
+import { crearRegistral as crearRegistralCG } from './registral-cg.js?v=2';
 import { duaDeTexto, duaFecha, duaNum, duaTipo, DUA_CAMPOS, DUA_GLOBO, DUA_TRIB } from './dua.js?v=1';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';

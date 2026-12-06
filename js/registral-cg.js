@@ -1445,11 +1445,36 @@ export function crearRegistral(c) {
         </tbody></table>
         ${cur.archivo && ed ? `<p><button class="small danger" data-act="m-rg-docdel" data-t="${tab}" data-s="${sec}">Quitar este documento de ${y}</button></p>` : ''}</section></div></div>`}`;
   }
+  // ejercicio al que pertenece un archivo: lo que dice dentro (ejercicio, 31/12/aaaa, fecha de presentación −1) y, si no, el nombre
+  const anioOk = (y) => y >= 2000 && y <= new Date().getFullYear() + 1;
+  function anioDeTexto(t) {
+    t = String(t || '');
+    const pats = [/ejercicio\s*(?:cerrado|anual|econ[oó]mico|terminado)?\s*(?:a|al|el)?\s*(?:31\s*(?:\/|-|de\s+diciembre\s+de\s+)\s*(?:12\s*(?:\/|-)\s*)?)?(20\d{2})/i, /31\s+de\s+diciembre\s+de\s+(20\d{2})/i, /31\s*[\/.-]\s*12\s*[\/.-]\s*(20\d{2})/, /\b(20\d{2})\s*[\/.-]\s*12\s*[\/.-]\s*31\b/];
+    for (const p of pats) { const m = t.match(p); if (m && anioOk(+m[1])) return +m[1]; }
+    const f = t.match(/fecha\s+de\s+(?:presentaci[oó]n|entrada)[^\d]{0,30}\d{1,2}\s*[\/.-]\s*\d{1,2}\s*[\/.-]\s*(20\d{2})/i); // presentado en el año siguiente al ejercicio
+    return f && anioOk(+f[1] - 1) ? +f[1] - 1 : null;
+  }
+  const anioDeNombre = (nom) => { const m = [...String(nom || '').matchAll(/(?:^|\D)(20\d{2})(?!\d)/g)].map((x) => +x[1]).filter(anioOk); return m.length ? m[m.length - 1] : null; };
+  async function anioDeArchivo(f) {
+    let t = '';
+    try {
+      if (/\.xlsx?$/i.test(f.name)) {
+        const hs = await c.hojasXlsx(await f.arrayBuffer());
+        t = hs.flatMap((h) => (h.filas ?? []).slice(0, 14).map((fila) => (fila ?? []).filter((v) => v != null).join(' '))).join('\n');
+      } else if (/\.pdf$/i.test(f.name)) {
+        const { lineas, n } = await lineasDe(f);
+        t = Array.from({ length: Math.min(n, 4) }, (_, p) => lineas.filter((l) => l.pag === p + 1).map((l) => l.map((i) => i.s).join(' ')).join('\n')).join('\n');
+      }
+    } catch { /* sin texto: queda el nombre */ }
+    return anioDeTexto(t) ?? anioDeNombre(f.name);
+  }
   async function cargarDocs(tab, files) {
     if (!S.sel) return aviso('Elige primero la empresa.', true);
-    const ej = docEj(), tipo = `doc-${tab}`;
+    const tipo = `doc-${tab}`;
     for (const f of files) {
       try {
+        const detectado = await anioDeArchivo(f), ej = detectado ?? docEj();
+        rgDocEj = ej;
         const r = docReg(tab, ej);
         const D = { ...(r?.datos ?? {}) }, slot = huecoDe(tab, f.name, D);
         const sub = await c.subir(S.sel, `${tipo}-${ej}`, 'doc', slot, f);
@@ -1458,7 +1483,7 @@ export function crearRegistral(c) {
         // un Excel en «Socios» se lee y se presenta como libro registro de socios
         if (tab === 'rmsocios' && /\.xlsx?$/i.test(f.name)) { try { const L = await leerLibroSocios(await f.arrayBuffer()); if (L) D[slot].libro = L; } catch { /* sin libro: queda solo el archivo */ } }
         await docGuardar(tab, ej, D); rgDocSec[tab] = slot;
-        msg = `${f.name}: guardado en «${(c.docs[tab].find(([k]) => k === slot) ?? [])[1] ?? slot}» (${ej})`; msgMal = false;
+        msg = `${f.name}: guardado en «${(c.docs[tab].find(([k]) => k === slot) ?? [])[1] ?? slot}» (${ej}${detectado ? ', detectado en el archivo' : ', año elegido: no se encontró el ejercicio en el archivo'})`; msgMal = false;
       } catch (err) { aviso(`${f.name}: ${err.message}`, true); }
     }
     render();
