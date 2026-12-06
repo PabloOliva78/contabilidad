@@ -1472,6 +1472,36 @@ function vUmbrales() {
   if (t347.length) al.push(fila(`Modelo 347 · ${ej}`, `${money(LIM_347)} € por tercero y año`, `${sobre} declarables`, sobre ? 100 : cerca ? 85 : 10, cerca ? `${cerca} cerca` : sobre ? 'Revisar' : 'Sin riesgo', `${cerca} terceros entre el 80 y el 100 % del límite`));
   return `<div class="card cens-aeat"><h3 style="margin-top:0">Límites que cambian las obligaciones · ${esc(e.nombre || S.empresa)}</h3>${al.length ? `<div class="cens-wrap"><table class="dash-tab"><tbody>${al.join('')}</tbody></table></div>` : '<p class="muted">Sin datos: carga los libros de IVA, el balance de sumas y saldos o el modelo 583.</p>'}
     <p class="muted">Verde: por debajo del 80 % del límite · ámbar: entre el 80 y el 100 % · rojo: superado.</p></div>`;
+}// ---------- Modelos 347 y 390 (de ContaGestión) ----------
+function lineasAnio(emp, ej) { const pers = periodosDe(emp).filter((p) => p.startsWith(String(ej))); return pers.length ? procesar(lineasDe(emp, pers)).lineas : []; }
+function v347() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const ej = ejSel(), L = lineasAnio(S.empresa, ej); if (!L.length) return '<div class="warn">Sin datos: carga los libros de IVA (emitidas y recibidas).</div>';
+  const fuera = (c) => /^(R\.)?I\./.test(c || '') || /\.UE\.|^(R|S)\.UE/.test(c || ''), sinAc = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const calcular = (libro, clave) => { const M = new Map(); for (const l of L) { if (l.libro !== libro || fuera(l.cod)) continue; const k = String(l.nif || '').toUpperCase() || `SIN-NIF|${l.nombre || ''}`, t = Math.ceil(+String(l.fecha).slice(5, 7) / 3) - 1; let o = M.get(k); if (!o) M.set(k, (o = { nif: l.nif || '', nombre: l.nombre || '', clave, q: [0, 0, 0, 0], n: 0 })); o.q[t] += (+l.base || 0) + (+l.cuota || 0); o.n++; if (!o.nombre && l.nombre) o.nombre = l.nombre; } return [...M.values()].map((o) => ({ ...o, q: o.q.map(r2n), total: r2n(o.q.reduce((a, b) => a + b, 0)) })).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)); };
+  const B = calcular('S', 'B'), A = calcular('R', 'A'), ver = S.m347Ver || 'sobre', q = sinAc(S.m347Q || '').trim(), sobre = (o) => Math.abs(o.total) > LIM_347;
+  const tabla = (lista, tit, cab) => { const sup = lista.filter(sobre), tot = r2n(sup.reduce((a, o) => a + o.total, 0)), vis = ver === 'sobre' ? sup : lista;
+    return `<div class="card cens-aeat"><h3 style="margin-top:0">${tit}</h3><p class="muted">${sup.length} declarables de ${lista.length} terceros · total declarable <b>${fmt(tot)}</b></p>
+      <div class="cens-wrap" style="max-height:62vh;overflow:auto"><table class="dash-tab"><thead><tr><th>NIF</th><th>${cab}</th><th>1T</th><th>2T</th><th>3T</th><th>4T</th><th>Total año</th></tr></thead><tbody>
+      ${vis.map((o) => `<tr data-b="${esc(sinAc(o.nif + ' ' + o.nombre))}"${q && !sinAc(o.nif + ' ' + o.nombre).includes(q) ? ' style="display:none"' : ''} title="${o.n} factura(s)${sobre(o) ? '' : ' · no llega al límite'}"><td>${esc(o.nif || '—')}${o.nif ? '' : ' <span class="d-ko">sin NIF</span>'}</td><td>${esc(o.nombre)}</td>${o.q.map((v) => `<td class="n">${Math.abs(v) < 0.005 ? '-' : fmt(v)}</td>`).join('')}<td class="n"><b>${fmt(o.total)}</b></td></tr>`).join('') || '<tr><td colspan="7" class="c muted">Ninguno.</td></tr>'}</tbody></table></div></div>`; };
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 347 · Operaciones con terceros · ${esc(e.nombre || S.empresa)} · ${ej}</h3>
+    <div class="bar noprint"><select id="m347Ver" class="presin"><option value="sobre"${ver === 'sobre' ? ' selected' : ''}>Solo los que superan ${fmt(LIM_347)} €</option><option value="todos"${ver === 'todos' ? ' selected' : ''}>Todos los terceros</option></select>
+      <input id="m347Q" class="presin" type="search" style="text-align:left;width:34ch" placeholder="🔍 Buscar por NIF o nombre…" value="${esc(S.m347Q || '')}" autocomplete="off"></div>
+    <p class="muted">Importes con IVA incluido (base + cuota), por tercero y trimestre. A la izquierda clientes (clave B, emitidas) y a la derecha proveedores (clave A, recibidas).</p></div>
+    <div class="m349wrap" id="m347Cols"><div class="m349izq">${tabla(B, 'Clientes · clave B', 'Cliente')}</div><div class="m349izq">${tabla(A, 'Proveedores · clave A', 'Proveedor')}</div></div>
+    <p class="muted">Cálculo desde los libros de IVA cargados del ejercicio: se suman base y cuota de cada NIF (con rectificativas en negativo) y se declara el tercero cuyo total anual supera ${fmt(LIM_347)} €. Quedan fuera las retenciones y las operaciones intracomunitarias (van en el 349). No se incluyen los cobros en efectivo superiores a 6.000 € ni los arrendamientos de locales (que piden la referencia catastral), ni se descuentan las operaciones de Hacienda o Seguridad Social: revísalo antes de presentar.</p>`;
+}
+function v390() {
+  const e = estado.empresas[S.empresa]; if (!e) return '<div class="warn">Elige o crea una empresa.</div>';
+  const ej = ejSel(), mensual = tipoEmpEj(e, ej) !== 'PYME' && !!tipoEmpEj(e, ej), pers = mensual ? Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')) : ['1T', '2T', '3T', '4T'];
+  if (!periodosDe(S.empresa).some((p) => p.startsWith(String(ej)))) return '<div class="warn">Sin datos: carga los libros de IVA con los botones EMITIDAS y RECIBIDAS.</div>';
+  const f2 = (n) => String(n).padStart(2, '0'), filas = pers.map((p) => { const ms = /T$/.test(p) ? [0, 1, 2].map((i) => `${ej}-${f2((+p[0] - 1) * 3 + i + 1)}`) : [`${ej}-${p}`]; const L = procesar(lineasDe(S.empresa, ms.filter((m) => periodosDe(S.empresa).includes(m)))).lineas, c = calcular303(L).c; return { p, c }; });
+  const g = (c, k) => +c[k] || 0, tot = (k) => r2n(filas.reduce((a, x) => a + g(x.c, k), 0)), nom = (p) => (/T$/.test(p) ? `${p[0]}º trimestre` : MES_ES[+p - 1][0].toUpperCase() + MES_ES[+p - 1].slice(1));
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Modelo 390 · Resumen anual del IVA · ${esc(e.nombre || S.empresa)} · ${ej}</h3><p class="muted">${mensual ? 'Gran empresa · liquidación mensual' : 'Liquidación trimestral'}. Suma de los 303 de cada periodo.</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Periodo</th><th>Cuota devengada (27)</th><th>Total a deducir (45)</th><th>Resultado RG (46)</th><th>IVA diferido aduana (77)</th><th>Resultado liquidación (71)</th></tr></thead><tbody>
+    ${filas.map((x) => `<tr><td class="enun"><b>${esc(nom(x.p))}</b></td>${['27', '45', '46', '77', '71'].map((k) => `<td class="n">${fmt(g(x.c, k))}</td>`).join('')}</tr>`).join('')}
+    <tr class="cens-tot"><td><b>TOTAL EJERCICIO</b></td>${['27', '45', '46', '77', '71'].map((k) => `<td class="n"><b>${fmt(tot(k))}</b></td>`).join('')}</tr></tbody></table></div>
+    <p class="muted">Resumen de trabajo con los 303 calculados de cada periodo: compáralo con el 390 oficial antes de presentarlo.</p></div>`;
 }// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
@@ -2106,7 +2136,9 @@ function vPresentaciones() {
 }
 function vAutoliqPag(d) {
   if (['RES', 'PEND', 'PRES'].includes(S.modelo)) S.modelo = '111'; // esas pestañas están ahora en el bloque Presentaciones
-  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['200', 'Modelo 200'], ['583', 'Modelo 583'], ['592', 'Modelo 592'], ['A22', 'Modelo A22']].sort((a, b) => (Number(a[0]) || 9999) - (Number(b[0]) || 9999)), S.modelo, 'data-mod');
+  const tabs = pestañas('autoliq', [...MODELOS, ['202', 'Modelo 202'], ['347', 'Modelo 347'], ['390', 'Modelo 390'], ['200', 'Modelo 200'], ['583', 'Modelo 583'], ['592', 'Modelo 592'], ['A22', 'Modelo A22']].sort((a, b) => (Number(a[0]) || 9999) - (Number(b[0]) || 9999)), S.modelo, 'data-mod');
+  if (S.modelo === '347') return `<h2>Autoliquidaciones</h2>${tabs}${v347()}`;
+  if (S.modelo === '390') return `<h2>Autoliquidaciones</h2>${tabs}${v390()}`;
   if (S.modelo === '202' || S.modelo === '200') return `<h2>Autoliquidaciones</h2>${tabs}${vIS(S.modelo)}`;
   if (S.modelo === '583' || S.modelo === '592' || S.modelo === 'A22') {
     const e = estado.empresas[S.empresa]; if (!e) return `<h2>Autoliquidaciones</h2>${tabs}<div class="warn">Elige o crea una empresa.</div>`;
@@ -3383,7 +3415,9 @@ function enlazar() {
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
   }));  RM.enlazar();
-  // Empresa › Tipo Empresa
+  // Modelo 347
+  on('#m347Ver', 'onchange', (ev) => { S.m347Ver = ev.target.value; render(); });
+  on('#m347Q', 'oninput', (ev) => { S.m347Q = ev.target.value; const q = S.m347Q.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); document.querySelectorAll('#m347Cols tbody tr[data-b]').forEach((tr) => { tr.style.display = !q || tr.dataset.b.includes(q) ? '' : 'none'; }); });  // Empresa › Tipo Empresa
   document.querySelectorAll('[data-umbtipo]').forEach((s) => (s.onchange = async () => { const e = emp(); if (!e) return; (e.tipoEj ||= {})[s.dataset.umbtipo] = s.value; if (!s.value) delete e.tipoEj[s.dataset.umbtipo]; await guardar(); render(); }));
   document.querySelectorAll('[data-umbaplicar]').forEach((b) => (b.onclick = async () => { const e = emp(); if (!e) return; const [y, t] = b.dataset.umbaplicar.split('|'); (e.tipoEj ||= {})[y] = t; await guardar(); render(); }));  // Administración › Pagos Domiciliados
   on('#pgMes', 'onchange', (ev) => { S.pgMes = +ev.target.value; render(); });
