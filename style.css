@@ -878,3 +878,8 @@ tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: #F6ECD0
 
 /* Registro Mercantil: la celda que contiene un campo no lleva globo propio; se queda el borde del campo */
 .rmv td:has(input), .rmv td:has(select) { background: transparent !important; border: 0 !important; border-radius: 0 !important; padding: 2px 4px !important; }
+
+/* Estados financieros */
+.dash-tab tr.ef1 td { background: #F6ECD0; font-weight: 700; }
+.dash-tab tr.ef2 td { font-weight: 700; }
+.dash-tab tr.ef3 td:first-child { padding-left: 22px; }

@@ -5,6 +5,7 @@ import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, g
 import * as AL from './almacen.js?v=2';
 import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
+import { EF_BAL, EF_ND, EF_PYG, PGC_GR, PGC_SUB, efCtx, nivelEF } from './estados-datos.js';
 import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo, cuadre200 } from './impsoc.js';
 import { leer200, casLiquidacion200, revisar200 } from './pdf200.js';
 import { crearF200 } from './f200.js';
@@ -249,9 +250,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'pagos', 'plsii', 'archivos'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos', 'pagos', 'plsii'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['pagos', 'Pagos Domiciliados', ''], ['plsii', 'Plazos SII', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas', 'estf'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'pagos', 'plsii', 'archivos'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : ['ctas', 'estf'].includes(v) ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos', 'pagos', 'plsii'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['estf', 'Estados Financieros', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['pagos', 'Pagos Domiciliados', ''], ['plsii', 'Plazos SII', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1675,6 +1676,95 @@ function vConcIva() {
     ${vis.slice(0, mas).map((f) => `<tr><td class="c">${fe(f.fecha)}</td><td>${esc(f.asiento)}</td><td>${esc(f.facturas)}</td><td>${esc(f.nombre)}</td><td>${esc(f.codigos)}</td><td>${esc(f.cuentas)}</td><td class="n">${f.est === 'cta' ? '-' : num(f.cuota)}</td><td class="n">${f.est === 'libro' ? '-' : num(f.imp)}</td><td class="n"${f.est === 'ok' ? '' : rojo}>${num(f.dif)}</td><td>${TXT[f.est]}${f.otra ? ` · también en la ${esc(f.otra)}` : ''}</td></tr>`).join('') || '<tr><td colspan="10" class="c muted">Nada que revisar.</td></tr>'}</tbody></table></div>
     ${vis.length > mas ? `<div class="bar noprint"><button class="btn" id="ivaMas">Ver más (${mas} de ${vis.length})</button></div>` : ''}</div>`;
 }
+// ---------- Estados financieros (portado de ContaGestión) ----------
+const EF_TABS = [['sys', 'Sumas y saldos'], ['bsit', 'Balance de situación'], ['pyg', 'Pérdidas y ganancias'], ['tef', 'Tipo efectivo y carga fiscal']];
+const efLin = (cuentas) => (cuentas || []).map((x) => ({ digitos: x.cuenta, cuenta: x.cuenta, nombre: x.nombre, ap: x.apertura, debe: x.debe, haber: x.haber, cierre: x.previo }));
+const efBal = (e, y, per) => { const b = ((e.sys || {})[y] || {})[per]; return b && b.cuentas && b.cuentas.length ? b : null; };
+const efPers = (e, y) => PER_IS.filter(([k]) => efBal(e, y, k));
+function efPer(e, y) { const p = efPers(e, y).map((x) => x[0]); return p.includes(S.efPer) ? S.efPer : p.includes('FIN') ? 'FIN' : p[0] || 'FIN'; }
+const efGuion = (v) => (v === null || v === undefined || Math.abs(v) < 0.005 ? '-' : fmt(v));
+function efSelPer(e, y, per) {
+  const P = efPers(e, y); if (!P.length) return '';
+  return `<div class="bar noprint"><label class="fld" style="max-width:300px"><span>Balance de sumas y saldos</span><select id="efPer">${P.map(([k, t]) => `<option value="${k}" ${k === per ? 'selected' : ''}>${esc(t)} · ${esc(e.sys[y][k].nombre)}</option>`).join('')}</select></label></div>`;
+}
+function vEstFin() {
+  const tab = EF_TABS.some((t) => t[0] === S.efTab) ? S.efTab : 'sys', e = estado.empresas[S.empresa], y = ejSel();
+  const cab = `<h2>Contabilidad · Estados financieros${S.empresa && tab !== 'tef' ? ' · ' + esc(S.empresa) : ''}</h2>${pestañas('estf', EF_TABS, tab, 'data-eft')}`;
+  if (tab === 'tef') return cab + vTef(y);
+  if (!e) return cab + '<p class="muted">Elige primero una empresa.</p>';
+  const per = efPer(e, y), B = efBal(e, y, per);
+  if (!B) return cab + `<div class="card cens-aeat"><p class="muted">No hay balance de sumas y saldos del ejercicio ${y}. Cárgalo en <b>Información Tributaria › Autoliquidaciones › Modelo 200</b> (cierre del ejercicio) o en el 202 (periodos 1P, 2P, 3P): de ahí salen estos estados.</p></div>`;
+  const L = efLin(B.cuentas), sel = efSelPer(e, y, per);
+  if (tab === 'sys') return cab + sel + efSumas(L, y, per);
+  return cab + sel + efBalPyg(e, y, per, L, tab);
+}
+function efSumas(L, y, per) {
+  L = L.slice().sort((a, b) => String(a.digitos).localeCompare(String(b.digitos)));
+  const O = { g: true, s: true, c: true, ...(S.efO || {}) }, q = S.efQ || '';
+  const sm = (A, k) => r2n(A.reduce((s, l) => s + (+l[k] || 0), 0)), num = (v) => `<td class="n">${efGuion(v)}</td>`, tots = (A) => num(sm(A, 'ap')) + num(sm(A, 'debe')) + num(sm(A, 'haber')) + num(sm(A, 'cierre'));
+  const d = (l) => String(l.digitos);
+  const fil = (l) => `<tr data-bss="${esc((d(l) + ' ' + (l.nombre || '')).toUpperCase())}"><td>${esc(d(l))}</td><td>${esc(l.nombre || '')}</td>${num(l.ap)}${num(l.debe)}${num(l.haber)}${num(l.cierre)}</tr>`;
+  const cuerpo = [...new Set(L.map((l) => d(l).charAt(0)))].map((g) => { const G = L.filter((l) => d(l).charAt(0) === g);
+    return (O.g ? `<tr class="ef1 bss-g"><td>${g}</td><td>${esc(PGC_GR[g] || 'Grupo ' + g)}</td>${tots(G)}</tr>` : '')
+      + [...new Set(G.map((l) => d(l).slice(0, 2)))].map((sg) => { const Sg = G.filter((l) => d(l).slice(0, 2) === sg);
+        return (O.s ? `<tr class="ef2 bss-s"><td>${sg}</td><td>${esc(PGC_SUB[sg] || 'Subgrupo ' + sg)}</td>${tots(Sg)}</tr>` : '') + (O.c ? Sg.map(fil).join('') : ''); }).join(''); }).join('');
+  const tD = sm(L, 'debe'), tH = sm(L, 'haber'), tA = sm(L, 'ap'), tC = sm(L, 'cierre'), cuadra = Math.abs(tD - tH) < 0.01 && Math.abs(tC) < 0.01;
+  const chk = (k, t) => `<label style="margin-right:12px"><input type="checkbox" data-bssopt="${k}" ${O[k] ? 'checked' : ''}> ${t}</label>`;
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Balance de sumas y saldos · ${esc(PER_IS.find(([k]) => k === per)[1])} · ${y} · ${L.length} cuentas</h3>
+    <div class="bar noprint">Mostrar: ${chk('g', 'Grupos')}${chk('s', 'Subgrupos')}${chk('c', 'Cuentas')} <label>Buscar cuenta o nombre <input id="bssQ" value="${esc(q)}" size="28"></label> <span class="muted" id="bssN"></span></div>
+    ${cuadra ? '<div class="ok">✓ Cuadra: total debe = total haber y saldos a cero</div>' : `<div class="warn">✖ No cuadra · debe − haber ${fmt(r2n(tD - tH))} · suma de saldos ${fmt(tC)}</div>`}
+    <div class="cens-wrap"><table class="dash-tab cens-liq"><thead><tr><th>Cuenta</th><th>Nombre</th><th>Saldo de apertura</th><th>Debe</th><th>Haber</th><th>Saldo de cierre</th></tr></thead>
+    <tbody>${cuerpo}<tr class="ef1"><td>TOTAL</td><td></td>${num(tA)}${num(tD)}${num(tH)}${num(tC)}</tr></tbody></table></div>
+    <p class="muted">Grupos y subgrupos con los nombres del Plan General de Contabilidad (RD 1514/2007). Saldo deudor en positivo y acreedor en negativo.</p></div>`;
+}
+function efBalPyg(e, y, per, L, tab) {
+  const X = efCtx(L), desc = r2n(X.val('D', 107) - (X.val('D', 110) + X.val('D', 135) + X.val('D', 150)));
+  const LA = per === 'FIN' && efBal(e, y - 1, 'FIN') ? efLin(efBal(e, y - 1, 'FIN').cuentas) : null, XA = LA ? efCtx(LA) : null;
+  const vAnt = (r) => (XA ? XA.val('D', r) : X.val('E', r)), descAnt = r2n(vAnt(107) - (vAnt(110) + vAnt(135) + vAnt(150)));
+  const ant = (c, r) => (XA ? efGuion(XA.val(c, r)) : '<span class="muted">-</span>');
+  const av = [];
+  if (tab === 'bsit') {
+    av.push(`Ejercicio ${y} = saldo de cierre del balance de sumas y saldos; ejercicio ${y - 1} = ${XA ? 'su propio balance de cierre cargado' : 'saldo de apertura'}.`);
+    if (Math.abs(desc) > 0.01) av.push(`El balance de ${y} descuadra en ${fmt(desc)}.`);
+  } else if (!XA) av.push(`Columna ${y - 1}: carga el balance de cierre de ${y - 1} para tener su cuenta de pérdidas y ganancias.`);
+  if (X.sinPartida && X.sinPartida.length) av.push('Cuentas sin línea propia en el modelo, sumadas en la partida de su subgrupo del PGC (revisa si deben ir en otra): ' + X.sinPartida.map((x) => `${x.d} ${x.n || ''} (${fmt(x.v)})`).join(' · '));
+  const avH = av.length ? `<div class="warn">${av.map(esc).join('<br>')}</div>` : '';
+  const tabla = (fs, tit, pyg, colA) => `<div class="cens-wrap"><table class="dash-tab cens-liq"><thead><tr><th>${tit}</th><th>Cuentas PGC</th><th>${y}</th><th>${y - 1}</th></tr></thead><tbody>${fs.map((f) => {
+    const n = pyg ? (/^[A-D]\) /.test(f[1]) ? 1 : /^\d+\.\s/.test(f[1]) ? 2 : 3) : nivelEF(f[1]), c = pyg ? 'I' : 'D';
+    return `<tr class="ef${n}"><td>${esc(f[1])}</td><td class="c">${esc(f[2] || '')}</td><td class="n">${efGuion(X.val(c, f[0]))}</td><td class="n">${pyg ? ant(c, f[0]) : efGuion(vAnt(f[0]))}</td></tr>`; }).join('')}</tbody></table></div>`;
+  if (tab === 'pyg') {
+    const nd = `<div class="cens-wrap"><table class="dash-tab cens-liq"><thead><tr><th>Gastos no deducibles</th><th>Cuenta</th><th>${y}</th><th>${y - 1}</th></tr></thead><tbody>${EF_ND.map((f) => `<tr class="${/^TOTAL/.test(f[1]) ? 'ef1' : 'ef3'}"><td>${esc(f[1])}</td><td class="c">${esc(f[2] || '')}</td><td class="n">${f[3] ? efGuion(X.val('D', f[0])) : '<span class="muted">a mano en el modelo 200</span>'}</td><td class="n">${f[3] ? ant('D', f[0]) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    return `${avH}<div class="card cens-aeat"><h3 style="margin-top:0">Cuenta de pérdidas y ganancias · ${y}</h3>${tabla(EF_PYG, 'Partida', true)}</div><div class="card cens-aeat">${nd}</div>`;
+  }
+  return `${avH}<div class="card cens-aeat"><h3 style="margin-top:0">Balance de situación · descuadre ${y}: ${fmt(desc)} · ${y - 1}: ${fmt(descAnt)}</h3>${tabla(EF_BAL.filter((f) => f[0] <= 107), 'ACTIVO')}${tabla(EF_BAL.filter((f) => f[0] >= 110), 'PATRIMONIO NETO Y PASIVO')}</div>`;
+}
+function tefDatos(e, y) {
+  const B = efBal(e, y, 'FIN'), is = (e.is || {})[y] || {}, cas = (is.p200 && is.p200.cas) || {}, nz = (v) => (v === undefined || v === null || v === '' || isNaN(+v) ? null : +v);
+  const sumP = (m) => { const P = (e.presentadas || []).filter((p) => String(p.modelo) === m && ejPer(p).ej === String(y)); return P.length ? r2n(P.reduce((a, p) => a + (+p.importe || 0), 0)) : null; };
+  const L = (e.locales || []).filter((x) => String(x.ej) === String(y)), loc = L.length ? r2n(L.reduce((a, x) => a + (+x.imp || 0), 0)) : null;
+  let cifra = null, rai = null, gis = null, trib = null;
+  if (B) { const rc = resultadoContable(B.cuentas); cifra = rc.cifra; rai = rc.antesImp; gis = rc.impuesto; trib = saldo(B.cuentas, ['63'], 'previo', ['630', '633', '638']); }
+  const ci = nz(cas['562']), cl = nz(cas['592']), p583 = sumP('583'), p592 = sumP('592'), isPag = cl !== null ? cl : ci;
+  const carga = (isPag !== null || gis !== null) ? r2n((isPag !== null ? isPag : gis || 0) + Math.abs(trib || 0) + (p592 || 0)) : null;
+  return { cifra, rai, gis, trib, ci, cl, p583, p592, loc, carga, tefC: rai > 0 && gis !== null ? gis / rai : null, tefF: rai > 0 && isPag !== null ? isPag / rai : null, sobreCifra: cifra && carga !== null ? carga / cifra : null };
+}
+function vTef(ejAct) {
+  const y = +S.tefEj || ejAct - 1, n = (v) => (v === null || v === undefined || isNaN(v) ? '—' : fmt(r2n(v))), pc = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : (v * 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %');
+  const grupo = Object.keys(estado.empresas).map((id) => ({ id, T: tefDatos(estado.empresas[id], y) })).filter((x) => x.T.cifra !== null || x.T.rai !== null || x.T.ci !== null);
+  const e = estado.empresas[S.empresa], anios = [y - 3, y - 2, y - 1, y], H = e ? anios.map((a) => tefDatos(e, a)) : [];
+  const filasG = grupo.map(({ id, T }) => `<tr><td class="enun">${esc(id)}</td><td class="n">${n(T.cifra)}</td><td class="n">${n(T.rai)}</td><td class="n">${n(T.gis)}</td><td class="n"><b>${pc(T.tefC)}</b></td><td class="n">${n(T.cl !== null ? T.cl : T.ci)}</td><td class="n"><b>${pc(T.tefF)}</b></td><td class="n">${n(T.trib === null ? null : Math.abs(T.trib))}</td><td class="n">${n(T.p592)}</td><td class="n"><b>${n(T.carga)}</b></td><td class="n">${pc(T.sobreCifra)}</td></tr>`).join('');
+  const fila = (t, f, tot) => `<tr${tot ? ' class="ef1"' : ''}><td>${t}</td>${H.map((h, i) => { const v = f(h), p = i ? f(H[i - 1]) : null, esP = t.includes('%') || t.startsWith('Tipo'), dv = typeof v === 'number' && typeof p === 'number' && p ? (v - p) / Math.abs(p) : null;
+    return `<td class="n">${esP ? pc(v) : n(v)}${dv !== null && !esP ? ` <small style="color:${dv > 0 ? '#b42318' : '#1a7f37'}">${dv > 0 ? '▲' : '▼'}${Math.abs(dv * 100).toFixed(0)}%</small>` : ''}</td>`; }).join('')}</tr>`;
+  const evo = e ? `<div class="card cens-aeat"><h3 style="margin-top:0">Evolución · ${esc(S.empresa)} · ${anios[0]}–${y}</h3><div class="cens-wrap"><table class="dash-tab cens-liq"><thead><tr><th></th>${anios.map((a) => `<th>${a}</th>`).join('')}</tr></thead><tbody>
+    ${fila('Cifra de negocios', (h) => h.cifra)}${fila('Resultado antes de impuestos', (h) => h.rai)}${fila('Gasto por impuesto sobre beneficios', (h) => h.gis)}${fila('Tipo efectivo contable', (h) => h.tefC, 1)}
+    ${fila('Cuota íntegra IS [00562]', (h) => h.ci)}${fila('Cuota líquida IS [00592]', (h) => h.cl)}${fila('Tipo efectivo fiscal', (h) => h.tefF, 1)}
+    ${fila('Otros tributos (cuenta 63)', (h) => (h.trib === null ? null : Math.abs(h.trib)))}${fila('IVPEE 583 (anual)', (h) => h.p583)}${fila('Impuesto envases plástico 592', (h) => h.p592)}${fila('Impuestos locales (app)', (h) => h.loc)}
+    ${fila('Carga fiscal total', (h) => h.carga, 1)}${fila('Carga fiscal % s/ cifra de negocios', (h) => h.sobreCifra)}</tbody></table></div>
+    <p class="muted">▲▼ variación frente al año anterior. Sin balance de cierre o modelo 200 de un año, sus casillas salen con «—».</p></div>` : '';
+  return `<div class="warn">Datos del balance de sumas y saldos de cierre (cifra de negocios = cuentas 70, gasto por IS = 630, 633 y 638, otros tributos = resto del 63) y del modelo 200 presentado (cuota íntegra 562, cuota líquida 592), más 583, 592 y tributos locales. Tipo efectivo contable = gasto por IS / resultado antes de impuestos; tipo efectivo fiscal = cuota del 200 / resultado antes de impuestos. Carga fiscal = IS + otros tributos + envases de plástico.</div>
+  <div class="card cens-aeat"><h3 style="margin-top:0">Tipo efectivo y carga fiscal del grupo · ejercicio <select id="tefEj">${[ejAct - 1, ejAct - 2, ejAct - 3, ejAct - 4, ejAct].map((a) => `<option ${a === y ? 'selected' : ''}>${a}</option>`).join('')}</select></h3>
+  <div class="cens-wrap"><table class="dash-tab cens-liq"><thead><tr><th>Empresa</th><th>Cifra de negocios</th><th>Resultado antes de impuestos</th><th>Gasto por IS</th><th>Tipo efectivo contable</th><th>Cuota IS (200)</th><th>Tipo efectivo fiscal</th><th>Otros tributos</th><th>Plástico 592</th><th>Carga fiscal</th><th>% s/ cifra</th></tr></thead><tbody>${filasG || `<tr><td colspan="11" class="muted">Sin balance de cierre ni modelo 200 de ${y} en ninguna empresa</td></tr>`}</tbody></table></div></div>${evo}`;
+}
 // ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
@@ -2871,6 +2961,7 @@ function render() {
   else if (S.vista === 'ccon') cuerpo = vConcContables();
   else if (S.vista === 'clab') cuerpo = vConcLaborales();
   else if (S.vista === 'plsii') cuerpo = vPlazosSii();
+  else if (S.vista === 'estf') cuerpo = vEstFin();
   else if (S.vista === 'pagos') cuerpo = vPagosDom();
   else if (S.vista === 'archivos') cuerpo = vArchivos();
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
@@ -3555,6 +3646,15 @@ function enlazar() {
   document.querySelectorAll('[data-c202p]').forEach((a) => (a.onclick = () => { const D = datosIS(); if (D) { D.is.per202 = a.dataset.c202p; render(); } }));
   document.querySelectorAll('[data-clt]').forEach((a) => (a.onclick = () => { render(); }));
   document.querySelectorAll('[data-cct]').forEach((a) => (a.onclick = () => { S.cconTab = a.dataset.cct; render(); }));
+  document.querySelectorAll('[data-eft]').forEach((a) => (a.onclick = () => { S.efTab = a.dataset.eft; render(); }));
+  on('#efPer', 'onchange', (ev) => { S.efPer = ev.target.value; render(); });
+  on('#tefEj', 'onchange', (ev) => { S.tefEj = ev.target.value; render(); });
+  document.querySelectorAll('[data-bssopt]').forEach((c) => (c.onchange = () => { S.efO = { ...(S.efO || {}), [c.dataset.bssopt]: c.checked }; render(); }));
+  { const q = $('#bssQ'), filtrar = () => { const t = String(q.value || '').trim().toUpperCase(); S.efQ = q.value; let n = 0, tt = 0;
+      document.querySelectorAll('tr[data-bss]').forEach((tr) => { tt++; const ok = !t || tr.dataset.bss.includes(t); tr.style.display = ok ? '' : 'none'; if (ok) n++; });
+      document.querySelectorAll('tr.bss-g, tr.bss-s').forEach((tr) => { tr.style.display = t ? 'none' : ''; });
+      const e = $('#bssN'); if (e) e.textContent = t ? `${n} de ${tt} cuentas` : ''; };
+    if (q) { q.oninput = filtrar; if (q.value) filtrar(); } }
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.infMod = a.dataset.itab; render(); }));
   document.querySelectorAll('[data-ptab]').forEach((a) => (a.onclick = () => { S.presTab = a.dataset.ptab; render(); }));
   document.querySelectorAll('[data-adm]').forEach((a) => (a.onclick = () => { S.admTab = a.dataset.adm; render(); }));
