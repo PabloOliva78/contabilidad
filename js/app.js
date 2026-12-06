@@ -455,7 +455,7 @@ function vConciliacionSS() {
   const nomina = (mes) => { const r = (estado.nominas || {})[`${S.empresa}|${ej}-${String(mes).padStart(2, '0')}`]; return r ? r2n((tot(r, 'totss') || 0) + (tot(r, 'ss') || 0)) : null; };
   const num = (v) => (v === null || v === undefined || v === '' ? null : v);
   const celda = (v) => (v === null || v === undefined ? '<span class="rz0">–</span>' : fmt(v));
-  const dif = (v) => (v === null ? '<span class="rz0">–</span>' : `<span class="${Math.abs(v) > 0.05 ? 'warn' : 'ok'}" style="padding:1px 8px;border-radius:50px">${fmt(v)}</span>`);
+  const dif = (v) => (v === null ? '<span class="rz0">–</span>' : `<span class="${Math.abs(v) > 0.05 ? 'warn' : 'ok'}" style="font-weight:700">${fmt(v)}</span>`);
   const filas = MESES.map((n, i) => {
     const m = i + 1, k = `${ej}-${String(m).padStart(2, '0')}`, x = man[k] || {};
     const cont = suma(ej, m, 'h'), nom = nomina(m), pag = m === 12 ? suma(ej + 1, 1, 'd') : suma(ej, m + 1, 'd');
@@ -472,7 +472,7 @@ function vConciliacionSS() {
     <div class="bar noprint" style="margin-top:8px"><span class="sp"></span><button class="btn" id="asiITCopiar">Copiar el asiento de la IT</button></div>` : '<div class="muted">Escribe la IT del RLC de cada mes y aparecerá aquí el asiento: debe 4760.01 / haber 640.01.</div>';
   return `<div class="bar noprint">Ejercicio <select id="ssConEj">${años.map((a) => `<option ${a === ej ? 'selected' : ''}>${a}</option>`).join('')}</select>
     <span class="muted">${movs.length} movimientos de la 4760.01 · el pago de un mes se busca en el DEBE del mes siguiente</span></div>
-    <div class="scroll"><table class="t"><tr><th>Mes</th><th class="r">Contabilizado<small class="sub">haber 4760.01</small></th><th class="r">PAGOS SS<small class="sub">debe 4760.01 del mes siguiente</small></th>
+    <div class="scroll ssconc"><table class="t"><tr><th>Mes</th><th class="r">Contabilizado<small class="sub">haber 4760.01</small></th><th class="r">PAGOS SS<small class="sub">debe 4760.01 del mes siguiente</small></th>
       <th class="r">IT descontada en el RLC<small class="sub">incapacidad temporal · gestoría · lo escribes tú</small></th><th class="r">Bonificaciones<small class="sub">cursos FUNDAE · se rellena sola · puedes cambiarla</small></th>
       <th class="r">A pagar<small class="sub">contabilizado − IT − bonif.</small></th><th class="r">Diferencia<small class="sub">PAGOS SS − a pagar</small></th></tr>${filas}</table></div>
     <div class="muted">La gestoría descuenta en el pago la IT (incapacidad temporal) de los trabajadores de ese mes y los cursos bonificados, que en contabilidad van como subvenciones recibidas (grupo 7). Lo que escribes en IT y Bonificaciones se guarda con los datos de la empresa.</div>${asientoIT}${panelFundae(ej, cursos)}`;
