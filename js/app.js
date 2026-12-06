@@ -2692,6 +2692,9 @@ let ajRef;
 const MESES_ARCH = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
 function perDeNombre(nombre) {
   const n = String(nombre || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), a = /(?:^|\D)(20\d{2})(?:\D|$)/.exec(n), m = MESES_ARCH.findIndex((x) => new RegExp(`(^|[^a-z])${x}([^a-z]|$)`).test(n));
+  const num = /(?:^|\D)(0?[1-9]|1[0-2])[-_./ ](20\d{2})(?:\D|$)/.exec(n) || null, num2 = /(?:^|\D)(20\d{2})[-_./ ](0[1-9]|1[0-2])(?:\D|$)/.exec(n); // 09-2026 o 2026-09
+  if (num && (m < 0 || !a)) return { per: String(+num[1]).padStart(2, '0'), ej: num[2] };
+  if (num2 && (m < 0 || !a)) return { per: num2[2], ej: num2[1] };
   if (!a || m < 0) return null;
   return { per: String(m === 9 ? 9 : m > 9 ? m : m + 1).padStart(2, '0'), ej: a[1] };
 }
@@ -2716,7 +2719,7 @@ function pintarProg() {
   const pc = PROG.total ? Math.round((PROG.hecho / PROG.total) * 100) : 100, fin = PROG.hecho >= PROG.total;
   el.innerHTML = `<div class="prog-t">${fin ? '✔ Archivos procesados' : `Procesando ${Math.min(PROG.hecho + 1, PROG.total)} de ${PROG.total}`} · <b>${pc} %</b></div><div class="prog-b"><i style="width:${pc}%"></i></div>${fin ? '' : `<div class="prog-n">${esc(PROG.nombre)}</div>`}`;
 }
-function PF(files) {
+function PF(files, tipo) {
   const base = [...files], arr = [...base], n = ++PROG.n;
   const it = function* () {
     PROG.total = base.length; PROG.hecho = 0; PROG.activo = true; PROG.nombre = '';
