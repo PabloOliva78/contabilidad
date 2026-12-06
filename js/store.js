@@ -1,5 +1,5 @@
 // Almacén de datos. Cada empresa tiene sus lotes de líneas importadas por libro y mes.
-import { activo, guardarEstadoRemoto, cargarEstadoRemoto } from './almacen.js';
+import { activo, guardarEstadoRemoto, cargarEstadoRemoto } from './almacen.js?v=2';
 const DB = 'contabilidad-v2', ST = 'kv';
 const abrir = () => new Promise((ok, ko) => {
   const r = indexedDB.open(DB, 1);

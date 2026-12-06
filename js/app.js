@@ -2,7 +2,7 @@ import { leerXlsx } from './xlsx.js';
 import { filasALineas, procesar, DESCRIPCION, fechaExcel, causaExencion, tratamiento, paisDeNif, CAUSAS_EXENCION } from './reglas.js';
 import { CUENTAS_D365 } from './pgc.js';
 import { estado, cargar, guardar, ponerLote, lineasDe, periodosDe, borrarTodo, guardarPdf, leerPdf, borrarPdf, estadoCarga, estadoLocal, pdfLocal, borrarDatosDelNavegador, hayDatosEnNavegador } from './store.js?v=2';
-import * as AL from './almacen.js';
+import * as AL from './almacen.js?v=2';
 import { leerListadoFundae, cursosBonificados } from './fundae.js';
 import { calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
 import { leerSYS as leerSYSis, calcular200, calcular202, resultadoContable, limiteBin, binPendientes, porcentaje403, saldo, cuadre200 } from './impsoc.js';
@@ -249,16 +249,24 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'archivos'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
 // copia un documento (PDF, Excel…) al destino elegido; en el modo «navegador» no hace nada
-function copiaDoc(info, blob) {
-  if (!AL.activo()) return;
-  AL.guardarDoc(AL.rutaDoc(info), blob).catch((e) => toast('No se pudo copiar al destino: ' + e.message));
+function copiaDoc(info, blob) { registrarArchivo(info, blob); }
+// Archivo de la empresa: se guarda en el destino (o en este navegador) y se anota en el índice «Información» (estado.archivos), por tipo y periodo
+function registrarArchivo({ empresa, ej, tipo, nombre }, blob) {
+  if (!empresa || !blob) return;
+  const lista = (estado.archivos ||= []), x = perDeNombre(nombre), ejr = String(ej || (x && x.ej) || ''), per = x ? `${x.ej}-${x.per}` : '';
+  const ruta = AL.activo() ? AL.rutaDoc({ empresa, ej, tipo, nombre }) : '';
+  const prev = lista.find((a) => a.empresa === empresa && a.tipo === tipo && a.nombre === nombre && String(a.ej) === ejr);
+  const id = prev ? prev.id : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, reg = { id, empresa, tipo, ej: ejr, per, nombre, tam: blob.size || 0, fecha: new Date().toISOString(), ruta, mime: blob.type || '' };
+  if (prev) Object.assign(prev, reg); else lista.push(reg);
+  if (ruta) AL.guardarDoc(ruta, blob).catch((e) => toast('No se pudo copiar al destino: ' + e.message)); else guardarPdf('arch:' + id, blob);
+  clearTimeout(registrarArchivo.t); registrarArchivo.t = setTimeout(() => guardar(), 800);
 }
 function vAlmacenamiento() {
   const c = AL.cfg, sb = c.supabase, m = c.modo;
@@ -425,7 +433,7 @@ async function leerCarpetaFundae(emp, ej, avisar) {
   const n = await aprenderFundae(emp, lote);
   if (n) render(); else if (avisar) toast(nombres.length ? 'La carpeta está al día' : `No hay archivos .xls en ${rutaFundae(emp, ej)}`);
 }
-async function subirFundae(emp, ej, ficheros) { ficheros = PF(ficheros);
+async function subirFundae(emp, ej, ficheros) { ficheros = PF(ficheros, 'FUNDAE');
   const lote = []; for (const f of ficheros) lote.push([f.name, await f.arrayBuffer()]);
   const n = await aprenderFundae(emp, lote);
   if (AL.activo()) for (const f of ficheros) { try { await AL.guardarDoc(`${rutaFundae(emp, ej)}/${f.name}`, f); } catch (e) { toast('No se pudo guardar en la carpeta: ' + e.message); } }
@@ -1147,7 +1155,7 @@ function vCensoAeat(e, sub = 'censo') {
     ${cuerpo}</div>`;
 }
 // Lee los PDF de la Sede, los clasifica por su contenido y guarda cada consulta en la empresa elegida
-async function cargarAeat(files) { files = PF(files);
+async function cargarAeat(files) { files = PF(files, 'CENSO_AEAT');
   const e = estado.empresas[S.empresa]; if (!e) return toast('Elige primero una empresa');
   const A = { ...(e.aeat || {}) }, inf = []; let n = 0;
   for (const f of files) {
@@ -1356,7 +1364,26 @@ async function cargarDuas(files) {
   if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return textoPdfLocal(f, avance);
   throw new Error('formato no admitido: usa PDF o imagen');
 }
-const RM = crearRegistral({ S, estado, esc, pestañas, guardar, render, toast, guardarPdf, leerPdf, pdfLocal, borrarPdf, copiaDoc, AL, textoArchivo: textoArchivoRm, fechaES });// ---------- Administración (constantes) ----------
+const RM = crearRegistral({ S, estado, esc, pestañas, guardar, render, toast, guardarPdf, leerPdf, pdfLocal, borrarPdf, copiaDoc, AL, textoArchivo: textoArchivoRm, fechaES });// ---------- Administración › Información: todos los archivos (Excel, PDF, CSV…) que ha cargado la app, por tipo y por periodo, con botón para quitarlos ----------
+const ARCH_TABS = [['LIBROS_IVA', 'Libros de IVA'], ['SII', 'Libros SII'], ['PRESENTADAS', 'PDF presentados'], ['NOMINAS', 'Nóminas'], ['CUENTAS', 'Mayor contable'], ['BALANCES_IS', 'Balances de sumas y saldos'], ['CENSO_AEAT', 'Información tributaria AEAT'], ['CALENDARIO', 'Calendario del contribuyente'],
+  ['MODELO_200', 'Modelo 200 presentado'], ['MODELO_592', 'Modelo 592'], ['MODELO_A22', 'Modelo A22'], ['INTRASTAT', 'Intrastat'], ['FUNDAE', 'Cursos FUNDAE'], ['IMPUESTOS_LOCALES', 'Tributos locales'], ['DUA', 'DUA-H1'], ['REGISTRO_MERCANTIL', 'Registro Mercantil'], ['OTROS', 'Otros documentos']];
+const MESN_A = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function vArchivos() {
+  if (!S.empresa) return '<h2>Información</h2><div class="warn">Elige o crea una empresa.</div>';
+  const todos = (estado.archivos || []).filter((a) => a.empresa === S.empresa), tab = S.archTab || 'LIBROS_IVA', nT = (t) => todos.filter((a) => a.tipo === t).length;
+  const items = ARCH_TABS.map(([k, l]) => [k, nT(k) ? `${l} (${nT(k)})` : l]);
+  const L = todos.filter((a) => a.tipo === tab), clave = (a) => a.per || a.ej || '';
+  const grupos = [...new Set(L.map(clave))].sort().reverse();
+  const nomP = (k) => { const m = /^(\d{4})-(\d{2})$/.exec(k); return m ? `${MESN_A[+m[2] - 1][0].toUpperCase()}${MESN_A[+m[2] - 1].slice(1)} ${m[1]}` : k ? `Ejercicio ${k}` : 'Sin periodo'; };
+  const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  const filas = grupos.map((g) => `<tr class="cens-sec"><td colspan="5"><b>${esc(nomP(g))}</b> · ${L.filter((a) => clave(a) === g).length} archivo(s)</td></tr>`
+    + L.filter((a) => clave(a) === g).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((a) => `<tr><td><a class="lnk" data-archabrir="${esc(a.id)}">${esc(a.nombre)}</a></td><td class="c">${esc(a.ej || '')}</td><td class="n">${kb(a.tam)}</td><td class="c">${esc(String(a.fecha || '').slice(0, 10).split('-').reverse().join('/'))}</td><td class="c noprint"><button class="btn" data-archdel="${esc(a.id)}">Quitar</button></td></tr>`).join('')).join('');
+  return `<h2>Información · ${esc(S.empresa)}</h2>${pestañas('arch', items, tab, 'data-itab')}
+  <div class="drop noprint" id="dropArch">Suelta aquí archivos de <b>${esc(ARCH_TABS.find((t) => t[0] === tab)[1])}</b> (Excel, PDF, CSV…) para guardarlos o <button class="btn p" id="archElegir">Elegir archivo</button><input id="archFile" type="file" multiple hidden>
+    <div class="muted">Aquí se guardan también, solos, los archivos que cargas en el resto de la aplicación. Se ordenan por periodo (el del nombre del archivo o el ejercicio). «Quitar» borra el archivo guardado; los datos ya leídos en la aplicación no cambian.</div></div>
+  <div class="card cens-aeat"><h3 style="margin-top:0">${esc(ARCH_TABS.find((t) => t[0] === tab)[1])} · ${L.length} archivo(s)</h3>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Archivo</th><th>Ejercicio</th><th>Tamaño</th><th>Guardado</th><th class="noprint"></th></tr></thead><tbody>${filas || '<tr><td colspan="5" class="c muted">Todavía no hay archivos de este tipo.</td></tr>'}</tbody></table></div></div>`;
+}// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
 const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -1495,7 +1522,7 @@ function vCalendario() {
     <div class="cal-grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((n) => `<div class="cal-h">${n}</div>`).join('')}${celdas.join('')}</div>
     <div class="cal-leyenda"><span class="cal-ch ok">Presentado</span> <span class="cal-ch pe">Pendiente</span> <span class="cal-ch ko">Vencido</span></div>${lista}${aeatMes}</div>`;
 }// Calendario del contribuyente de la AEAT: se lee el PDF y se guardan sus plazos (valen para todas las empresas)
-async function cargarCalAeat(files) { files = PF(files);
+async function cargarCalAeat(files) { files = PF(files, 'CALENDARIO');
   const f = files[0]; if (!f) return;
   try {
     const doc = await abrirPdfDoc(f), out = [];
@@ -2156,7 +2183,7 @@ function f202(e, ej, per, cu, is) {
   const ing = sec('Ingreso (8)', `<div class="arow">${fld('Importe (casilla [34] ó [03])', `<span class="cs"><i>I</i><b>${ingreso > 0 ? fmt(ingreso) : ''}</b></span>`)}${fld('Forma de pago', tx('pago', 'Domiciliación', 'w120'))}${fld('Código IBAN', tx('iban', '', 'wf'), 'f1')}</div>`);
   return `${hd}${id}${ad}${liq}${liq2}${info}${comp}${neg}${ing}</div>`;
 }
-async function cargarP200(files) { files = PF(files);
+async function cargarP200(files) { files = PF(files, 'MODELO_200');
   const D = datosIS(); if (!D) return toast('Elige primero una empresa');
   const f = files[0]; if (!f) return;
   try {
@@ -2167,7 +2194,7 @@ async function cargarP200(files) { files = PF(files);
     D.is.p200 = { nombre: f.name, cas, bin: r.bin }; await guardar(); render(); toast(`${f.name}: modelo 200 leído`);
   } catch (err) { toast(`${f.name}: ${err.message}`); }
 }
-async function cargarBalanceIS(files, per) { files = PF(files);
+async function cargarBalanceIS(files, per) { files = PF(files, 'BALANCES_IS');
   const D = datosIS(); if (!D) return toast('Elige primero una empresa');
   for (const f of files) {
     try {
@@ -2307,7 +2334,7 @@ function PF(files) {
   const base = [...files], arr = [...base], n = ++PROG.n;
   const it = function* () {
     PROG.total = base.length; PROG.hecho = 0; PROG.activo = true; PROG.nombre = '';
-    for (const f of base) { PROG.nombre = f.name || ''; pintarProg(); yield f; PROG.hecho++; pintarProg(); }
+    for (const f of base) { PROG.nombre = f.name || ''; pintarProg(); if (tipo && S.empresa) registrarArchivo({ empresa: S.empresa, ej: '', tipo, nombre: f.name }, f); yield f; PROG.hecho++; pintarProg(); }
     setTimeout(() => { if (PROG.n === n) { PROG.activo = false; pintarProg(); } }, 2500);
   };
   arr[Symbol.iterator] = it;
@@ -2546,6 +2573,7 @@ function render() {
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
   else if (S.vista === 'clab') cuerpo = vConcLaborales();
+  else if (S.vista === 'archivos') cuerpo = vArchivos();
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
   else if (S.vista === 'ivad') cuerpo = vIvaDiferido();
   else if (S.vista === 'tlocOLD') cuerpo = `<h2>Tributos Locales${S.empresa ? ' · ' + esc(S.empresa) : ''}</h2><div class="card cens-aeat"><p class="muted">Bloque creado. Dime qué quieres que lleve: IBI, IAE, plusvalía municipal, tasas, vehículos, calendario de pagos…</p></div>`;
@@ -3186,10 +3214,10 @@ function enlazar() {
     document.querySelectorAll('[data-m5add]').forEach((a) => (a.onclick = () => guarda5((e2) => { datos583(e2, +a.dataset.m5add).inst.push({ reg: '', deleg: '', mwh: '', q: ['', '', '', ''], a0: '' }); })));
     document.querySelectorAll('[data-m5del]').forEach((a) => (a.onclick = () => guarda5((e2) => { const [y, k] = a.dataset.m5del.split('|').map(Number); datos583(e2, y).inst.splice(k, 1); })));
     document.querySelectorAll('[data-m592del]').forEach((a) => (a.onclick = () => guarda5((e2) => { const [t, ...r] = a.dataset.m592del.split('|'), k = r.join('|'), d = datos592(e2); d[t] = d[t].filter((x) => [x.asiento, x.fecha, x.justificante, x.kg].join('|') !== k); })));
-    const cargar592 = async (fs) => { fs = PF(fs); const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importar592(await leerXlsxHojas(await f.arrayBuffer()), datos592(e2), f.name); toast(`${f.name}: ${r.nA} movimientos del libro registro AIC y ${r.nF} de fabricantes añadidos (sin duplicar)`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
+    const cargar592 = async (fs) => { fs = PF(fs, 'MODELO_592'); const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importar592(await leerXlsxHojas(await f.arrayBuffer()), datos592(e2), f.name); toast(`${f.name}: ${r.nA} movimientos del libro registro AIC y ${r.nF} de fabricantes añadidos (sin duplicar)`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
     on('#m592Elegir', 'onclick', () => $('#m592File').click());
     on('#m592File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar592(fs); });
-    const cargarA22 = async (fs) => { fs = PF(fs); const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importarA22(await leerXlsxHojas(await f.arrayBuffer()), datosA22(e2), f.name); toast(`${f.name}: ${r.nc} compras y ${r.nv} líneas de venta leídas`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
+    const cargarA22 = async (fs) => { fs = PF(fs, 'MODELO_A22'); const e2 = e5(); if (!e2) return; for (const f of fs) { try { const r = importarA22(await leerXlsxHojas(await f.arrayBuffer()), datosA22(e2), f.name); toast(`${f.name}: ${r.nc} compras y ${r.nv} líneas de venta leídas`); } catch (err) { toast(`${f.name}: ${err.message}`); } } await guardar(); render(); };
     on('#a22Elegir', 'onclick', () => $('#a22File').click());
     on('#a22File', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargarA22(fs); });
     const dA = $('#dropA22'); if (dA) { dA.ondragover = (ev) => { ev.preventDefault(); dA.classList.add('over'); }; dA.ondragleave = () => dA.classList.remove('over'); dA.ondrop = (ev) => { ev.preventDefault(); dA.classList.remove('over'); cargarA22([...ev.dataTransfer.files]); }; }
@@ -3203,7 +3231,7 @@ function enlazar() {
   { // Intrastat
     const eI = () => estado.empresas[S.empresa], cambia = async (f) => { const e2 = eI(); if (!e2) return; f(intraDatos(e2)); await guardar(); render(); };
     const anadir = (filas) => cambia((D) => { const nuevas = filasIntra(filas, (eI().cif || eI().nif)), add = sinRepetir(D.rows, nuevas); D.rows.push(...add); toast(`${add.length} línea(s) Intrastat añadidas${nuevas.length - add.length ? ` · ya cargadas, no se repiten: ${nuevas.length - add.length}` : ''}`); });
-    const cargar = async (fs) => { fs = PF(fs); for (const f of fs) { try { const hs = await leerXlsxHojas(await f.arrayBuffer()); const h = hs.find((x) => (x.filas || []).some((r) => r && String(r[0] ?? '').trim().toLowerCase() === 'fecha')) || hs[0]; if (h) await anadir(h.filas || []); } catch (err) { toast(`${f.name}: ${err.message}`); } } };
+    const cargar = async (fs) => { fs = PF(fs, 'INTRASTAT'); for (const f of fs) { try { const hs = await leerXlsxHojas(await f.arrayBuffer()); const h = hs.find((x) => (x.filas || []).some((r) => r && String(r[0] ?? '').trim().toLowerCase() === 'fecha')) || hs[0]; if (h) await anadir(h.filas || []); } catch (err) { toast(`${f.name}: ${err.message}`); } } };
     on('#intraElegir', 'onclick', () => $('#intraFile').click());
     on('#intraFile', 'onchange', (ev) => { const fs = [...ev.target.files]; ev.target.value = ''; cargar(fs); });
     const di2 = $('#dropIntra'); if (di2) { di2.ondragover = (ev) => { ev.preventDefault(); di2.classList.add('over'); }; di2.ondragleave = () => di2.classList.remove('over'); di2.ondrop = (ev) => { ev.preventDefault(); di2.classList.remove('over'); cargar([...ev.dataTransfer.files]); }; }
@@ -3265,7 +3293,25 @@ function enlazar() {
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
   }));  RM.enlazar();
-  // Tributos locales
+  // Administración › Información
+  document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.archTab = a.dataset.itab; render(); }));
+  on('#archElegir', 'onclick', () => $('#archFile').click());
+  const archSubir = async (files) => { const e = emp(); if (!e) return; let n = 0; for (const f of files) { registrarArchivo({ empresa: S.empresa, ej: '', tipo: S.archTab || 'LIBROS_IVA', nombre: f.name }, f); n++; } toast(`${n} archivo(s) guardado(s)`); setTimeout(render, 900); };
+  on('#archFile', 'onchange', (ev) => archSubir([...ev.target.files]));
+  { const dd = $('#dropArch'); if (dd) { dd.ondragover = (ev) => { ev.preventDefault(); dd.classList.add('over'); }; dd.ondragleave = () => dd.classList.remove('over'); dd.ondrop = (ev) => { ev.preventDefault(); dd.classList.remove('over'); archSubir([...ev.dataTransfer.files]); }; } }
+  document.querySelectorAll('[data-archabrir]').forEach((a) => (a.onclick = async () => {
+    const x = (estado.archivos || []).find((q) => q.id === a.dataset.archabrir); if (!x) return; const w = window.open('', '_blank');
+    let b = null; try { b = x.ruta ? await AL.leerDoc(x.ruta) : await leerPdf('arch:' + x.id); if (!b) b = await pdfLocal('arch:' + x.id); } catch (err) { /* sin copia */ }
+    if (!b) { if (w) w.close(); toast('No se encuentra el archivo en el destino ni en este navegador.'); return; }
+    const t = x.mime || (/\.pdf$/i.test(x.nombre) ? 'application/pdf' : ''), url = URL.createObjectURL(new Blob([b], { type: t }));
+    if (/pdf|image/.test(t)) { if (w) w.location = url; else window.open(url, '_blank'); } else { if (w) w.close(); const l = document.createElement('a'); l.href = url; l.download = x.nombre; l.click(); }
+  }));
+  document.querySelectorAll('[data-archdel]').forEach((b) => (b.onclick = async () => {
+    const i = (estado.archivos || []).findIndex((q) => q.id === b.dataset.archdel); if (i < 0) return; const x = estado.archivos[i];
+    if (!confirm(`¿Quitar «${x.nombre}»? Se borra el archivo guardado (los datos ya leídos no cambian).`)) return;
+    try { if (x.ruta) await AL.borrarDoc(x.ruta); else await borrarPdf('arch:' + x.id); } catch (err) { toast('No se pudo borrar del destino: ' + err.message); return; }
+    estado.archivos.splice(i, 1); await guardar(); render();
+  }));  // Tributos locales
   on('#tlElegir', 'onclick', () => $('#tlFile').click());
   on('#tlFile', 'onchange', (ev) => cargarLocales([...ev.target.files]));
   { const dt = $('#dropTl'); if (dt) { dt.ondragover = (ev) => { ev.preventDefault(); dt.classList.add('over'); }; dt.ondragleave = () => dt.classList.remove('over'); dt.ondrop = (ev) => { ev.preventDefault(); dt.classList.remove('over'); cargarLocales([...ev.dataTransfer.files]); }; } }

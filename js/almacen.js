@@ -183,7 +183,12 @@ export async function leerDoc(ruta) {
   if (cfg.modo === 'supabase') return leerSupabase(ruta);
   return null;
 }
-// nombres de los archivos de una carpeta del almacén (solo servidor local o carpeta del equipo; en los demás modos, ninguno)
+// borra un documento del destino (carpeta, Supabase o servidor local); sin destino no hace nada
+export async function borrarDoc(ruta) {
+  if (cfg.modo === 'local') { let r; try { r = await fetch(urlLocal(ruta), { method: 'DELETE', headers: cabLocal() }); } catch { throw new Error('El servidor local no responde'); } if (!r.ok && r.status !== 404) throw new Error('Servidor local: ' + r.status); return; }
+  if (cfg.modo === 'carpeta') { if (!raiz && !(await reconectarCarpeta(false))) throw new Error('La carpeta no está conectada'); try { const { d, nombre } = await dirDe(ruta, false); await d.removeEntry(nombre); } catch (e) { if (e.name !== 'NotFoundError') throw e; } return; }
+  if (cfg.modo === 'supabase') { const r = await fetch(`${base()}/storage/v1/object/${S().bucket}`, { method: 'DELETE', headers: cab({ 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: [ruta] }) }); if (!r.ok) throw new Error('Supabase: ' + (await r.text()).slice(0, 120)); }
+}// nombres de los archivos de una carpeta del almacén (solo servidor local o carpeta del equipo; en los demás modos, ninguno)
 export async function listarDocs(ruta) {
   try {
     if (cfg.modo === 'local') { const r = await fetch(`${baseLocal()}/api/lista?ruta=${encodeURIComponent(ruta)}`, { headers: cabLocal() }); return r.ok ? await r.json() : []; }
