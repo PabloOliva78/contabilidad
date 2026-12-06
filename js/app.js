@@ -249,9 +249,9 @@ function vAvisos(d) {
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
 const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
-const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'archivos'] };
-const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos'].includes(v) ? 'adm' : 'aeat');
-const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
+const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii', 'tloc', 'ivad'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon', 'clab'], rm: ['rmer'], adm: ['empresa', 'admin', 'pagos', 'archivos'] };
+const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon', 'clab'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen', 'archivos', 'pagos'].includes(v) ? 'adm' : 'aeat');
+const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['tloc', 'Tributos Locales', ''], ['ivad', 'IVA Diferido', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['clab', 'Laborales', ''], ['admin', 'Calendario Fiscal', ''], ['pagos', 'Pagos Domiciliados', ''], ['archivos', 'Información', ''], ['rmer', 'Registro Mercantil', '']];
 
 // ---------- Almacenamiento: dónde se guardan los datos y los documentos ----------
 const AL_TABS = [['des', 'Destino'], ['est', 'Estructura']];
@@ -1383,6 +1383,50 @@ function vArchivos() {
     <div class="muted">Aquí se guardan también, solos, los archivos que cargas en el resto de la aplicación. Se ordenan por periodo (el del nombre del archivo o el ejercicio). «Quitar» borra el archivo guardado; los datos ya leídos en la aplicación no cambian.</div></div>
   <div class="card cens-aeat"><h3 style="margin-top:0">${esc(ARCH_TABS.find((t) => t[0] === tab)[1])} · ${L.length} archivo(s)</h3>
     <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Archivo</th><th>Ejercicio</th><th>Tamaño</th><th>Guardado</th><th class="noprint"></th></tr></thead><tbody>${filas || '<tr><td colspan="5" class="c muted">Todavía no hay archivos de este tipo.</td></tr>'}</tbody></table></div></div>`;
+}// ---------- Administración › Pagos Domiciliados (de ContaGestión): todas las empresas × banco × fecha de cargo, de lo que se presenta con domiciliación ----------
+const BANCOS_ES = { 2085: 'IBERCAJA', '0049': 'SANTANDER', '0182': 'BBVA', 2100: 'CAIXABANK', '0081': 'SABADELL', 3058: 'CAJAMAR', 2103: 'UNICAJA', '0128': 'BANKINTER', '0075': 'POPULAR', '0030': 'BANCO ESPAÑOL DE CRÉDITO', '0073': 'OPENBANK', 1465: 'ING', '0487': 'GLOBALCAJA', 3023: 'CAJA RURAL DE GRANADA' };
+const bancoDe = (iban) => BANCOS_ES[String(iban || '').replace(/\s/g, '').slice(4, 8)] || '';
+const MODS_PAGO = ['111', '115', '123', '303', '200', '202', '583', '592'];
+const MES_LP = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function calcPagos() {
+  const ej = ejSel(), m = S.pgMes || (/^\d{4}-(\d{2})$/.test(S.sel) ? +S.sel.slice(5) : /^\d{4}-T(\d)$/.test(S.sel) ? +S.sel.slice(6) * 3 : Math.max(1, new Date().getMonth()));
+  const y2 = m === 12 ? ej + 1 : ej, m2 = m === 12 ? 1 : m + 1, claveP = `${ej}-${String(m).padStart(2, '0')}`, f2 = (n) => String(n).padStart(2, '0');
+  const est = (estado.pagosEst ||= {}), man = ((estado.pagosMan ||= {})[claveP] ||= {});
+  const todas = Object.keys(estado.empresas).sort().map((emp) => {
+    const e = estado.empresas[emp];
+    const its = presentacionesDe(emp, y2).filter((x) => MODS_PAGO.includes(x.m) && x.f.slice(0, 7) === `${y2}-${f2(m2)}`).map((x) => ({ ...x, emp, imp: importeItem(emp, x) })).filter((x) => x.imp !== null && x.imp > 0.005)
+      .map((x) => { const iban = (((e.pago || {})[x.m] || {}).iban) || e.iban || '', k = `${emp}|${x.m}|${x.per}`; return { ...x, k, banco: bancoDe(iban) || (iban ? iban.replace(/\s/g, '').slice(0, 8) : 'Sin banco'), estado: est[k] || 'dom' }; });
+    return { emp, e, its };
+  });
+  const items = todas.flatMap((t) => t.its), bancos = [...new Set(items.filter((i) => i.estado === 'dom').map((i) => i.banco))].sort((a, b) => (a === 'Sin banco') - (b === 'Sin banco') || a.localeCompare(b));
+  const fechas = [...new Set(items.filter((i) => i.estado === 'dom').map((i) => i.f))].sort();
+  const filas = todas.map(({ emp, e, its }) => {
+    const c = {}; let pagAuto = 0, pendAuto = 0;
+    its.forEach((i) => { if (i.estado === 'pag') pagAuto = r2n(pagAuto + i.imp); else if (i.estado === 'pend') pendAuto = r2n(pendAuto + i.imp); else { const k = `${i.banco}|${i.f}`; c[k] = r2n((c[k] || 0) + i.imp); } });
+    const mm = man[emp] || {}, pagadoMan = +mm.pagado || 0, pendMan = +mm.pend || 0, pagado = r2n(pagAuto + pagadoMan), pend = r2n(pendAuto + pendMan);
+    return { emp, e, c, pagado, pend, pagadoMan, pendMan, pagAuto, pendAuto, tot: r2n(Object.values(c).reduce((s, v) => s + v, 0) + pagado + pend), n: its.length };
+  });
+  return { ej, m, y2, m2, claveP, bancos, fechas, filas, items, titulo: `${MES_LP[m - 1].toUpperCase()} ${ej} - ${Math.ceil(m / 3)}º TRIMESTRE ${String(ej).slice(2)}` };
+}
+function vPagosDom() {
+  if (!Object.keys(estado.empresas).length) return '<h2>Pagos Domiciliados</h2><div class="warn">Todavía no hay empresas.</div>';
+  const P = calcPagos(), nF = Math.max(1, P.fechas.length), fd = (f) => f.split('-').reverse().join('/');
+  const celdas = (fr) => P.bancos.map((b) => P.fechas.map((t) => { const v = fr.c[`${b}|${t}`]; return `<td class="n">${v ? fmt(v) : '-'}</td>`; }).join('') || '<td class="n">-</td>').join('');
+  const inp = (fr, k, v) => `<input class="presin" inputmode="decimal" style="text-align:right;width:10ch" data-pgman="${P.claveP}|${esc(fr.emp)}|${k}" value="${v ? fmt(v) : ''}" placeholder="-">`;
+  const mcel = (fr, k, auto, man) => `<td class="n">${auto ? `<span class="muted">${fmt(auto)} + </span>` : ''}${inp(fr, k, man)}</td>`;
+  const totCol = (b, t) => r2n(P.filas.reduce((s, fr) => s + (fr.c[`${b}|${t}`] || 0), 0));
+  const filas = P.filas.map((fr) => `<tr><td class="enun"><b>${esc(fr.emp)}</b> <span class="muted">${esc(fr.e.nombre || '')}</span></td>${celdas(fr)}${mcel(fr, 'pagado', fr.pagAuto, fr.pagadoMan)}${mcel(fr, 'pend', fr.pendAuto, fr.pendMan)}<td class="n"><b>${fmt(fr.tot)}</b></td></tr>`).join('');
+  const det = P.items.sort((a, b) => a.emp.localeCompare(b.emp) || a.m.localeCompare(b.m)).map((i) => `<tr><td>${esc(i.emp)}</td><td class="c">Modelo ${esc(i.m)}</td><td class="c">${esc(i.per)}</td><td class="c">${fd(i.f)}</td><td class="n">${fmt(i.imp)}</td><td>${esc(i.banco)}</td>
+    <td class="c"><select class="presin" data-pgest="${esc(i.k)}">${[['dom', 'Domiciliado'], ['pag', 'Pagado'], ['pend', 'Pendiente de pago']].map(([v, t]) => `<option value="${v}"${i.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select></td></tr>`).join('');
+  return `<h2>Pagos Domiciliados</h2>
+  <div class="card cens-aeat"><h3 style="margin-top:0">PAGOS DOMICILIADOS <span class="muted">· ${esc(P.titulo)}</span></h3>
+    <div class="bar noprint">Periodo <select id="pgMes" class="presin">${MES_LP.map((n, i) => `<option value="${i + 1}"${P.m === i + 1 ? ' selected' : ''}>${n} ${P.ej}</option>`).join('')}</select> <span class="muted">se cargan en ${MES_LP[P.m2 - 1].toLowerCase()} de ${P.y2}</span></div>
+    <p class="muted">Importes de los impuestos que se presentan con domiciliación el mes siguiente, calculados con los libros, las nóminas y el balance de cada empresa. Fecha de cargo: último día de presentación de cada impuesto; banco: el de la cuenta del modelo (Empresa › Datos o Pendiente de presentación). Cada impuesto va a una sola columna según su estado (Domiciliado → su banco y fecha · Pagado · Pendiente de pago), que eliges en el detalle de abajo; en Pagado y Pendiente también puedes añadir un importe a mano.</p>
+    <div class="cens-wrap" style="overflow:auto"><table class="dash-tab"><thead><tr><th rowspan="2">Empresa</th>${P.bancos.map((b) => `<th colspan="${nF}">${esc(b.toUpperCase())}</th>`).join('')}<th rowspan="2">PAGADO</th><th rowspan="2">PENDIENTE DE PAGO</th><th rowspan="2">TOTALES</th></tr>
+      <tr>${P.bancos.map(() => P.fechas.map((t) => `<th>${fd(t)}</th>`).join('') || '<th>-</th>').join('')}</tr></thead><tbody>${filas}
+      <tr class="cens-tot"><td><b>TOTALES</b></td>${P.bancos.map((b) => P.fechas.map((t) => `<td class="n"><b>${fmt(totCol(b, t))}</b></td>`).join('') || '<td></td>').join('')}<td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.pagado, 0)))}</b></td><td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.pend, 0)))}</b></td><td class="n"><b>${fmt(r2n(P.filas.reduce((s, f) => s + f.tot, 0)))}</b></td></tr></tbody></table></div></div>
+  <div class="card cens-aeat"><h3 style="margin-top:0">Detalle del mes · ${P.items.length} impuesto(s)</h3>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Empresa</th><th>Modelo</th><th>Periodo</th><th>Fecha de cargo</th><th>Importe</th><th>Banco</th><th>Estado</th></tr></thead><tbody>${det || '<tr><td colspan="7" class="c muted">No hay impuestos con importe a pagar que se carguen en este mes.</td></tr>'}</tbody></table></div></div>`;
 }// ---------- Administración (constantes) ----------
 const ADM_TABS = [['cal', 'Calendario fiscal']];
 const irM = (m) => (/^SII/.test(m) ? 'sii|siiTab|P' : 'autoliq|modelo|' + esc(m)); // a dónde lleva pulsar un modelo
@@ -2573,6 +2617,7 @@ function render() {
   else if (S.vista === 'cfis') cuerpo = vConcFiscales();
   else if (S.vista === 'ccon') cuerpo = vConcContables();
   else if (S.vista === 'clab') cuerpo = vConcLaborales();
+  else if (S.vista === 'pagos') cuerpo = vPagosDom();
   else if (S.vista === 'archivos') cuerpo = vArchivos();
   else if (S.vista === 'tloc') cuerpo = vTribLocales();
   else if (S.vista === 'ivad') cuerpo = vIvaDiferido();
@@ -3293,7 +3338,10 @@ function enlazar() {
     if (!b) { if (w) w.close(); toast('No se encuentra el PDF en el destino ni en este navegador.'); return; }
     const url = URL.createObjectURL(b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' })); if (w) w.location = url; else window.open(url, '_blank');
   }));  RM.enlazar();
-  // Administración › Información
+  // Administración › Pagos Domiciliados
+  on('#pgMes', 'onchange', (ev) => { S.pgMes = +ev.target.value; render(); });
+  document.querySelectorAll('[data-pgest]').forEach((s) => (s.onchange = async () => { const k = s.dataset.pgest, est = (estado.pagosEst ||= {}); if (s.value === 'dom') delete est[k]; else est[k] = s.value; await guardar(); render(); }));
+  document.querySelectorAll('[data-pgman]').forEach((i) => (i.onchange = async () => { const [per, emp, campo] = i.dataset.pgman.split('|'), man = (((estado.pagosMan ||= {})[per] ||= {})[emp] ||= {}); man[campo] = parseFloat(String(i.value).replace(/\./g, '').replace(',', '.')) || 0; await guardar(); render(); }));  // Administración › Información
   document.querySelectorAll('[data-itab]').forEach((a) => (a.onclick = () => { S.archTab = a.dataset.itab; render(); }));
   on('#archElegir', 'onclick', () => $('#archFile').click());
   const archSubir = async (files) => { const e = emp(); if (!e) return; let n = 0; for (const f of files) { registrarArchivo({ empresa: S.empresa, ej: '', tipo: S.archTab || 'LIBROS_IVA', nombre: f.name }, f); n++; } toast(`${n} archivo(s) guardado(s)`); setTimeout(render, 900); };
