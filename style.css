@@ -883,3 +883,33 @@ tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: #F6ECD0
 .dash-tab tr.ef1 td { background: #F6ECD0; font-weight: 700; }
 .dash-tab tr.ef2 td { font-weight: 700; }
 .dash-tab tr.ef3 td:first-child { padding-left: 22px; }
+
+/* Registro Mercantil (copia de ContaGestión con el estilo de esta app) */
+.rmcg .dropzone { border: 2px dashed #8ea9db; background: #f4f7fc; color: #153e66; padding: 10px 14px; border-radius: 10px; cursor: pointer; margin: 0 0 10px; font-size: 13px; }
+.rmcg .dropzone:hover, .rmcg .dropzone.over { background: #e3ebf8; border-color: #153e66; }
+.rmcg section.block { margin: 0 0 12px; max-width: 100%; overflow-x: auto; }
+.rmcg .it-tit { margin: 0 0 8px; color: #153e66; font-size: 15px; }
+.rmcg table.tabla { border-collapse: collapse; }
+.rmcg table.tabla th { background: #FFFFCC; color: #153e66; font-weight: 700; padding: 3px 8px; border: 1px solid #c9d3e3; text-align: left; }
+.rmcg table.tabla td { padding: 2px 6px; border: 1px solid #dfe5ef; }
+.rmcg table.tabla td.num, .rmcg table.tabla td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.rmcg table.tabla.rotulos td:first-child { background: #F6ECD0; color: #153e66; }
+.rmcg .facin { font: inherit; padding: 1px 4px; border: 1px solid #c9d3e3; border-radius: 4px; background: #fff; max-width: 100%; }
+.rmcg .hint, .rmcg .leyenda { color: #5b6b82; font-size: 12px; }
+.rmcg button.small { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #153e66; border-radius: 6px; background: #fff; color: #153e66; cursor: pointer; }
+.rmcg button.small.danger { border-color: #a4161a; color: #a4161a; }
+.rmcg button.small:hover { background: #153e66; color: #fff; }
+.rmcg .rg-split { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.1fr); gap: 12px; align-items: start; }
+.rmcg .rg-izq { position: sticky; top: 0; }
+.rmcg .rg-visor { max-height: 78vh; overflow: auto; }
+.rmcg .rg-pre { white-space: pre-wrap; font-size: 11px; max-height: 300px; overflow: auto; background: #f4f7fc; padding: 8px; }
+.rmcg .rg-msg.mal { color: #a4161a; }
+.rmcg .subtabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.rmcg .subtabs button { font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid #c9d3e3; border-radius: 14px; background: #fff; color: #153e66; cursor: pointer; }
+.rmcg .subtabs button.on { background: #153e66; color: #fff; }
+.rmcg .subtabs button.hecho:not(.on) { background: #EAF3DE; }
+.rmcg .vacio { color: #5b6b82; text-align: center; }
+.rmcg .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.rmcg .avisos { background: #fff4ce; border-left: 4px solid #f2c400; padding: 6px 12px 6px 28px; margin: 0 0 8px; border-radius: 6px; }
+.rmcg .aviso { background: #fff4ce; padding: 6px 10px; border-radius: 6px; }
+@media (max-width: 900px) { .rmcg .rg-split { grid-template-columns: 1fr; } }

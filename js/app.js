@@ -14,14 +14,14 @@ import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
 import { crearFormas } from './formas.js?v=4';
 import { leerRecibo, TIPOS_LOCALES } from './tribloc.js?v=1';
-import { crearRegistral } from './registral.js?v=2';
+import { crearRegistral as crearRegistralCG } from './registral-cg.js';
 import { duaDeTexto, duaFecha, duaNum, duaTipo, DUA_CAMPOS, DUA_GLOBO, DUA_TRIB } from './dua.js?v=1';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
 import { calcularCuenta, agrupar, GRUPOS } from './calculo.js?v=4';
 import { leerPdf as leerPdfLib } from './leerpdf.js';
-import { leerXlsxHojas } from './xlsx.js';
+import { leerXlsxHojas, zipLite } from './xlsx.js';
 import { crearConcSii, conciliarSii } from './concsii.js';
 import { crearM583592, calc583, calc592, poner as poner5, datos583, datos592, importar592, datosA22, importarA22, csvA22, pasarA22 } from './m583592.js';
 import { INTRA_COLS, INTRA_CFG0, MES_L, calcIntra, lineaIntra, filasIntra, filasDeTexto, sinRepetir, conciliarMes, oblIntrastat, fdmy, fechaIt } from './intrastat.js';
@@ -1081,11 +1081,14 @@ function vResumenes() {
 const CASILLA_IMPORTE = { 111: '30', 115: '05', 123: '14', 202: '34', 303: '71', 349: '02', 592: '08', A22: 'IMP' };
 // Lector de PDF: pdf.js se descarga la primera vez que hace falta
 let _pdfjs = null;
-async function abrirPdfDoc(file) {
+async function abrirPdfDocInit() {
   if (!_pdfjs) {
     _pdfjs = await import('./vendor/pdf.min.mjs');
     _pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
   }
+}
+async function abrirPdfDoc(file) {
+  await abrirPdfDocInit();
   return _pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
 }
 async function leerPdfAEAT(file) { return leerPdfLib(await abrirPdfDoc(file)); }
@@ -1368,7 +1371,122 @@ async function cargarDuas(files) {
   if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return textoPdfLocal(f, avance);
   throw new Error('formato no admitido: usa PDF o imagen');
 }
-const RM = crearRegistral({ S, estado, esc, pestañas, guardar, render, toast, guardarPdf, leerPdf, pdfLocal, borrarPdf, copiaDoc, AL, textoArchivo: textoArchivoRm, fechaES });// ---------- Administración › Información: todos los archivos (Excel, PDF, CSV…) que ha cargado la app, por tipo y por periodo, con botón para quitarlos ----------
+
+// ---------- Registro Mercantil: copia de ContaGestión (registral-cg.js) con la capa de datos de esta app ----------
+const rmGuardarPronto = () => { clearTimeout(rmGuardarPronto.t); rmGuardarPronto.t = setTimeout(() => guardar(), 300); };
+const rmRegs = () => (estado.rmRegistros ||= []);
+const SRM = { get sel() { return S.empresa; }, get ejercicio() { return ejSel(); }, get registros() { return rmRegs(); }, get empresas() { return S.empresa ? [{ id: S.empresa }] : []; } };
+function rmEmpresa() {
+  const e = estado.empresas[S.empresa]; if (!e) return undefined;
+  if (!e.rmDatos) { // lo que había en la versión anterior de la pestaña
+    const r = e.rm || {}, d = {}; if (r.dreg) { d.dreg = { ...r.dreg, _o: { ...(r.orig || {}) }, _arch: [] }; if (r.admins && r.admins.length) d.dreg.admins = r.admins.map((a) => ({ nombre: a.nombre, cargo: a.cargo, origen: 'a mano' })); e.rmDatos = d; }
+  }
+  return { id: S.empresa, siglas: S.empresa, nombre: e.nombre || S.empresa, cif: String(e.nif || '').toUpperCase().replace(/^ES/, ''), tipo: e.tipo || '',
+    get datos() { const c = e.aeat && e.aeat.censo && e.aeat.censo.constitucion; return { ...(e.rmDatos || {}), aeat: { censo: { constitucion: c ? feES(c) : '' } } }; },
+    set datos(v) { const { aeat, ...r } = v || {}; e.rmDatos = r; } };
+}
+async function rmLeerArch(path) {
+  let b = await leerPdf(path); if (!b) { try { b = await pdfLocal(path); } catch { /* sigue */ } }
+  const m = (estado.rmArch || {})[path];
+  if (!b && m && AL.activo()) { try { b = await AL.leerDoc(AL.rutaDoc({ empresa: m.empresa, ej: m.ej, tipo: 'REGISTRO_MERCANTIL', nombre: m.nombre })); } catch { /* sigue */ } }
+  return b ? new Blob([b]) : null;
+}
+const dbRM = {
+  from: (t) => ({
+    update: (v) => ({ eq: async (c, id) => { if (t === 'empresas') { const e = estado.empresas[id]; if (e) e.rmDatos = (({ aeat, ...r }) => r)(v.datos || {}); } else { const r = rmRegs().find((x) => x.id === id); if (r) Object.assign(r, v); } rmGuardarPronto(); return {}; } }),
+    insert: async () => { rmGuardarPronto(); return {}; },
+    delete: () => ({ eq: async () => { rmGuardarPronto(); return {}; } }),
+  }),
+  storage: { from: () => ({
+    download: async (path) => { const b = await rmLeerArch(path); return b ? { data: b } : { error: { message: 'no se encuentra el archivo en el destino ni en este navegador' } }; },
+    remove: async (paths) => { for (const p of paths) { await borrarPdf(p); delete (estado.rmArch || {})[p]; } rmGuardarPronto(); return {}; },
+  }) },
+};
+async function subirRM(emp, grupo, idReg, clave, file) {
+  const limpio = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_'), path = `${emp}/${grupo}/${idReg}/${clave}-${limpio}`, ej = (/(\d{4})/.exec(grupo) || [])[1] || String(ejSel());
+  try { await guardarPdf(path, file); (estado.rmArch ||= {})[path] = { empresa: emp, nombre: file.name, ej }; copiaDoc({ empresa: emp, ej, tipo: 'REGISTRO_MERCANTIL', nombre: file.name }, file); return { val: { nombre: file.name, path } }; } catch (err) { return { error: err.message }; }
+}
+async function pdfjsLib() { await abrirPdfDocInit(); return _pdfjs; }
+async function leerPdfCG(file) {
+  const doc = await abrirPdfDoc(file), pags = [], out = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const c = await (await doc.getPage(p)).getTextContent(), its = c.items.map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5] }));
+    pags.push(its);
+    const filas = []; its.filter((i) => i.str && i.str.trim()).forEach((i) => { const y = Math.round(i.y); let f = filas.find((q) => Math.abs(q.y - y) <= 3); if (!f) filas.push(f = { y, its: [] }); f.its.push({ x: i.x, s: i.str.trim() }); });
+    filas.sort((a, b) => b.y - a.y).forEach((f) => out.push(f.its.sort((a, b) => a.x - b.x).map((t) => t.s).join(' ')));
+    out.push(`--- página ${p} ---`);
+  }
+  return { texto: out.join('\n'), pags };
+}
+async function ocrPdfCG(file, avance) {
+  if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|bmp)$/i.test(file.name)) return [await textoArchivoRm(file, avance)];
+  const doc = await abrirPdfDoc(file); await cargarTesseract();
+  const base = new URL('./vendor/tesseract/', import.meta.url).href, w = await window.Tesseract.createWorker('spa', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none' }), txt = [];
+  try {
+    for (let p = 1; p <= doc.numPages; p++) {
+      if (avance) avance(`leyendo el escaneo (OCR) página ${p} de ${doc.numPages}…`);
+      const pg = await doc.getPage(p), vp = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; txt.push((await w.recognize(cv)).data.text);
+    }
+  } finally { await w.terminate(); }
+  return txt;
+}
+async function filasExcelCG(f) { if (/\.csv$/i.test(f.name)) { let t = new TextDecoder('utf-8').decode(await f.arrayBuffer()); if (t.includes('�')) t = new TextDecoder('windows-1252').decode(await f.arrayBuffer()); return leerCsv(t); } return leerXlsx(await f.arrayBuffer()); }
+const COMUNES_RM = [['instancia', 'Instancia'], ['acuse', 'Acuse de entrada'], ['nota', 'Nota de despacho'], ['asiento', 'Asiento']];
+const DOCS_RM = {
+  rmca: [['cuentas', 'Cuentas anuales depositadas'], ['acuse', 'Acuse de entrada'], ['nota', 'Nota de despacho']], rmcert: [['cert', 'Certificación del acta de la junta'], ['acta', 'Acta de aprobación de cuentas']],
+  rmaud: [['informe', 'Informe de auditoría (auditor y opinión en referencia)']], rmig: [['informe', 'Informe de gestión']], rmmem: [['memoria', 'Memoria']], rmacu: [['acuse', 'Acuse de entrada de la presentación']], rmnota: [['nota', 'Nota de despacho del depósito de cuentas']],
+  rmactas: [['libro', 'Libro de actas'], ...COMUNES_RM], rmsocios: [['libro', 'Libro registro de socios'], ['escritura', 'Escritura o contrato de compraventa'], ['titular', 'Titularidad real'], ...COMUNES_RM.slice(0, 3)],
+  rmlibros: [['diario', 'Libro diario'], ['mayor', 'Libro mayor'], ['sys', 'Balance de sumas y saldos'], ['bsit', 'Balance de situación'], ...COMUNES_RM],
+};
+const RMCG = crearRegistralCG({ db: dbRM, S: SRM, esc, render, cargar: async () => {}, empresa: rmEmpresa, puede: () => AL.puedeEscribir(), leerPdf: leerPdfCG, filasExcel: filasExcelCG, ocrPdf: ocrPdfCG, eur: (v) => `${fmt(v)} €`, subir: subirRM, docs: DOCS_RM, pdfjs: pdfjsLib, zip: zipLite, hojasXlsx: leerXlsxHojas });
+const RM_TABS_CG = [['dreg', 'Datos Registrales'], ['trl', 'Titularidad Real'], ['acc', 'Organigrama'], ['rmca', 'Cuentas Anuales Presentadas'], ['rmesc', 'Escrituras'], ['rmactas', 'Actas'], ['rmsocios', 'Socios'], ['rmlibros', 'Libros'], ['rmobl', 'Plazos registrales']];
+function vObligacionesRm(e) {
+  const ej = ejSel(), reg = (tipo, y) => rmRegs().find((r) => r.tipo === tipo && r.empresa_id === S.empresa && r.ejercicio === y);
+  const dep = reg('rmdoc', ej)?.datos?.ca?.archivo || reg('doc-rmca', ej)?.datos?.cuentas?.archivo, lib = reg('doc-rmlibros', ej)?.datos?.diario?.archivo;
+  const fila = (t, f, hecho, nota) => { const d = Math.round((Date.parse(f + 'T00:00:00Z') - Date.now()) / 864e5); return `<tr><td class="enun">${esc(t)}</td><td class="c">${fechaES(f)}</td><td>${hecho ? '<span class="chip" style="background:#EAF3DE;color:#27500A">✓ hecho</span>' : d < 0 ? '<span class="chip" style="background:#FCEBEB;color:#791F1F">vencido</span>' : d <= 30 ? `<span class="chip" style="background:#FAEEDA;color:#633806">en ${d} día(s)</span>` : '<span class="chip">en plazo</span>'}</td><td class="muted">${esc(nota)}</td></tr>`; };
+  return `<div class="card cens-aeat"><h3 style="margin-top:0">Plazos registrales · ejercicio ${ej} · ${esc(e.nombre || S.empresa)}</h3><p class="muted">Ejercicio natural (cierre a 31 de diciembre). Se marcan como hechos al adjuntar los documentos en sus pestañas.</p>
+    <div class="cens-wrap"><table class="dash-tab"><thead><tr><th>Obligación</th><th>Fecha límite</th><th>Estado</th><th>Referencia</th></tr></thead><tbody>
+    ${fila('Legalización de libros contables (diario y actas)', `${ej + 1}-04-30`, !!lib, 'Cuatro meses desde el cierre del ejercicio')}
+    ${fila('Aprobación de las cuentas anuales por la junta general', `${ej + 1}-06-30`, false, 'Seis meses desde el cierre')}
+    ${fila('Depósito de las cuentas anuales en el Registro Mercantil', `${ej + 1}-07-30`, !!dep, 'Un mes desde la aprobación de las cuentas')}</tbody></table></div></div>`;
+}
+const RM = {
+  vistaRegistral() {
+    const e = estado.empresas[S.empresa]; if (!e) return '<h2>Registro Mercantil</h2><div class="warn">Elige o crea una empresa.</div>';
+    const tab = RM_TABS_CG.some((t) => t[0] === S.rmTab) ? S.rmTab : 'dreg';
+    const cuerpo = tab === 'rmobl' ? vObligacionesRm(e) : RMCG.tabs[tab][2]();
+    return `<h2>Registro Mercantil · ${esc(S.empresa)}</h2>${pestañas('rm', RM_TABS_CG, tab, 'data-rmtab')}<div class="rmv rmcg">${cuerpo}</div>`;
+  },
+  enlazar() {
+    document.querySelectorAll('[data-rmtab]').forEach((a) => (a.onclick = () => { S.rmTab = a.dataset.rmtab; render(); }));
+  },
+};
+document.addEventListener('click', (ev) => {
+  if (S.vista !== 'rmer') return;
+  const dz = ev.target.closest('.rmcg .dropzone'); if (dz && ev.target.tagName !== 'INPUT') { dz.querySelector('input')?.click(); return; }
+  const el = ev.target.closest('.rmcg [data-act]'); if (!el) return;
+  const f = RMCG.acciones[el.dataset.act] || (el.dataset.act === 'm-abrir' ? rmAbrir : null); if (!f) return;
+  if (el.tagName === 'TR' && ev.target.closest('button,input,select,textarea,a')) return;
+  f(el.dataset);
+});
+document.addEventListener('change', async (ev) => {
+  const k = ev.target?.dataset?.dzkind; if (!k || !RMCG.kinds[k]) return;
+  const fs = [...ev.target.files]; ev.target.value = ''; await RMCG.kinds[k](fs);
+});
+document.addEventListener('dragover', (ev) => { const dz = ev.target.closest?.('.rmcg .dropzone'); if (dz) { ev.preventDefault(); dz.classList.add('over'); } });
+document.addEventListener('dragleave', (ev) => ev.target.closest?.('.rmcg .dropzone')?.classList.remove('over'));
+document.addEventListener('drop', async (ev) => {
+  const dz = ev.target.closest?.('.rmcg .dropzone'); if (!dz) return; ev.preventDefault(); dz.classList.remove('over');
+  const k = dz.dataset.kind; if (k && RMCG.kinds[k]) await RMCG.kinds[k]([...ev.dataTransfer.files]);
+});
+async function rmAbrir(d) {
+  const w = window.open('', '_blank'), nombre = ((estado.rmArch || {})[d.path] || {}).nombre || String(d.path).split('/').pop(), b = await rmLeerArch(d.path);
+  if (!b) { if (w) w.close(); toast('No se encuentra el archivo en el destino ni en este navegador.'); return; }
+  const t = /\.pdf$/i.test(nombre) ? 'application/pdf' : /\.(png|jpe?g)$/i.test(nombre) ? 'image/' + nombre.split('.').pop().toLowerCase().replace('jpg', 'jpeg') : '', url = URL.createObjectURL(new Blob([b], { type: t }));
+  if (/pdf|image/.test(t)) { if (w) w.location = url; else window.open(url, '_blank'); } else { if (w) w.close(); const l = document.createElement('a'); l.href = url; l.download = nombre; l.click(); }
+}
+// ---------- Administración › Información: todos los archivos (Excel, PDF, CSV…) que ha cargado la app, por tipo y por periodo, con botón para quitarlos ----------
 const ARCH_TABS = [['LIBROS_IVA', 'Libros de IVA'], ['SII', 'Libros SII'], ['PRESENTADAS', 'PDF presentados'], ['NOMINAS', 'Nóminas'], ['CUENTAS', 'Mayor contable'], ['BALANCES_IS', 'Balances de sumas y saldos'], ['CENSO_AEAT', 'Información tributaria AEAT'], ['CALENDARIO', 'Calendario del contribuyente'],
   ['MODELO_200', 'Modelo 200 presentado'], ['MODELO_592', 'Modelo 592'], ['MODELO_A22', 'Modelo A22'], ['INTRASTAT', 'Intrastat'], ['FUNDAE', 'Cursos FUNDAE'], ['IMPUESTOS_LOCALES', 'Tributos locales'], ['DUA', 'DUA-H1'], ['REGISTRO_MERCANTIL', 'Registro Mercantil'], ['OTROS', 'Otros documentos']];
 const MESN_A = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];

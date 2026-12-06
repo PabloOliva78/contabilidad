@@ -1,4 +1,4 @@
-﻿// Lector mínimo de .xlsx (zip + XML) sin dependencias. Devuelve la primera hoja como matriz de filas.
+// Lector mínimo de .xlsx (zip + XML) sin dependencias. Devuelve la primera hoja como matriz de filas.
 async function inflar(bytes) {
   const ds = new DecompressionStream('deflate-raw');
   const w = ds.writable.getWriter();
@@ -111,3 +111,5 @@ export async function leerXlsx(buf) {
   return filas;
 }
 
+// Compatibilidad con la parte de JSZip que usa el Organigrama portado: loadAsync(buf).file(ruta).async('string')
+export async function zipLite(buf) { const z = await leerZip(buf); return { file: (p) => (z.nombres.includes(p) ? { async: async () => z.texto(p) } : null) }; }
