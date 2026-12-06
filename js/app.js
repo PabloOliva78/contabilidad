@@ -11,7 +11,7 @@ import { crearF200 } from './f200.js';
 import { crearM200, calcular200Cg } from './m200.js';
 import { leerCalendarioAeat } from './calaeat.js';
 import { certificadoProfesional, certificadoCapital } from './certret.js';
-import { crearFormas } from './formas.js';
+import { crearFormas } from './formas.js?v=2';
 import { ficheroAeat, fichero349, bytesLatin1 } from './ficherosaeat.js?v=1';
 import { htmlResumenes, ejerciciosDe, crearIndice, casillasMes, ejPer } from './resumenes.js?v=4';
 import { leerMayorPdf, paginasPdf, normCuenta } from './mayor.js';
@@ -245,7 +245,7 @@ function vAvisos(d) {
 
 // ---------- armazón ----------
 // Módulos (franja bajo la cabecera): cada uno trae sus bloques a la botonera de la izquierda
-const MODULOS = [['aeat', 'Agencia Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
+const MODULOS = [['aeat', 'Información Tributaria'], ['ss', 'Seguridad Social'], ['cont', 'Contabilidad'], ['conc', 'Conciliaciones'], ['rm', 'Registro Mercantil'], ['adm', 'Administración']];
 const MOD_BLOQUES = { aeat: ['panel', 'libros', 'autoliq', 'pres', 'inf', 'ret', 'sii'], ss: ['ss'], cont: ['ctas'], conc: ['cfis', 'ccon'], rm: ['rmer'], adm: ['empresa', 'admin'] };
 const moduloDe = (v) => (v === 'ss' ? 'ss' : v === 'rmer' ? 'rm' : v === 'ctas' ? 'cont' : ['cfis', 'ccon'].includes(v) ? 'conc' : ['admin', 'empresa', 'almacen'].includes(v) ? 'adm' : 'aeat');
 const NAV = [['panel', 'Panel', ''], ['empresa', 'Empresa', ''], ['libros', 'Libros de IVA', ''], ['autoliq', 'Autoliquidaciones', ''], ['pres', 'Presentaciones', ''], ['inf', 'Informativas', ''], ['ret', 'Retenciones', ''], ['ss', 'Seguridad Social', ''], ['sii', 'Libros agregados SII', ''], ['ctas', 'Cuentas contables', ''], ['cfis', 'Fiscales', ''], ['ccon', 'Contables', ''], ['admin', 'Calendario Fiscal', ''], ['rmer', 'Registro Mercantil', '']];
@@ -2045,7 +2045,7 @@ function dibujarGlobos() {
   });
 }
 function postRender() {
-  const pintaRes = () => { aplicarAnchosRes(); dibujarGlobos(); };
+  const pintaRes = () => { aplicarAnchosRes(); dibujarGlobos(); aplicarPildora(); };
   if (PROG.activo) pintarProg(); // el repintado de la pantalla recrea la botonera: la barra se vuelve a poner dentro
   requestAnimationFrame(pintaRes); if (document.fonts && document.fonts.ready) document.fonts.ready.then(pintaRes);
   setTimeout(avisoEmergente, 400);
@@ -2090,7 +2090,7 @@ let anchos = {};
 try { anchos = JSON.parse(localStorage.getItem('anchos-v1') || '{}'); } catch { anchos = {}; }
 // Los anchos que ajustas se guardan CON LOS DATOS (estado.ajustes: en el destino o en la base de datos del navegador), no solo en el navegador:
 // así no se pierden al cambiar de versión, de navegador o de equipo. localStorage queda como copia y para recuperar lo que ya tenías.
-const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid', 'ctas-split', 'anchos-res'];
+const AJ_CLAVES = ['anchos-v1', 'anchos-rc', 'cw-sii-v1', 'cw-libro', 'rc-grid', 'ctas-split', 'anchos-res', 'pildora'];
 const aj = () => (estado.ajustes ||= {});
 let tAj = 0;
 const guardarAj = (k, v) => { aj()[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} clearTimeout(tAj); tAj = setTimeout(() => guardar(), 500); };
@@ -2286,6 +2286,26 @@ function aplicarAnchosRes() {
   }, true);
 })();
 
+// Tamaño único de todas las píldoras (Panel, tareas…): se ajusta arrastrando la esquina inferior derecha de cualquiera; se guarda con los datos (ajuste «pildora»)
+function aplicarPildora(p) {
+  p ||= leerAj('pildora', null); const st = document.documentElement.style;
+  if (p && p.w && p.h) { st.setProperty('--pw', p.w + 'px'); st.setProperty('--ph', p.h + 'px'); } else { st.removeProperty('--pw'); st.removeProperty('--ph'); }
+}
+(function activarTamañoPildora() {
+  const esquina = (e) => { const el = e.target.closest && e.target.closest('.dash-c, .tarea'); if (!el) return null; const r = el.getBoundingClientRect(); return e.clientX >= r.right - 16 && e.clientY >= r.bottom - 16 ? el : null; };
+  let d = null, frenar = false;
+  window.addEventListener('pointermove', (e) => {
+    if (d) { e.stopImmediatePropagation(); d.p = { w: Math.max(120, Math.round(d.w0 + e.clientX - d.x0)), h: Math.max(48, Math.round(d.h0 + e.clientY - d.y0)) }; aplicarPildora(d.p); return; }
+    document.body.classList.toggle('nwse', !!esquina(e));
+  }, true);
+  window.addEventListener('pointerdown', (e) => {
+    const el = esquina(e); if (!el) return; const r = el.getBoundingClientRect();
+    e.preventDefault(); e.stopImmediatePropagation(); d = { w0: r.width, h0: r.height, x0: e.clientX, y0: e.clientY, p: null }; document.body.classList.add('nwse');
+  }, true);
+  window.addEventListener('pointerup', () => { if (!d) return; const p = d.p; d = null; document.body.classList.remove('nwse'); if (p) { frenar = true; setTimeout(() => (frenar = false), 0); guardarAj('pildora', p); } }, true);
+  window.addEventListener('click', (e) => { if (frenar || esquina(e)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('dblclick', (e) => { if (!esquina(e)) return; e.preventDefault(); e.stopImmediatePropagation(); guardarAj('pildora', null); aplicarPildora(null); }, true);
+})();
 // Al repintar la pantalla (tras modificar una celda, un filtro…) se conserva dónde estabas: desplazamiento de la página y de las tablas, y la celda en que ibas a escribir
 const claveVistaScroll = () => [S.vista, S.libro, S.modelo, S.empTab, S.ssTab, S.siiTab, S.siiF && S.siiF.ej, S.ctaSel, S.nomEj, S.nomMes, S.sel, S.empresa].join('|');
 const idFoco = (el) => {

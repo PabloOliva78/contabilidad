@@ -1,6 +1,6 @@
 // Réplicas de los modelos de la AEAT (303, 349, 111, 115, 123) con todas sus casillas, como los PDF presentados.
-import { MAP303, calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
-import { DESCRIPCION } from './reglas.js';
+import { MAP303, CLAVE349, calcular303, calcular349, calcular111, calcular115, calcular123 } from './modelos.js';
+import { DESCRIPCION, paisDeNif } from './reglas.js';
 
 export function crearFormas(X) {
   const { S, estado, extra, fmt, esc } = X;
@@ -149,6 +149,28 @@ export function crearFormas(X) {
     const r = calcular349(d.lineas, estado.terceros), p = per();
     const hojas = [];
     for (let i = 0; i < Math.max(1, Math.ceil(r.ops.length / 8)); i++) hojas.push(r.ops.slice(i * 8, i * 8 + 8));
+    // Desglose a nivel de factura (para comprobar contra el libro): cada línea con clave 349, agrupada por operador, con subtotal y cuadre con la hoja resumen
+    const facturas = (() => {
+      const g = new Map();
+      for (const l of d.lineas) {
+        const k = CLAVE349(l.cod); if (!k) continue;
+        const nif = String(l.nif || '').toUpperCase(), pais = (estado.terceros[nif] && estado.terceros[nif].pais) || paisDeNif(nif), id = (pais || '??') + '|' + nif + '|' + k;
+        (g.get(id) || g.set(id, []).get(id)).push(l);
+      }
+      return g;
+    })();
+    const delOp = (o) => facturas.get((o.pais || '??') + '|' + o.nif + '|' + o.clave) || [];
+    const fe = (s) => esc(String(s || '').split('-').reverse().join('/'));
+    const desglose = r.ops.map((o) => {
+      const ls = delOp(o), sub = r2(ls.reduce((a, l) => a + (+l.base || 0), 0));
+      return `<tr class="cens-sec"><td colspan="9"><b>${esc(o.pais || '??')} ${esc(o.corto)}</b> · ${esc(o.nombre)} · clave ${esc(o.clave)}</td></tr>`
+        + ls.map((l) => `<tr><td>${esc(o.pais || '??')}</td><td>${esc(l.nif)}</td><td>${esc(l.asiento || '')}</td><td>${esc(l.doc || '')}</td><td class="c">${fe(l.fechaFac)}</td><td class="c">${fe(l.fecha)}</td><td class="c">${esc(l.cod)}</td><td class="c">${o.clave}</td><td class="n">${fmt(l.base)}</td></tr>`).join('')
+        + `<tr class="cens-tot"><td colspan="8">Total operador (${ls.length} factura${ls.length === 1 ? '' : 's'}) · hoja resumen: ${fmt(o.base)} ${Math.abs(sub - o.base) <= 0.005 ? '✓ cuadra' : '✕ diferencia ' + fmt(r2(sub - o.base))}</td><td class="n"><b>${fmt(sub)}</b></td></tr>`;
+    }).join('');
+    const totFact = r2(r.ops.reduce((a, o) => a + delOp(o).reduce((s, l) => s + (+l.base || 0), 0), 0));
+    const tablaFact = `<div class="card cens-aeat noprint"><h3 style="margin-top:0">Desglose por factura · comprobación del 349</h3><p class="muted">Todas las líneas de los libros que forman cada operador de la declaración (${r.ops.length} operadores). El total debe coincidir con la casilla 02.</p>
+      <div class="cens-wrap" style="max-height:60vh;overflow:auto"><table class="dash-tab"><thead><tr><th>País</th><th>NIF</th><th>Asiento</th><th>Documento</th><th>F. factura</th><th>F. contable</th><th>Código</th><th>Clave</th><th>Base imponible</th></tr></thead><tbody>${desglose || '<tr><td colspan="9" class="muted">Sin operaciones intracomunitarias en este periodo.</td></tr>'}
+      <tr class="cens-tot"><td colspan="8"><b>TOTAL</b> · casilla 02: ${fmt(r.importe)} ${Math.abs(totFact - r.importe) <= 0.005 ? '✓ cuadra' : '✕ diferencia ' + fmt(r2(totFact - r.importe))}</td><td class="n"><b>${fmt(totFact)}</b></td></tr></tbody></table></div></div>`;
     const operador = (o, n) => `<div class="asec op"><span class="stab">Operador ${n}</span><div class="sb">
       <div class="arow">${fld('Código país', o ? (o.pais ? `<b class="vv">${o.pais}</b>` : `<input class="tx w40" style="border-color:#f2c400" data-nifpais="${esc(o.nif)}" placeholder="país">`) : '<b class="vv"></b>')}
       ${fld('NIF comunitario', `<b class="vv">${o ? esc(o.corto) : ''}</b>`)}${fld('Apellidos y nombre, denominación o razón social', `<b class="vv wide">${o ? esc(o.nombre) : ''}</b>`, 'f1')}
@@ -168,6 +190,8 @@ export function crearFormas(X) {
     ${hojas.map((h, i) => `<div class="aeat m349"><div class="ahd"><div class="ag"><b>Resumen operaciones con la Unión Europea</b><small>Relación de operaciones intracomunitarias · Hoja interior ${i + 1} de ${hojas.length}</small></div><div class="mn"><small>Modelo</small>349</div></div>
       <div class="arow" style="padding:6px 14px">${fld('NIF del declarante', `<b class="vv">${esc(emp().nif || '')}</b>`)}${fld('Ejercicio', `<b class="vv">${p.ej}</b>`)}${fld('Período', `<b class="vv">${p.p}</b>`)}</div>
       ${Array.from({ length: 8 }, (_, j) => operador(h[j], j + 1)).join('')}${fin}`).join('')}
+    
+    ${tablaFact}
     <div class="muted noprint">Claves: E entregas · A adquisiciones de bienes · S prestaciones de servicios · I adquisiciones de servicios. ${r.avisos.length ? `<b style="color:#a60">Hay ${r.avisos.length} operadores sin país deducible del NIF: escribe el código de país (2 letras) en el recuadro amarillo.</b>` : ''}</div>`;
   }
 

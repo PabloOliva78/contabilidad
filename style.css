@@ -771,8 +771,8 @@ html body, html body *:not(.arbol):not(.arbol *), html input, html select, html 
 .modbar a.on { background: #153e66; color: #fff; border-color: #153e66; }
 
 /* Todas las píldoras del Panel, del mismo tamaño */
-.dash-g { grid-template-columns: repeat(auto-fill, 210px); align-items: stretch; }
-.dash-c { box-sizing: border-box; width: 210px; height: 128px; overflow: hidden; }
+.dash-g { grid-template-columns: repeat(auto-fill, var(--pw, 210px)); align-items: stretch; }
+.dash-c { box-sizing: border-box; width: var(--pw, 210px); height: var(--ph, 128px); overflow: hidden; }
 
 /* Resúmenes · Píldoras: un globo con borde azul marino fino que engloba todos los meses */
 .resm.a-pildoras tbody.meses { outline: 0; }
@@ -828,8 +828,8 @@ table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,t
 .it-cfg{margin:6px 0}.it-l{display:inline-flex;gap:6px;align-items:center;margin:2px 14px 2px 0}.it-meses{margin:6px 0}.it-meses .btn{margin:0 4px 4px 0}table.it-tab th.gris{background:#e6edf3}table.it-tab input.facin{border:1px solid #153e66;border-radius:10px;padding:1px 6px;font:inherit;background:#fff}.it-fich{border:1px solid #153e66;border-radius:12px;padding:8px 12px;margin:8px 0}.it-pre{max-height:160px;overflow:auto;background:#f7f7f7;padding:6px;font-size:11px}
 
 /* tareas de fin de mes en píldora: hecha en verde, sin hacer en rojo */
-.tareas { grid-template-columns: repeat(auto-fill, 210px); gap: 12px; align-items: stretch; }
-.tarea { box-sizing: border-box; width: 210px; min-height: 64px; padding: 9px 12px; border-radius: 12px; flex-direction: column; justify-content: center; text-align: center; gap: 4px; background: #FCEBEB; border: 1px solid #F09595; color: #791F1F; box-shadow: 0 2px 12px rgba(11,23,54,.09); transition: box-shadow .15s, transform .15s; }
+.tareas { grid-template-columns: repeat(auto-fill, var(--pw, 210px)); gap: 12px; align-items: stretch; }
+.tarea { box-sizing: border-box; width: var(--pw, 210px); height: var(--ph, 128px); overflow: hidden; padding: 9px 12px; border-radius: 12px; flex-direction: column; justify-content: center; text-align: center; gap: 4px; background: #FCEBEB; border: 1px solid #F09595; color: #791F1F; box-shadow: 0 2px 12px rgba(11,23,54,.09); transition: box-shadow .15s, transform .15s; }
 .tarea:hover { box-shadow: 0 4px 16px rgba(11,23,54,.2); transform: translateY(-1px); }
 .tarea.hecha { background: #EAF3DE; border-color: #97C459; color: #27500A; }
 .tarea small { display: block; opacity: .8; }
@@ -851,3 +851,7 @@ table.inf th.gi,table.inf td.gi{border-left:2px solid #153e66}table.inf td.ano,t
 #progCarga:not(.flota) .prog-t { font-size: 11px; }
 #progCarga:not(.flota) .prog-b { height: 6px; margin-top: 4px; }
 #progCarga:not(.flota) .prog-n { font-size: 9px; margin-top: 3px; }
+/* Píldoras: esquina para ajustar el tamaño de todas a la vez (ancho y alto) */
+.dash-c, .tarea { position: relative; }
+.dash-c::after, .tarea::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-right: 2px solid rgba(21,62,102,.35); border-bottom: 2px solid rgba(21,62,102,.35); border-radius: 0 0 4px 0; pointer-events: none; }
+body.nwse, body.nwse * { cursor: nwse-resize !important; }
