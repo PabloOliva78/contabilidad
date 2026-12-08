@@ -1,0 +1,80 @@
+/* Aspecto Google (Material 3). Se carga después de style.css; para volver al aspecto anterior, quitar su <link> en index.html. */
+:root { --tinta: #1f1f1f; --g-pr: #0b57d0; --g-sf: #f8fafd; --g-sc: #c2e7ff; --g-on-sc: #001d35; --g-v: #444746; --g-ol: #e1e3e1; --g-ol2: #747775; --g-tn: #e9eef6; }
+
+/* tipografía: la de Google si está instalada, si no Segoe UI / Roboto. Los modelos oficiales AEAT y el árbol de carpetas conservan la suya */
+body, body :not(.aeat):not(.aeat *):not(pre.arbol):not(pre.arbol *) { font-family: 'Google Sans', 'Google Sans Text', Roboto, 'Segoe UI', Arial, sans-serif !important; }
+body { background: var(--g-sf); color: var(--tinta); font-size: 14px; }
+h1, h2, h3, h4, .main h2, .main h3 { font-weight: 400 !important; font-style: normal !important; color: var(--tinta) !important; letter-spacing: 0 !important; }
+.main h2 { font-size: 24px; margin: 4px 0 16px; } .main h3 { font-size: 18px; }
+
+/* barra superior */
+.top { background: var(--g-sf) !important; color: var(--g-v) !important; box-shadow: none !important; height: 64px !important; border: 0; }
+.top .toptit { text-transform: none !important; letter-spacing: 0 !important; font-size: 22px !important; font-weight: 400 !important; color: var(--g-v); }
+.top select, .top button { background: var(--g-tn) !important; color: var(--tinta) !important; border: 0 !important; border-radius: 24px !important; height: 44px; padding: 0 18px !important; font-size: 14px !important; }
+.top .toplogo { background: #fff; border-radius: 12px; height: 48px; }
+
+/* barra de módulos: chips de filtro */
+.modbar { background: var(--g-sf) !important; border: 0 !important; padding: 4px 16px 12px !important; gap: 8px; }
+.modbar a { border: 1px solid var(--g-ol2) !important; background: transparent !important; color: var(--g-v) !important; border-radius: 8px !important; height: 32px; display: inline-flex; align-items: center; padding: 0 16px !important; font-size: 14px; font-weight: 500; }
+.modbar a:hover { background: var(--g-tn) !important; }
+.modbar a.on { background: var(--g-sc) !important; border-color: var(--g-sc) !important; color: var(--g-on-sc) !important; }
+
+/* menú lateral */
+.wrap { background: var(--g-sf); }
+.nav { background: transparent !important; border: 0 !important; width: 248px; padding: 4px 12px 0 8px !important; }
+.nav h4 { color: var(--tinta) !important; text-transform: none; font-size: 14px; font-weight: 500; letter-spacing: 0; margin: 16px 16px 6px; }
+.nav a { margin: 0 !important; height: 40px; display: flex !important; align-items: center; padding: 0 16px !important; border-radius: 20px !important; color: var(--tinta) !important; font-weight: 400 !important; font-size: 14px; transform: none !important; }
+.nav a:hover { background: var(--g-tn) !important; }
+.nav a.on { background: var(--g-sc) !important; color: var(--g-on-sc) !important; font-weight: 500 !important; }
+.nav .n { margin-left: auto; background: transparent !important; color: var(--g-v) !important; animation: none !important; font-weight: 500; }
+
+/* área de trabajo: hoja blanca redondeada, como Gmail / Drive */
+.main { background: #fff; border-radius: 16px; margin: 0 16px 16px 0; padding: 24px 28px !important; }
+.ver, .usrbox { color: var(--g-v) !important; }
+.usrbox #salir { background: transparent !important; color: var(--g-pr) !important; border: 1px solid var(--g-ol2) !important; }
+
+/* botones */
+.btn { border-radius: 20px !important; border: 1px solid var(--g-ol2) !important; background: #fff !important; color: var(--g-pr) !important; font-weight: 500 !important; padding: 0 24px !important; min-height: 40px; box-shadow: none !important; transform: none !important; }
+.btn:hover { background: #f0f4fb !important; }
+.btn.p { background: var(--g-pr) !important; border-color: var(--g-pr) !important; color: #fff !important; }
+.btn.p:hover { background: #0a4fbd !important; box-shadow: 0 1px 3px #0003 !important; }
+.ripple { background: #0b57d033; }
+
+/* campos: estilo «outlined» */
+input[type=text], input[type=search], input[type=number], input[type=date], input:not([type]), select, textarea { border: 1px solid var(--g-ol2) !important; border-radius: 4px !important; padding: 8px 12px; background: #fff; color: var(--tinta); }
+input:focus, select:focus, textarea:focus { box-shadow: none !important; outline: 2px solid var(--g-pr) !important; outline-offset: -1px; }
+input::placeholder, textarea::placeholder { color: var(--g-v); }
+
+/* pestañas internas: chips */
+.tb a, .tb[data-grupo] a { border-radius: 8px !important; border: 1px solid var(--g-ol2) !important; background: #fff !important; color: var(--g-v) !important; box-shadow: none !important; height: 32px !important; font-weight: 500 !important; width: auto !important; padding: 0 16px !important; }
+.tb a:hover, .tb[data-grupo] a:hover { background: var(--g-tn) !important; }
+.tb a.on, .tb[data-grupo] a.on { background: var(--g-sc) !important; border-color: var(--g-sc) !important; color: var(--g-on-sc) !important; }
+.tb .n, .tb[data-grupo] .n { background: var(--g-pr) !important; color: #fff !important; animation: none !important; }
+.tabs a.on { color: var(--g-pr) !important; border-bottom-color: var(--g-pr) !important; }
+
+/* tarjetas y avisos */
+.card, .tile, .drop, .sum span, .dash-c { background: #fff; border: 1px solid var(--g-ol) !important; border-radius: 16px !important; box-shadow: none !important; transform: none !important; }
+.card.sub { background: var(--g-sf); }
+.tile:hover { background: var(--g-sf); }
+.tile .num { background: #d3e3fd !important; color: #041e49 !important; border-radius: 12px; font-weight: 400 !important; }
+.warn { background: #fef7e0 !important; border: 0 !important; border-radius: 12px !important; color: #3c2a00 !important; padding: 12px 16px !important; }
+.ok { background: #c4eed0 !important; border: 0 !important; border-radius: 12px !important; color: #072711 !important; padding: 12px 16px !important; }
+.chip { border-radius: 8px !important; animation: none !important; font-weight: 500; }
+.chip.w { background: #ffdf99; color: #261a00; } .chip.c { background: #c4eed0; color: #072711; }
+.drop.over { border-color: var(--g-pr) !important; background: #f0f4fb !important; }
+.pbar i { background: var(--g-pr) !important; }
+.lnk { color: var(--g-pr) !important; text-decoration: none !important; font-weight: 500; }
+details.rc > summary, details.rcalc > summary, .rcdes, .rch, .rcn, .rcper, small.sub { color: var(--g-pr) !important; }
+
+/* tablas: bordes finos, cabecera gris clara, sin amarillos */
+table.t:not(.libro):not(.sii), .scroll { border: 1px solid var(--g-ol) !important; border-radius: 12px !important; }
+table.t th { background: var(--g-sf) !important; color: var(--g-v) !important; font-weight: 500 !important; border-bottom: 1px solid var(--g-ol) !important; padding: 10px 12px !important; }
+table.t td { border-bottom: 1px solid #f0f1f1 !important; padding: 8px 12px !important; }
+table.t tr:hover td { background: #f3f6fc !important; }
+.resm { border: 1px solid var(--g-ol) !important; border-radius: 16px !important; }
+.resm th.rl, .resm th.rt, .resm th.rc2 { background: var(--g-sf) !important; color: var(--g-v) !important; }
+.resm tr.tt th, .resm tr.tt td { background: var(--g-tn) !important; color: var(--tinta) !important; border-top: 1px solid var(--g-ol2) !important; }
+.resm td.cv:hover { background: #f0f4fb !important; color: var(--g-pr) !important; }
+
+/* aviso emergente: snackbar */
+.toast { background: #303030 !important; border-radius: 4px !important; }
