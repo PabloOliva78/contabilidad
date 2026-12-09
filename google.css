@@ -78,3 +78,13 @@ table.cal tr.cal-vacia { opacity: .5; }
 .cal-chip { padding: 4px 12px; border-radius: 16px; cursor: pointer; }
 
 table.cal tr, table.cal tbody th, table.cal tr:hover td.cal-fu { background: none !important; }
+
+/* Calendario: bloques con todas las casillas */
+table.cal { margin-bottom: 16px; }
+table.cal tbody th { width: 210px; white-space: normal; line-height: 1.2; }
+table.cal th small { display: block; font-size: 10px; color: var(--gt2); font-weight: 400; }
+table.cal th.cal-m { text-align: left; color: var(--gbd); font-size: 13px; }
+table.cal td { height: 30px; }
+table.cal td.cal-tot { background: none !important; border: 0; font-weight: 500; color: var(--gt); text-align: right; width: 90px; }
+
+table.cal th.cal-m { width: 200px; }

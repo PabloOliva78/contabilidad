@@ -92,38 +92,32 @@ function filas(modelo, Y, idx, tipo) {
   return [{ etiqueta: Y, c: get('') }];
 }
 
-// Aspecto «Calendario»: una fila por modelo y una casilla por mes (o por trimestre) con el estado del año; cada casilla con importe abre su PDF
-const IMPORTE_CAL = { 111: '30', 115: '05', 123: '14', 303: '71', 349: '02', 592: '08', A22: 'IMP' };
+// Aspecto «Calendario»: un bloque por modelo con todas sus casillas (bases, retenciones, resultado…) en filas y los meses (o trimestres) en columnas; verde = presentado, rojo = vencido sin presentar
 function htmlCalendario({ presentadas, año, tipo, fmt, esc }) {
   const idx = indice(presentadas), pos = new Map((presentadas || []).map((p, i) => [p, i]));
-  const hoy = new Date(), limite = (m) => new Date(+año, m, 25) < hoy; // el mes m (1-12) ya venció el día 25 del mes siguiente
-  const celda = (x, modelo, def) => {
-    if (!x) return null;
-    const k = IMPORTE_CAL[modelo], v = k && typeof x.c[k] === 'number' ? x.c[k] : def(x.c);
-    return { v, ps: x.ps.map((p) => pos.get(p)).join(',') };
-  };
-  const filasHtml = [], anuales = [];
+  const hoy = new Date(), vencido = (m) => new Date(+año, m, 25) < hoy; // el mes m (1-12) vence el día 25 del mes siguiente
+  const bloques = [], vacios = [];
   for (const modelo of ORDEN) {
-    const cols = COLS[modelo], fs = filas(modelo, año, idx, tipo), def = (c) => { const v = cols[cols.length - 1][2](c); return v === undefined ? null : v; };
-    const hay = fs.some((f) => f.c), etiqueta = modelo === 'INTRASTAT' ? 'Intrastat' : modelo;
-    if (PERIODICOS.includes(modelo) && (fs.length === 12 || fs.length === 4)) {
-      const trim = fs.length === 4, n = trim ? 3 : 1;
+    const cols = COLS[modelo], fs = filas(modelo, año, idx, tipo), hay = fs.some((f) => f.c), nombre = modelo === 'INTRASTAT' ? 'INTRASTAT' : 'MODELO ' + modelo;
+    if (!hay) { vacios.push(modelo === 'INTRASTAT' ? 'Intrastat' : modelo); continue; }
+    const per = PERIODICOS.includes(modelo), n = per && fs.length === 4 ? 3 : 1;
+    const cab = fs.map((fi) => `<th colspan="${n}">${per && fs.length === 12 ? esc(fi.etiqueta.slice(0, 3)) : esc(fi.etiqueta)}</th>`).join('');
+    const estado = (fi, i) => (fi.c ? 'cal-ok' : per && vencido((i + 1) * n) ? 'cal-no' : 'cal-fu');
+    const filasH = cols.map((col) => {
       const tds = fs.map((fi, i) => {
-        const x = celda(fi.c, modelo, def), ult = (i + 1) * n; // último mes que cubre la casilla
-        if (x) return `<td colspan="${n}" class="cal-ok cv" data-pres="${x.ps}" title="${esc(fi.etiqueta)} · abrir el PDF de la presentación">${x.v === null ? '✓' : fmt(x.v)}</td>`;
-        return `<td colspan="${n}" class="${hay && limite(ult) ? 'cal-no' : 'cal-fu'}" title="${esc(fi.etiqueta)}${hay && limite(ult) ? ' · sin presentar' : ''}"></td>`;
+        const v = fi.c ? col[2](fi.c.c) : null, c = estado(fi, i);
+        if (!fi.c) return `<td colspan="${n}" class="${c}" title="${esc(fi.etiqueta)}${c === 'cal-no' ? ' · sin presentar' : ''}"></td>`;
+        return v === null || v === undefined ? `<td colspan="${n}" class="${c}">–</td>` : `<td colspan="${n}" class="${c} cv" data-pres="${fi.c.ps.map((p) => pos.get(p)).join(',')}" title="${esc(fi.etiqueta)} · abrir el PDF de la presentación">${ENTEROS.has(col[0]) ? String(Math.round(v)) : fmt(v)}</td>`;
       }).join('');
-      filasHtml.push(`<tr class="${hay ? '' : 'cal-vacia'}"><th>${esc(etiqueta)}</th>${tds}</tr>`);
-    } else if (fs.some((f) => f.c)) {
-      for (const fi of fs) { const x = celda(fi.c, modelo, def); if (x) anuales.push(`<span class="cal-chip cv" data-pres="${x.ps}" title="Abrir el PDF de la presentación">${esc(etiqueta)} · ${esc(fi.etiqueta)}${x.v === null ? '' : ' · ' + fmt(x.v)}</span>`); }
-    }
+      const vs = fs.map((fi) => (fi.c ? col[2](fi.c.c) : null)).filter((v) => v !== null && v !== undefined);
+      return `<tr><th>${esc(col[0])}<small>${esc(col[1])}</small></th>${tds}<td class="cal-tot">${vs.length && fs.length > 1 ? (ENTEROS.has(col[0]) ? String(Math.round(vs.reduce((a, v) => a + v, 0))) : fmt(r2(vs.reduce((a, v) => a + v, 0)))) : ''}</td></tr>`;
+    }).join('');
+    bloques.push(`<table class="cal"><thead><tr><th class="cal-m">${nombre}</th>${cab}<th>${fs.length > 1 ? 'Total ' + año : ''}</th></tr></thead><tbody>${filasH}</tbody></table>`);
   }
-  const cab = MESES.map((m) => `<th>${m.slice(0, 3)}</th>`).join('');
-  return `<div class="cal-wrap"><table class="cal"><thead><tr><th></th>${cab}</tr></thead><tbody>${filasHtml.join('')}</tbody></table>
-    <div class="cal-lg"><span class="cal-ok">Presentado</span><span class="cal-no">Sin presentar</span><span class="cal-fu">Sin datos o aún en plazo</span></div>
-    ${anuales.length ? `<div class="cal-an"><b>Anuales y otros</b>${anuales.join('')}</div>` : ''}</div>`;
+  return `<div class="cal-wrap">${bloques.join('')}
+    <div class="cal-lg"><span class="cal-ok">Presentado</span><span class="cal-no">Vencido sin presentar</span><span class="cal-fu">Sin datos o aún en plazo</span></div>
+    ${vacios.length ? `<div class="cal-an">Sin presentaciones en ${año}: ${vacios.map(esc).join(', ')}</div>` : ''}</div>`;
 }
-
 export function htmlResumenes({ presentadas, año, tipo, fmt, esc, aspecto = 'clasico' }) {
   if (aspecto === 'calendario') return htmlCalendario({ presentadas, año, tipo, fmt, esc });
   const idx = indice(presentadas);
