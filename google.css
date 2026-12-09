@@ -1,0 +1,40 @@
+/* Tema Google (colores y formas). Se carga después de style.css; para quitarlo, borra su <link> de index.html. */
+:root { --gb: #1a73e8; --gbl: #e8f0fe; --gbd: #1967d2; --gr: #d93025; --grl: #fce8e6; --gg: #188038; --ggl: #e6f4ea; --gy: #f9ab00; --gyl: #fef7e0; --gt: #202124; --gt2: #5f6368; --gl: #dadce0; --gs: #f1f3f4; }
+body, #app { background: #f8f9fa !important; color: var(--gt); }
+#app, #app * { font-family: 'Google Sans Text', 'Google Sans', Roboto, Arial, sans-serif !important; letter-spacing: 0 !important; }
+.top { background: #fff !important; color: var(--gt) !important; border-bottom: 1px solid var(--gl) !important; box-shadow: none !important; height: 60px !important; }
+.top .toptit { color: var(--gt2) !important; font-size: 20px !important; font-weight: 500 !important; }
+.top .toptit span:first-child { color: var(--gb); }
+.top select { background: var(--gs) !important; color: var(--gt) !important; border: 0 !important; border-radius: 20px !important; padding: 8px 14px !important; }
+.top button, .top .btn { background: #fff !important; color: var(--gb) !important; border: 1px solid var(--gl) !important; border-radius: 20px !important; }
+.nav { background: #fff !important; border-right: 1px solid var(--gl) !important; padding-top: 12px !important; }
+.nav a { border-radius: 0 24px 24px 0 !important; margin-right: 10px !important; padding: 9px 16px !important; color: #3c4043 !important; border-left: 0 !important; }
+.nav a:hover { background: var(--gs) !important; }
+.nav a.on { background: var(--gbl) !important; color: var(--gbd) !important; font-weight: 500 !important; }
+.nav h4 { color: var(--gt2) !important; text-transform: none !important; font-size: 12px !important; }
+.modbar { background: transparent !important; border: 0 !important; }
+.modbar a { border-radius: 18px !important; padding: 6px 16px !important; background: #fff !important; color: #3c4043 !important; border: 1px solid var(--gl) !important; margin-right: 6px !important; }
+.modbar a.on { background: var(--gbl) !important; color: var(--gbd) !important; border-color: var(--gbl) !important; font-weight: 500 !important; }
+.main { background: #f8f9fa !important; }
+.main a.on { background: var(--gbl) !important; color: var(--gbd) !important; border-color: var(--gbl) !important; }
+.main h2, .main h3, .dash-t { color: var(--gt) !important; font-weight: 500 !important; }
+.main h2 { font-size: 22px !important; }
+.card, .dash-c, .tile, .form, .aeat, .sec { border: 1px solid var(--gl) !important; border-radius: 12px !important; box-shadow: none !important; background: #fff !important; }
+.dash-c.dash-rojo { background: var(--grl) !important; border-color: var(--grl) !important; }
+.dash-c.dash-verde { background: var(--ggl) !important; border-color: var(--ggl) !important; }
+.dash-c.dash-amarillo, .dash-c.dash-naranja { background: var(--gyl) !important; border-color: var(--gyl) !important; }
+.dash-rojo * { color: var(--gr) !important; } .dash-verde * { color: var(--gg) !important; }
+.btn { border-radius: 20px !important; border: 1px solid var(--gl) !important; color: var(--gb) !important; background: #fff !important; }
+.btn.p { background: var(--gb) !important; color: #fff !important; border-color: var(--gb) !important; }
+.tabs a.on { border-bottom-color: var(--gb) !important; color: var(--gbd) !important; }
+.dash-tab, .cens-liq { border: 1px solid var(--gl) !important; border-radius: 12px !important; background: #fff !important; overflow: hidden; }
+.dash-tab th, .cens-liq th, table.t th { background: #fff !important; color: var(--gt2) !important; border-bottom: 1px solid var(--gl) !important; font-weight: 500 !important; }
+.dash-tab td, .dash-tab th, .cens-liq td, .cens-liq th { border-radius: 0 !important; box-shadow: none !important; border-left: 0 !important; border-right: 0 !important; border-top: 0 !important; background: #fff !important; }
+.dash-tab td, .cens-liq td, table.t td { border-bottom: 1px solid var(--gs) !important; }
+.cens-liq tr.ef1 td { background: var(--gbl) !important; font-weight: 500 !important; color: var(--gbd) !important; }
+.cens-liq tr.ef2 td { background: #f8f9fa !important; }
+.cens-liq tr:hover td { background: var(--gs) !important; }
+.dash-tab input[type=text], .dash-tab input:not([type]) { border: 1px solid var(--gl) !important; border-radius: 8px !important; padding: 5px 10px !important; }
+.chip.c { background: var(--ggl); color: var(--gg); } .chip.w { background: var(--gyl); color: #b06000; }
+.warn { background: var(--gyl) !important; border-left-color: var(--gy) !important; }
+.ok { background: var(--ggl) !important; border-left-color: var(--gg) !important; }

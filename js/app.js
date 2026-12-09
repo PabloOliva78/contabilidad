@@ -3100,7 +3100,7 @@ function render() {
   const modulo = moduloDe(S.vista); (S.lastV ||= {})[modulo] = S.vista; // la última pantalla de cada módulo, para volver a ella
   const logoTop = estado.empresas[S.empresa]?.logo; // el logo de la empresa sustituye al título; sin logo se ve «Contabilidad»
   $('#app').innerHTML = `<div class="top"><div class="tl">${logoTop ? `<span class="toplogo" data-v="panel" title="Ir al panel de la empresa" style="cursor:pointer"><img src="${logoTop}" alt="Logo"></span>` : ''}</div>
-   <b class="toptit">ContaGestión</b>
+   <b class="toptit"><span>Gestión</span> Herogra</b>
    <div class="tr"><select id="selEmp">${emps.map((e) => `<option ${e === S.empresa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <select id="selPer">${ops.map(([v, t]) => `<option value="${v}" ${v === S.sel ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
   <div class="modbar noprint">${MODULOS.map(([id, t]) => `<a data-modulo="${id}" class="${id === modulo ? 'on' : ''}">${t}</a>`).join('')}</div>
