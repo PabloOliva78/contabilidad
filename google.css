@@ -61,3 +61,20 @@ body, #app { background: #f8f9fa !important; color: var(--gt); }
 #app .resm.a-pildoras tr.tt th:not(.aeat th) { background: var(--gb) !important; color: #fff !important; }
 #app .dash-tab th:not(.aeat th), #app .cens-liq th:not(.aeat th) { background: #fff !important; }
 tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: var(--gbl) !important; color: var(--gbd); }
+
+/* Resúmenes · aspecto Calendario */
+.cal-wrap { background: #fff; border: 1px solid var(--gl); border-radius: 12px; padding: 14px 16px; width: 100%; box-sizing: border-box; }
+table.cal { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+table.cal th { font-weight: 500; font-size: 12px; color: var(--gt2); background: none !important; text-align: center; padding: 4px 0; }
+table.cal tbody th { text-align: left; color: var(--gt); font-size: 13px; width: 70px; }
+table.cal td { height: 34px; border-radius: 8px; font-size: 11px; text-align: center; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.cal td.cal-ok, .cal-lg .cal-ok, .cal-chip { background: var(--ggl) !important; border: 1px solid #34a853; color: var(--gg); }
+table.cal td.cal-no, .cal-lg .cal-no { background: var(--grl) !important; border: 1px solid #ea4335; color: var(--gr); }
+table.cal td.cal-fu, .cal-lg .cal-fu { background: #f1f3f4 !important; border: 1px solid #f1f3f4; color: var(--gt2); }
+table.cal td.cv { cursor: pointer; } table.cal td.cv:hover { box-shadow: 0 0 0 2px var(--gb); }
+table.cal tr.cal-vacia { opacity: .5; }
+.cal-lg { display: flex; gap: 12px; margin-top: 12px; font-size: 12px; } .cal-lg span { padding: 2px 10px; border-radius: 12px; }
+.cal-an { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.cal-chip { padding: 4px 12px; border-radius: 16px; cursor: pointer; }
+
+table.cal tr, table.cal tbody th, table.cal tr:hover td.cal-fu { background: none !important; }
