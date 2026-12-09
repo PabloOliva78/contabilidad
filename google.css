@@ -38,3 +38,26 @@ body, #app { background: #f8f9fa !important; color: var(--gt); }
 .chip.c { background: var(--ggl); color: var(--gg); } .chip.w { background: var(--gyl); color: #b06000; }
 .warn { background: var(--gyl) !important; border-left-color: var(--gy) !important; }
 .ok { background: var(--ggl) !important; border-left-color: var(--gg) !important; }
+
+/* Presentaciones (resumen por meses) */
+.resm { border: 1px solid var(--gl) !important; border-radius: 12px !important; box-shadow: none !important; background: #fff !important; }
+.resm.a-pildoras { border: 0 !important; background: none !important; }
+.resm.a-pildoras th, .resm.a-pildoras th.rl, .resm.a-pildoras th.rt, .resm.a-pildoras th.rc2 { background: var(--gbl) !important; color: var(--gbd) !important; font-weight: 500 !important; border: 0 !important; }
+.resm.a-pildoras td { background: #fff !important; border: 1px solid var(--gl) !important; color: var(--gt) !important; }
+.resm.a-pildoras tr.tt th, .resm.a-pildoras tr.tt td { background: var(--gb) !important; color: #fff !important; border: 0 !important; }
+.resm.a-pildoras .globo, .resm.a-pildoras .mesb { border: 1px solid var(--gl) !important; }
+.resm.a-pildoras td:hover { border-color: var(--gb) !important; background: var(--gbl) !important; }
+.resm.a-barras td.cv { background: linear-gradient(90deg, #d2e3fc calc(var(--p) * 100%), transparent calc(var(--p) * 100%)) !important; }
+.resm.a-calor td.cv { background: rgba(26, 115, 232, calc(.06 + var(--p) * .5)) !important; }
+.resm.a-limpio th.rl, .resm.a-limpio th.rt, .resm.a-limpio th.rc2 { border-bottom: 2px solid var(--gb) !important; background: none !important; }
+.resm.a-limpio tr.tt th, .resm.a-limpio tr.tt td { border-top: 2px solid var(--gb) !important; background: none !important; }
+.resm th { background: #fff; color: var(--gt2); }
+.main select { border: 1px solid var(--gl); border-radius: 8px; padding: 4px 8px; background: #fff; color: var(--gt); }
+
+/* sustituye el crema de los títulos de tabla por gris Google */
+:root { --crema: #f1f3f4; }
+#app th:not(.aeat th), #app td.enun { color: var(--gt2); }
+#app .resm.a-pildoras th:not(.aeat th) { background: var(--gbl) !important; color: var(--gbd) !important; }
+#app .resm.a-pildoras tr.tt th:not(.aeat th) { background: var(--gb) !important; color: #fff !important; }
+#app .dash-tab th:not(.aeat th), #app .cens-liq th:not(.aeat th) { background: #fff !important; }
+tr.cens-sec:not(.aeat tr) td, tr.cens-sec:not(.aeat tr) th { background: var(--gbl) !important; color: var(--gbd); }
